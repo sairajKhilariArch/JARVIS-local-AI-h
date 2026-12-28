@@ -32,3 +32,30 @@
 {"event":"status","result":"transcribing","task_id":"t-1-1798501567988","ts":1798501567.9953113}
 {"event":"user_audio","route":"audio","task_id":"t-2-1798501573289","ts":1798501573.2900093}
 {"event":"user_audio","route":"audio","task_id":"t-3-1798501622886","ts":1798501622.886394}
+{"event":"user_audio","route":"audio","task_id":"t-1-1798502179544","ts":1798502179.5448432}
+{"event":"status","result":"transcribing","task_id":"t-1-1798502179544","ts":1798502179.5513666}
+{"event":"user_audio","route":"audio","task_id":"t-2-1798502180300","ts":1798502180.3005626}
+{"event":"user_audio","route":"audio","task_id":"t-3-1798502181059","ts":1798502181.0596154}
+{"event":"user_audio","route":"audio","task_id":"t-4-1798502181846","ts":1798502181.8462708}
+{"event":"speak","result":"I could not transcribe that.","task_id":"t-1-1798502179544","ts":1798502183.4070208}
+{"event":"turn_done","task_id":"t-1-1798502179544","ts":1798502183.407374}
+{"event":"status","result":"transcribing","task_id":"t-2-1798502180300","ts":1798502183.4077938}
+{"event":"speak","result":"I could not transcribe that.","task_id":"t-2-1798502180300","ts":1798502183.4093213}
+{"event":"turn_done","task_id":"t-2-1798502180300","ts":1798502183.409749}
+{"event":"status","result":"transcribing","task_id":"t-3-1798502181059","ts":1798502183.410235}
+{"event":"speak","result":"I could not transcribe that.","task_id":"t-3-1798502181059","ts":1798502183.4116347}
+{"event":"turn_done","task_id":"t-3-1798502181059","ts":1798502183.4123833}
+{"event":"status","result":"transcribing","task_id":"t-4-1798502181846","ts":1798502183.4127457}
+{"event":"speak","result":"I could not transcribe that.","task_id":"t-4-1798502181846","ts":1798502183.4141095}
+{"event":"turn_done","task_id":"t-4-1798502181846","ts":1798502183.4145925}
+{"event":"user_audio","route":"audio","task_id":"t-5-1798502183608","ts":1798502183.608318}
+{"event":"status","result":"transcribing","task_id":"t-5-1798502183608","ts":1798502183.61533}
+{"event":"speak","result":"I could not transcribe that.","task_id":"t-5-1798502183608","ts":1798502183.6173558}
+{"event":"turn_done","task_id":"t-5-1798502183608","ts":1798502183.6176963}
+{"event":"user_text","raw":"tfgfhghgcchgchgchgcchgchgchcghello","route":"text","task_id":"t-6-1798502188259","ts":1798502188.259597}
+{"event":"user_audio","route":"audio","task_id":"t-7-1798502188866","ts":1798502188.866177}
+{"event":"speak","result":"Hello! How can I assist you today?","task_id":"t-6-1798502188259","ts":1798502193.6636324}
+{"event":"turn_done","task_id":"t-6-1798502188259","ts":1798502193.6646962}
+{"event":"status","result":"transcribing","task_id":"t-7-1798502188866","ts":1798502193.6650524}
+{"event":"speak","result":"I could not transcribe that.","task_id":"t-7-1798502188866","ts":1798502193.6669714}
+{"event":"turn_done","task_id":"t-7-1798502188866","ts":1798502193.6672769}

@@ -34,3 +34,25 @@
 {"ts": "2026-12-29T05:22:12", "task_id": "t-3-1798501622886", "event": "status", "result": "transcribing"}
 {"ts": "2026-12-29T05:22:12", "task_id": "t-3-1798501622886", "event": "stt_error", "result": "I could not transcribe that audio: open() got an unexpected keyword argument 'metadata_errors'"}
 {"ts": "2026-12-29T05:22:12", "task_id": "t-3-1798501622886", "event": "speak", "result": "I could not transcribe that."}
+{"ts": "2026-12-29T05:26:19", "task_id": "t-1-1798502179544", "event": "status", "result": "transcribing"}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-1-1798502179544", "event": "stt_error", "result": "I could not transcribe that audio: open() got an unexpected keyword argument 'metadata_errors'"}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-1-1798502179544", "event": "speak", "result": "I could not transcribe that."}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-2-1798502180300", "event": "status", "result": "transcribing"}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-2-1798502180300", "event": "stt_error", "result": "I could not transcribe that audio: open() got an unexpected keyword argument 'metadata_errors'"}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-2-1798502180300", "event": "speak", "result": "I could not transcribe that."}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-3-1798502181059", "event": "status", "result": "transcribing"}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-3-1798502181059", "event": "stt_error", "result": "I could not transcribe that audio: open() got an unexpected keyword argument 'metadata_errors'"}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-3-1798502181059", "event": "speak", "result": "I could not transcribe that."}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-4-1798502181846", "event": "status", "result": "transcribing"}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-4-1798502181846", "event": "stt_error", "result": "I could not transcribe that audio: open() got an unexpected keyword argument 'metadata_errors'"}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-4-1798502181846", "event": "speak", "result": "I could not transcribe that."}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-5-1798502183608", "event": "status", "result": "transcribing"}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-5-1798502183608", "event": "stt_error", "result": "I could not transcribe that audio: open() got an unexpected keyword argument 'metadata_errors'"}
+{"ts": "2026-12-29T05:26:23", "task_id": "t-5-1798502183608", "event": "speak", "result": "I could not transcribe that."}
+{"ts": "2026-12-29T05:26:28", "task_id": "t-6-1798502188259", "event": "task_start", "raw": "tfgfhghgcchgchgchgcchgchgchcghello", "normalized": "tfgfhghgcchgchgchgcchgchgchcghello", "aliases": [], "route": "text"}
+{"ts": "2026-12-29T05:26:33", "task_id": "t-6-1798502188259", "event": "speak", "result": "Hello! How can I assist you today?"}
+{"ts": "2026-12-29T05:26:33", "task_id": "t-6-1798502188259", "event": "done", "plan_step": 1, "result": "Hello! How can I assist you today?", "route": "planner"}
+{"ts": "2026-12-29T05:26:33", "task_id": "t-6-1798502188259", "event": "task_done", "duration_ms": 5403, "normalized": "tfgfhghgcchgchgchgcchgchgchcghello", "aliases": []}
+{"ts": "2026-12-29T05:26:33", "task_id": "t-7-1798502188866", "event": "status", "result": "transcribing"}
+{"ts": "2026-12-29T05:26:33", "task_id": "t-7-1798502188866", "event": "stt_error", "result": "I could not transcribe that audio: open() got an unexpected keyword argument 'metadata_errors'"}
+{"ts": "2026-12-29T05:26:33", "task_id": "t-7-1798502188866", "event": "speak", "result": "I could not transcribe that."}
