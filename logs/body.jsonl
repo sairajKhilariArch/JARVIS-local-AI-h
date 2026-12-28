@@ -28,3 +28,7 @@
 {"event":"turn_done","task_id":"t-1-1798501013906","ts":1798501026.684845}
 {"event":"status","result":"transcribing","task_id":"t-2-1798501020880","ts":1798501026.6852062}
 {"event":"user_audio","route":"audio","task_id":"t-5-1798501031152","ts":1798501031.1525855}
+{"event":"user_audio","route":"audio","task_id":"t-1-1798501567988","ts":1798501567.988251}
+{"event":"status","result":"transcribing","task_id":"t-1-1798501567988","ts":1798501567.9953113}
+{"event":"user_audio","route":"audio","task_id":"t-2-1798501573289","ts":1798501573.2900093}
+{"event":"user_audio","route":"audio","task_id":"t-3-1798501622886","ts":1798501622.886394}
