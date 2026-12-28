@@ -667,7 +667,8 @@ ollama pull qwen2.5:7b-instruct
 ```
 
 Type in the terminal, press Ctrl+Space to toggle listening, and type `quit` to
-stop. The body pings the brain every 10 seconds. Two missed pongs restart the
+stop. There are no per-command rules: the planner reads the request and the
+tool list. The body pings the brain every 10 seconds. Two missed pongs restart the
 brain, up to three times in 60 seconds. If Ollama is not available, the brain
 stays alive and says: "The planner is unavailable."
 
@@ -678,10 +679,10 @@ stays alive and says: "The planner is unavailable."
 cargo test --manifest-path body/Cargo.toml
 ```
 
-Current result: 20 Python tests and 9 Rust tests pass. A text task was run
-end-to-end with a mock Ollama endpoint: the body started the brain, sent a
-`user_text`, received `tool_call`, ran `system_info`, returned the result,
-received the final `speak` and `turn_done`, and wrote both JSONL traces with the
-same task id. A real `qwen2.5:7b-instruct` run and live microphone/hotkey use
-still need a full manual check.
+Current result: 20 Python tests and 10 Rust tests pass. A text task was run
+end-to-end with the real LM Studio model `granite-4.2-8b`: the body started the
+brain, sent a `user_text`, received `tool_call`, ran `system_info`, returned the
+result, received the final `speak` and `turn_done`, and wrote both JSONL traces
+with the same task id. Live microphone and hotkey use still need a full manual
+check.
 

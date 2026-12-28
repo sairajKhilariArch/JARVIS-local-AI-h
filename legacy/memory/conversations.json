@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "conversations": [
+    {
+      "id": "8ee01b67908c4cf5a83b431a0b51d1f4",
+      "title": "can you open brave",
+      "created": 1798485935.0078084,
+      "updated": 1798493676.2740412,
+      "pinned": false,
+      "messages": [
+        {
+          "role": "user",
+          "text": "can you open brave",
+          "time": 1798485945.4815028,
+          "source": "text"
+        },
+        {
+          "role": "assistant",
+          "text": "Switched to '(1) Arena | Benchmark & Compare the Best AI Models - Brave' (Brave Browser).",
+          "time": 1798485945.5158715,
+          "source": "text",
+          "action": true
+        },
+        {
+          "role": "user",
+          "text": "can you open files",
+          "time": 1798485968.9394348,
+          "source": "text"
+        },
+        {
+          "role": "assistant",
+          "text": "Opened File Explorer.",
+          "time": 1798485968.9671154,
+          "source": "text",
+          "action": true
+        },
+        {
+          "role": "user",
+          "text": "cAN YOU OPEN me the delete file trash",
+          "time": 1798485998.7801366,
+          "source": "text"
+        },
+        {
+          "role": "assistant",
+          "text": "Opened Recycle Bin.",
+          "time": 1798486022.0964081,
+          "source": "text",
+          "action": true
+        },
+        {
+          "role": "user",
+          "text": "search for marathi song in the barve browser on youtube",
+          "time": 1798486051.5077136,
+          "source": "text"
+        },
+        {
+          "role": "assistant",
+          "text": "I don't know the folder 'barve browser on youtube'. I can use: Documents, Downloads, Desktop, Pictures, JARVIS-local-AI, github,",
+          "time": 1798486051.5186574,
+          "source": "text",
+          "action": true
+        },
+        {
+          "role": "user",
+          "text": "can you open the brave and search for the youtube in it and search for the hindi songs latest",
+          "time": 1798493469.9117508,
+          "source": "text"
+        },
+        {
+          "role": "assistant",
+          "text": "I can find \"brave and search for the youtube in it and search for the hindi songs latest\" and open it in File Explorer.\n\nIf you approve, I'll save this folder in your Access settings with read and modify access, so I won't ask about this folder again. You can change either permission or remove the folder in Settings > Access.\n\nI'll search your fixed drives (including Windows/system folders) for folder names and skip anything I can't open. I won't read file contents. This authorises the folder until you remove it in Settings > Access.\n\nMay I search and save access? Reply yes or no.",
+          "time": 1798493676.2740183,
+          "source": "text",
+          "action": true
+        }
+      ]
+    }
+  ]
+}

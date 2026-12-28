@@ -6,7 +6,6 @@ flowing while a task is waiting.
 """
 
 import json
-import re
 import sys
 import threading
 import time
@@ -50,12 +49,32 @@ class Brain:
             device=stt_config.get("device", "cpu"),
             compute_type=stt_config.get("compute_type", "int8"),
         )
-        ollama = config.get("ollama", {})
-        self.ollama = OllamaClient(
-            base_url=ollama.get("base_url", "http://localhost:11434"),
-            model=ollama.get("model", "qwen2.5:7b-instruct"),
-            timeout_s=ollama.get("timeout_s", 120),
+        planner_config = config.get("planner") or config.get("ollama", {})
+        provider = str(
+            planner_config.get("provider", "ollama")
+        ).lower()
+        base_url = planner_config.get(
+            "base_url", "http://localhost:11434"
         )
+        model = planner_config.get("model", "qwen2.5:7b-instruct")
+        timeout_s = planner_config.get("timeout_s", 120)
+
+        if provider in {
+            "openai", "lmstudio", "lm-studio", "lm studio",
+        }:
+            from brain.jarvis.openai_client import OpenAIClient
+
+            self.ollama = OpenAIClient(
+                base_url=base_url,
+                model=model,
+                timeout_s=timeout_s,
+            )
+        else:
+            self.ollama = OllamaClient(
+                base_url=base_url,
+                model=model,
+                timeout_s=timeout_s,
+            )
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.stop = threading.Event()
         self._counter = 0
@@ -106,35 +125,6 @@ class Brain:
 
     # ------------------------------------------------------------------
 
-    def _fast_path(self, text, task_id):
-        match = re.fullmatch(r"open\s+([a-z ]+)", text)
-        if not match:
-            return None
-
-        name = match.group(1).strip()
-        if name not in self.apps:
-            return None
-
-        self.logger.log(
-            "fast_path",
-            task_id=task_id,
-            route="fast_path",
-            normalized=text,
-            tool="open_app",
-            args={"name": name},
-        )
-        outcome = self.call_tool(task_id, "open_app", {"name": name})
-
-        if outcome.get("ok"):
-            self.speak(outcome.get("output") or f"Opened {name}.", task_id)
-        else:
-            self.speak(
-                outcome.get("error") or f"I could not open {name}.",
-                task_id,
-            )
-
-        return outcome
-
     def run_text_task(self, task_id, raw_text):
         started = time.monotonic()
         normalized = normalize(raw_text)
@@ -152,11 +142,6 @@ class Brain:
         try:
             if not corrected:
                 self.speak(DID_NOT_UNDERSTAND, task_id)
-                return
-
-            fast = self._fast_path(corrected, task_id)
-
-            if fast is not None:
                 return
 
             task = type("Task", (), {})()

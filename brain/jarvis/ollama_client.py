@@ -9,6 +9,19 @@ class PlannerUnavailable(RuntimeError):
     pass
 
 
+DECISION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "next": {"type": "string", "enum": ["call", "done"]},
+        "tool": {"type": "string"},
+        "args": {"type": "object"},
+        "say": {"type": "string"},
+    },
+    "required": ["next", "say"],
+    "additionalProperties": False,
+}
+
+
 class OllamaClient:
     def __init__(self, base_url, model, timeout_s=120, transport=None):
         self.base_url = str(base_url).rstrip("/")
@@ -21,7 +34,7 @@ class OllamaClient:
             "model": self.model,
             "messages": messages,
             "stream": False,
-            "format": "json",
+            "format": DECISION_SCHEMA,
             "options": {"temperature": 0},
         }
 

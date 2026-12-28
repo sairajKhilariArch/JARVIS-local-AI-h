@@ -60,7 +60,7 @@ class Planner:
         return [
             {
                 "role": "system",
-                "content": SYSTEM.format(tools=tool_prompt()),
+                "content": SYSTEM.format(tools=tool_prompt(self.config)),
             },
             {"role": "user", "content": text},
         ]

@@ -131,6 +131,15 @@ where
     let name = tool.trim().to_lowercase();
     let mut confirm = Some(confirm);
 
+    if config
+        .risk
+        .never
+        .iter()
+        .any(|item| item.to_lowercase() == name)
+    {
+        return ToolResult::err(format!("tool '{name}' is never allowed"));
+    }
+
     match name.as_str() {
         "open_app" => match arg_str(args, "name") {
             Ok(value) => open_app(config, &value.to_lowercase()),
@@ -331,6 +340,13 @@ mod tests {
         let result = execute("open_url", &json!({"url": "file:///etc/passwd"}), &config, |_| true);
         assert!(!result.ok);
         let result = execute("open_url", &json!({"url": "javascript:alert(1)"}), &config, |_| true);
+        assert!(!result.ok);
+    }
+
+    #[test]
+    fn never_tier_is_rejected() {
+        let config = config();
+        let result = execute("shell", &json!({}), &config, |_| true);
         assert!(!result.ok);
     }
 

@@ -13,3 +13,18 @@
 {"event":"user_text","raw":"hello","route":"text","task_id":"t-1-1798500170412","ts":1798500170.412157}
 {"event":"speak","result":"The planner is unavailable.","task_id":"t-1-1798500170412","ts":1798500172.5583856}
 {"event":"turn_done","task_id":"t-1-1798500170412","ts":1798500172.5593529}
+{"event":"user_text","raw":"system info","route":"text","task_id":"t-1-1798500873839","ts":1798500873.8390527}
+{"event":"speak","result":"The planner is unavailable.","task_id":"t-1-1798500873839","ts":1798500900.5975876}
+{"event":"turn_done","task_id":"t-1-1798500873839","ts":1798500900.5984423}
+{"event":"user_text","raw":"system info","route":"text","task_id":"t-1-1798501013906","ts":1798501013.9070241}
+{"event":"user_audio","route":"audio","task_id":"t-2-1798501020880","ts":1798501020.8808496}
+{"event":"speak","result":"Fetching system information...","task_id":"t-1-1798501013906","ts":1798501023.0595553}
+{"event":"status","result":"working","task_id":"t-1-1798501013906","ts":1798501023.060257}
+{"args":{},"event":"tool_call","task_id":"t-1-1798501013906","tool":"system_info","ts":1798501023.060826}
+{"error":"","event":"tool_result","ok":true,"result":"OS: windows; architecture: x86_64; logical CPUs: 32","task_id":"t-1-1798501013906","tool":"","ts":1798501023.0613954}
+{"event":"user_audio","route":"audio","task_id":"t-3-1798501023529","ts":1798501023.5295527}
+{"event":"user_audio","route":"audio","task_id":"t-4-1798501025348","ts":1798501025.3487418}
+{"event":"speak","result":"System info: OS is Windows, architecture x86_64, logical CPUs 32.","task_id":"t-1-1798501013906","ts":1798501026.6837993}
+{"event":"turn_done","task_id":"t-1-1798501013906","ts":1798501026.684845}
+{"event":"status","result":"transcribing","task_id":"t-2-1798501020880","ts":1798501026.6852062}
+{"event":"user_audio","route":"audio","task_id":"t-5-1798501031152","ts":1798501031.1525855}

@@ -1,0 +1,59 @@
+{
+  "theme": "dark_rose",
+  "model": "granite-4.2-8b",
+  "temperature": null,
+  "max_tokens": 0,
+  "llm_provider": "lmstudio",
+  "freellmapi_base_url": "http://127.0.0.1:31415/v1",
+  "freellmapi_model": "auto",
+  "voice_mode": "text",
+  "voice_choices": {
+    "en": "en:hfc_female",
+    "hi": "hi:pratham"
+  },
+  "wake_word": true,
+  "animations": true,
+  "sidebar": true,
+  "right_panel": true,
+  "workspace_mode": "Chat",
+  "nav_section": "chat",
+  "context_tab": "context",
+  "code_root": "C:\\programming\\projects\\test folder",
+  "prompt_mode": "Build",
+  "workspace_page": "Chat",
+  "onboard_message": true,
+  "onboard_voice": true,
+  "onboard_settings": true,
+  "onboard_pin": true,
+  "language": "en",
+  "microphone": null,
+  "computer_control": true,
+  "screen_capture": null,
+  "confirm_destructive": true,
+  "hud_enabled": true,
+  "hud_always_on_top": true,
+  "hud_shortcut": "Ctrl+Shift+H",
+  "hud_launch_on_start": true,
+  "hud_position": [
+    10,
+    523
+  ],
+  "hud_size": [
+    380,
+    460
+  ],
+  "hud_transparency": 62,
+  "hud_show_activity": true,
+  "hud_notifications": true,
+  "hud_voice": true,
+  "hud_screen_permission": true,
+  "hud_collapsed": true,
+  "code_editor": {
+    "font_size": 12,
+    "tab_size": 4,
+    "spaces": true,
+    "word_wrap": false,
+    "auto_save": false,
+    "line_numbers": true
+  }
+}

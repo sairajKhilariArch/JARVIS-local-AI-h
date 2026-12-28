@@ -91,7 +91,23 @@ class ValidationError(ValueError):
     pass
 
 
-def tool_prompt():
+def risk_for(spec, config):
+    risk = config.get("risk", {}) if isinstance(config, dict) else {}
+    confirm = {str(item).lower() for item in risk.get("confirm", [])}
+    automatic = {str(item).lower() for item in risk.get("automatic", [])}
+    never = {str(item).lower() for item in risk.get("never", [])}
+    name = spec.name.lower()
+
+    if name in never:
+        return NEVER
+    if name in confirm:
+        return CONFIRM
+    if name in automatic:
+        return AUTOMATIC
+    return spec.risk
+
+
+def tool_prompt(config=None):
     lines = []
 
     for spec in TOOLS.values():
@@ -99,7 +115,8 @@ def tool_prompt():
             f"{name}: {kind}" for name, kind in spec.arguments.items()
         )
         lines.append(
-            f"- {spec.name}({args}) [{spec.risk}]: {spec.description}"
+            f"- {spec.name}({args}) [{risk_for(spec, config or {})}]: "
+            f"{spec.description}"
         )
 
     return "\n".join(lines)
@@ -168,6 +185,9 @@ def validate_call(tool, args, config):
 
     if spec is None:
         raise ValidationError(f"Unknown tool '{name}'.")
+
+    if risk_for(spec, config) == NEVER:
+        raise ValidationError(f"Tool '{name}' is never allowed by the risk policy.")
 
     if not isinstance(args, dict):
         raise ValidationError("Tool arguments must be a JSON object.")

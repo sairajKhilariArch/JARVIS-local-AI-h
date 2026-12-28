@@ -1,6 +1,12 @@
 # JARVIS split configuration. Read by the Rust body and the Python brain.
 # No user-specific values belong in source code.
 
+[planner]
+provider = "lmstudio"
+base_url = "http://localhost:1234/v1"
+model = "granite-4.2-8b"
+timeout_s = 120
+
 [ollama]
 base_url = "http://localhost:11434"
 model = "qwen2.5:7b-instruct"
