@@ -35,6 +35,7 @@ fn spawn_body() -> Result<Child, String> {
         .current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped())
         .stderr(Stdio::inherit()).spawn().map_err(|e| e.to_string())
 }
+pub fn current_generation(active:u64,incoming:u64)->bool{active==incoming && incoming!=0}
 fn scoped(tx:&mpsc::Sender<Event>, generation:u64, event:Event){let _=tx.send(Event::Scoped(generation,Box::new(event)));}
 fn reader(
     stdout: std::process::ChildStdout, writer: Writer, tx: mpsc::Sender<Event>,
@@ -143,6 +144,10 @@ mod tests {
         assert_eq!(field(&v,"text"), "hello");
         assert_eq!(field(&v,"missing"), "");
     }
+    #[test]
+    fn stale_generations_are_rejected(){assert!(!current_generation(2,1));assert!(current_generation(2,2));assert!(!current_generation(0,0));assert!(!current_generation(2,3));}
+    #[test]
+    fn scoped_events_preserve_generation(){let(tx,rx)=mpsc::channel();scoped(&tx,7,Event::Disconnected);assert!(matches!(rx.recv().unwrap(),Event::Scoped(7,event) if matches!(*event,Event::Disconnected)));}
     #[test]
     fn tool_calls_are_distinct_from_text() {
         assert_eq!(kind(&json!({"type":"tool_call"})), "tool_call");
