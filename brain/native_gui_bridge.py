@@ -32,6 +32,8 @@ def main(assistant=None, commands=None):
         from app.assistant import JARVIS
         assistant = JARVIS()
     if commands is None:
+        if hasattr(sys.stdin, "reconfigure"):
+            sys.stdin.reconfigure(encoding="utf-8", errors="strict")
         commands = sys.stdin
     executor_lock = threading.Lock()
     stop = threading.Event()
