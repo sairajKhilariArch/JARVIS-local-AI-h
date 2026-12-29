@@ -81,3 +81,14 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Verify keyboard activation and focus visibility; custom button keyboard support remains a release gate.
 - Verify dark background, cyan accents and readable muted text on Windows.
 - Run cargo test and release build before merging.
+
+## Release gate — Windows smoke test
+
+- [ ] Launch GUI and connect Body.
+- [ ] Send text and verify streaming and final rendering.
+- [ ] Test copy, search, rename and delete.
+- [ ] Restart and verify compact and reduced-motion preferences.
+- [ ] Check keyboard focus, scaling and window resizing.
+- [ ] Confirm Code, Saarthi and Approvals remain labeled as unsupported.
+
+Do not mark these checks complete without executing them.
