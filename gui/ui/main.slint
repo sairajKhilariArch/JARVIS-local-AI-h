@@ -124,7 +124,10 @@ export component MainWindow inherits Window {
     in-out property <string> image-path-value: "";
     in-out property <string> screen-result: "No screen captured";
     callback refresh-saarthi();
+    in-out property <bool> watch-run: false;
+    in-out property <string> watched-run: "";
     callback saarthi-action(string,string,string,string);
+    Timer { interval: 3000ms; running: root.watch-run && root.watched-run != ""; triggered => { root.saarthi-action("progress",root.watched-run,"",""); } }
     in-out property <string> saarthi-token: "";
     in-out property <string> saarthi-preview: "";
     in-out property <string> saarthi-status: "Not checked";
@@ -320,6 +323,7 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             HudButton { text: "Submit task"; clicked => { root.saarthi-action("submit",sa-id.text,sa-text.text,""); } }
                             HudButton { text: "Recent runs"; clicked => { root.saarthi-action("runs","","",""); } }
+                            HudButton { text: root.watch-run ? "Stop watching" : "Watch progress"; clicked => { root.watched-run = sa-id.text; root.watch-run = !root.watch-run; } }
                             HudButton { text: "Progress"; clicked => { root.saarthi-action("progress",sa-id.text,"",""); } }
                             HudButton { text: "Results"; clicked => { root.saarthi-action("result",sa-id.text,"",""); } }
                             HudButton { text: "Run details"; clicked => { root.saarthi-action("run",sa-id.text,"",""); } }
