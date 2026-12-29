@@ -35,6 +35,7 @@ fn main()->Result<(),slint::PlatformError>{
     let ui=MainWindow::new()?;
     let hud=HudWindow::new()?;
     let hud_weak=hud.as_weak();ui.on_open_hud(move||{if let Some(hud)=hud_weak.upgrade(){let _=hud.show();}});
+    let main_weak=ui.as_weak();hud.on_connect(move||{if let Some(ui)=main_weak.upgrade(){ui.invoke_connect();}});
     let hud_weak=hud.as_weak();hud.on_dismiss(move||{if let Some(hud)=hud_weak.upgrade(){let _=hud.hide();}});
     let workspace=Arc::new(Mutex::new(match workspace::load(){Ok(w)=>w,Err(e)=>{ui.set_status(format!("Workspace load failed: {e}").into());Workspace::default()}}));
     refresh(&ui,&workspace.lock().unwrap_or_else(|poisoned|poisoned.into_inner()));
@@ -103,7 +104,7 @@ fn main()->Result<(),slint::PlatformError>{
         if let Some(ui)=reactor_ui.upgrade(){
             let next=ui.get_busy() && !ui.get_reduce_motion() && !ui.get_reactor_phase();
             ui.set_reactor_phase(next);
-            if let Some(hud)=reactor_hud.upgrade(){hud.set_status(ui.get_status());hud.set_ready(ui.get_ready());hud.set_busy(ui.get_busy());hud.set_phase(next);}
+            if let Some(hud)=reactor_hud.upgrade(){hud.set_status(ui.get_status());hud.set_ready(ui.get_ready());hud.set_busy(ui.get_busy());hud.set_locked(ui.get_locked());hud.set_phase(next);}
         }
     });
     let result=ui.run();
