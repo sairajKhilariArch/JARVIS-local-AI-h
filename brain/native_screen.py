@@ -102,7 +102,7 @@ class NativeScreen:
             raise ValueError("Unknown or expired confirmation")
         if approved is not True:
             return {"cancelled": True}
-        action, args = item
+        action, args, _deadline = item
         if action == "app_open":
             from legacy.computer_control.app_launcher import AppLauncher
             return {"result": str(AppLauncher().open_app(args["name"]))}
