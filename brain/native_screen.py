@@ -77,6 +77,8 @@ class NativeScreen:
             raise ValueError("Mouse coordinates and scroll amount must be integers")
         if action == "mouse_click" and (("x" in args) != ("y" in args)):
             raise ValueError("Mouse click requires both coordinates or neither")
+        if any(not isinstance(value, str) or not value.strip() for key, value in args.items() if key not in {"x", "y", "amount", "button"}):
+            raise ValueError("Text arguments must be non-empty strings")
         token = secrets.token_urlsafe(24)
         self.pending.clear()
         self.pending[token] = (action, dict(args))
