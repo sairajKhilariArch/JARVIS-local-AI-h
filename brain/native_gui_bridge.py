@@ -61,6 +61,18 @@ def main():
             if not isinstance(command, dict):
                 raise ValueError("Command must be a JSON object")
             kind = command.get("type")
+            if kind == "reset_conversation":
+                if not executor_lock.acquire(blocking=False):
+                    emit("error", text="Assistant busy")
+                    continue
+                try:
+                    assistant.reset()
+                    emit("conversation_reset")
+                except Exception as exc:
+                    emit("error", text=str(exc))
+                finally:
+                    executor_lock.release()
+                continue
             if kind == "get_settings":
                 from config.settings import Settings
                 emit("settings", speech_language=Settings.SPEECH_DEFAULT_LANGUAGE,
