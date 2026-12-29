@@ -26,7 +26,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             ui.set_transcript(format!("{old}\nYOU: {text}\n").into());
                         }
                         Event::Rejected(text, reason) => {
-                            ui.set_prompt(text.into());
+                            if ui.get_prompt().is_empty() { ui.set_prompt(text.into()); }
                             ui.set_status(reason.into());
                         }
                         Event::Reply(text) => {
