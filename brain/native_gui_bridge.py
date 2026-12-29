@@ -62,7 +62,7 @@ def main(assistant=None, commands=None):
                     try:
                         from voice.speaker import Speaker
                         emit("status", text="Speaking", output="piper")
-                        Speaker().speak(reply)
+                        Speaker().speak(reply, stop_event=stop)
                     except Exception as exc:
                         emit("status", text=f"Speech playback failed: {exc}")
         except Exception as exc:
@@ -115,9 +115,9 @@ def main(assistant=None, commands=None):
                 stop.set()
                 break
             if kind == "cancel":
-                if executor_lock.locked() and operation == "text":
+                if executor_lock.locked() and operation in ("text", "speech"):
                     stop.set()
-                    emit("status", text="Cancelling", operation="text")
+                    emit("status", text="Cancelling", operation=operation)
                 continue
             if kind == "voice_output":
                 text = command.get("text")
@@ -136,7 +136,7 @@ def main(assistant=None, commands=None):
                     try:
                         from voice.speaker import Speaker
                         emit("status", text="Speaking", output="piper")
-                        Speaker().speak(text)
+                        Speaker().speak(text, stop_event=stop)
                     except Exception as exc:
                         emit("error", text=str(exc))
                     finally:
