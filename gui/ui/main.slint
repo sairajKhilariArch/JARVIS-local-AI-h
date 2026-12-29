@@ -260,7 +260,7 @@ export component MainWindow inherits Window {
                                 TextEdit { text <=> root.prompt; enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; edited => { root.edit-draft(root.prompt); } }
                                 HudButton {
                                     text: root.busy ? "Cancel" : root.locked ? "Working…" : "Send"; accessible-label: "Send message";
-                                    enabled: root.ready && !root.locked && root.prompt != "" && root.prompt != " ";
+                                    enabled: root.busy || (root.ready && !root.locked && root.prompt != "" && root.prompt != " ");
                                     clicked => { if root.busy { root.cancel(); } else { root.send(root.prompt); } }
                                 }
                             }
