@@ -50,7 +50,7 @@ impl ChildSession {
                         if text.trim().is_empty() {
                             continue;
                         }
-                        match serde_json::from_str::<Value>(&text) {
+                        match parse_line(&text) {
                             Ok(value) => {
                                 if tx.send(value).is_err() {
                                     break;
@@ -75,10 +75,7 @@ impl ChildSession {
     pub fn send(&mut self, kind: &str, fields: Value) -> Result<String, String> {
         self.counter += 1;
         let id = format!("r-{}-{}", self.counter, kind);
-        let mut object = fields.as_object().cloned().unwrap_or_default();
-        object.insert("id".to_string(), Value::String(id.clone()));
-        object.insert("type".to_string(), Value::String(kind.to_string()));
-        let line = serde_json::to_string(&Value::Object(object))
+        let line = serde_json::to_string(&make_envelope(kind, &id, fields))
             .map_err(|error| error.to_string())?;
 
         let mut stdin = self
