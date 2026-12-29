@@ -14,7 +14,7 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_send(move |text| {
         if let Some(ui) = send_ui.upgrade() {
             let old = ui.get_transcript();
-            ui.set_transcript(format!("{old}\\nYOU: {text}\\n").into());
+            ui.set_transcript(format!("{old}\nYOU: {text}\n").into());
         }
         let _ = commands.send(Command::Text(text.to_string()));
     });
