@@ -40,6 +40,7 @@ def main(assistant=None, commands=None):
     finish_recording = threading.Event()
     operation = None  # owned by the command loop; only the matching worker uses it
     def run(text):
+        failed = False
         try:
             previous = ""
             def chunk(full):
