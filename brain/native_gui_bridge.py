@@ -39,7 +39,7 @@ def main(assistant=None, commands=None):
     stop = threading.Event()
     finish_recording = threading.Event()
     operation = None  # owned by the command loop; only the matching worker uses it
-    def run(text):
+    def run(text, auto_speak=False):
         failed = False
         try:
             previous = ""
@@ -56,7 +56,15 @@ def main(assistant=None, commands=None):
                     previous = full
             result = assistant.ask(text, on_chunk=chunk, should_stop=stop.is_set)
             if not stop.is_set():
-                emit("speak", text=str(result) if result and str(result).strip() else previous)
+                reply = str(result) if result and str(result).strip() else previous
+                emit("speak", text=reply)
+                if auto_speak and reply.strip() and not stop.is_set():
+                    try:
+                        from voice.speaker import Speaker
+                        emit("status", text="Speaking", output="piper")
+                        Speaker().speak(reply)
+                    except Exception as exc:
+                        emit("status", text=f"Speech playback failed: {exc}")
         except Exception as exc:
             failed = True
             if not stop.is_set():
@@ -197,9 +205,13 @@ def main(assistant=None, commands=None):
             if not executor_lock.acquire(blocking=False):
                 emit("error", text="Assistant busy")
                 continue
+            auto_speak = command.get("auto_speak", False)
+            if not isinstance(auto_speak, bool):
+                executor_lock.release()
+                raise ValueError("auto_speak must be boolean")
             operation = "text"
             stop.clear()
-            worker = threading.Thread(target=run, args=(text,), daemon=True)
+            worker = threading.Thread(target=run, args=(text, auto_speak), daemon=True)
             worker.start()
         except (ValueError, TypeError) as exc:
             emit("error", text=str(exc))
