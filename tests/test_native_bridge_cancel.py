@@ -86,6 +86,14 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual([fields["text"] for kind, fields in events if kind == "error"],
                          ["Command must be a JSON object"] * 3)
 
+    def test_missing_final_uses_streamed_answer(self):
+        class StreamOnly:
+            def ask(self, text, on_chunk, should_stop):
+                on_chunk("hello")
+                return None
+        events = self.run_turn(StreamOnly())
+        self.assertIn(("speak", {"text":"hello"}), events)
+
     def test_idle_cancel_does_not_report_cancelling(self):
         events = []
         with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
