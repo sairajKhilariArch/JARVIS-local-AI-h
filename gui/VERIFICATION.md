@@ -58,3 +58,11 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Try sending while disconnected. The composer must retain its text.
 - Corrupt both settings files and verify saving refuses to overwrite the invalid primary.
 - Automated regression tests cover segmented replies, Unicode preview, whitespace-only turns, explicit discard, and invalid settings backups.
+
+## Activity diagnostics
+
+- Open Activity, connect Body and send a request. Verify lifecycle entries appear newest first.
+- Verify clear activity empties the list without deleting conversation history.
+- Diagnostics are bounded to 100 entries and must not contain prompt or assistant text.
+- Disconnect during a response and verify the incomplete assistant reply is discarded and pending input can be retried.
+- Run Rust tests and Windows CI before merging.

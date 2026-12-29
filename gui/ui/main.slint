@@ -34,6 +34,8 @@ export component MainWindow inherits Window {
     background: Palette.background;
     in-out property <string> status: "Disconnected — text-only development mode";
     in property <[ChatMessage]> messages;
+    in property <[string]> activity;
+    callback clear-activity();
     in-out property <string> streaming-text;
     in property <[string]> chat-titles;
     in property <int> chat-index;
@@ -62,7 +64,7 @@ export component MainWindow inherits Window {
             Text { text: "◉  J.A.R.V.I.S."; color: Palette.accent; font-size: 24px; }
             Rectangle { horizontal-stretch: 1; }
             Text { text: "LOCAL • TEXT PREVIEW"; color: Palette.muted; font-size: 12px; }
-            Button { text: "Connect Body"; clicked => { root.connect(); } }
+            Button { text: "Connect Body"; enabled: !root.locked; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
         HorizontalLayout {
@@ -129,7 +131,9 @@ export component MainWindow inherits Window {
                         Text { text: "Backend status"; color: Palette.accent; }
                         Text { text: root.status; color: Palette.text; wrap: word-wrap; }
                         Text { text: root.locked ? "Request in progress" : "No request in progress"; color: Palette.muted; }
-                        Button { text: "Connect / reconnect"; enabled: !root.locked; clicked => { root.connect(); } }
+                        HorizontalLayout { Button { text: "Connect / reconnect"; enabled: !root.locked; clicked => { root.connect(); } } Button { text: "Clear activity"; clicked => { root.clear-activity(); } } }
+                        Text { text: "Latest events (local session only)"; color: Palette.accent; }
+                        ScrollView { vertical-stretch: 1; VerticalLayout { alignment: start; spacing: 6px; if root.activity.length == 0: Text { text: "No activity recorded."; color: Palette.muted; } for entry in root.activity: Text { text: entry; color: Palette.text; wrap: word-wrap; } } }
                     }
                     if root.page != "Chat" && root.page != "Settings" && root.page != "Activity": Rectangle {
                         vertical-stretch: 1;
