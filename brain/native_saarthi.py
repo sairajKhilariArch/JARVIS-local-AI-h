@@ -14,7 +14,10 @@ class NativeSaarthi:
         if self.closed:
             raise RuntimeError("Saarthi connection closed")
         if self.client is None:
-            self.client = SaarthiClient(SaarthiConfig.from_env())
+            config = SaarthiConfig.from_env()
+            if not config.enabled or not config.verify_tls or not config.host_token:
+                raise RuntimeError("Saarthi authentication and verified TLS required")
+            self.client = SaarthiClient(config)
         return self.client
 
     def close(self):
