@@ -109,6 +109,7 @@ export component MainWindow inherits Window {
     callback send(string);
     callback cancel();
     in-out property <string> voice-state: "idle";
+    in-out property <bool> auto-speak: false;
     callback voice-input();
     callback voice-output(string);
     callback microphone-finish();
@@ -263,6 +264,7 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 spacing: 8px;
                                 HorizontalLayout {
+                                    HudButton { text: root.auto-speak ? "Auto voice: On" : "Auto voice: Off"; clicked => { root.auto-speak = !root.auto-speak; } }
                                     HudButton { text: "Speak draft"; enabled: root.ready && !root.locked && root.voice-state == "idle" && root.prompt != ""; clicked => { root.voice-output(root.prompt); } }
                                     HudButton { text: root.voice-state == "idle" ? "Mic" : "Mic busy"; enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.voice-input(); } }
                                     HudButton { text: "Stop mic"; enabled: root.voice-state == "listening"; clicked => { root.microphone-finish(); } }
@@ -275,7 +277,7 @@ export component MainWindow inherits Window {
                                     clicked => { if root.busy { root.cancel(); } else { root.send(root.prompt); } }
                                 }
                             }
-                            Text { text: root.ready ? "Local text channel • Tools and voice are not enabled here." : "Draft text is available offline. Connect Body to send."; color: Palette.muted; font-size: 10px; }
+                            Text { text: root.ready ? "Local Python JARVIS • Optional voice replies." : "Draft text is available offline. Connect Body to send."; color: Palette.muted; font-size: 10px; }
                         }
                     }
                 }
