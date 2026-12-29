@@ -124,6 +124,33 @@ fn get_time() -> ToolResult {
     }
 }
 
+fn system_uptime() -> ToolResult {
+    let output = Command::new("powershell")
+        .args(["-NoProfile", "-Command", "(Get-Date) - (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime | Select-Object -ExpandProperty TotalSeconds"])
+        .output();
+    match output {
+        Ok(out) if out.status.success() => {
+            let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if let Ok(seconds) = text.parse::<u64>() {
+                let hours = seconds / 3600;
+                let minutes = (seconds % 3600) / 60;
+                ToolResult::ok(format!("System uptime: {} hours, {} minutes.", hours, minutes))
+            } else {
+                ToolResult::err("Could not parse uptime.".to_string())
+            }
+        }
+        Ok(out) => {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            ToolResult::err(if err.is_empty() {
+                "Could not get system uptime.".to_string()
+            } else {
+                err
+            })
+        }
+        Err(error) => ToolResult::err(format!("Could not get system uptime: {error}")),
+    }
+}
+
 fn open_in_brave(config: &Config, url: &str) -> Result<(), String> {
     for candidate in config.app_paths("brave") {
         let exists = Path::new(&candidate).exists();
@@ -329,6 +356,7 @@ where
             Err(error) => error,
         },
         "get_time" => get_time(),
+        "system_uptime" => system_uptime(),
         "wait" => {
             let seconds = args
                 .get("seconds")

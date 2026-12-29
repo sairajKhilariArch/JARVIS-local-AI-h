@@ -100,6 +100,7 @@ automatic = [
   "open_folder", "list_folder", "read_text_file", "system_info", "wait",
   "read_clipboard", "write_clipboard",
   "get_time",
+  "system_uptime",
 ]
 confirm = ["close_app"]
 never = ["delete", "move", "rename", "install", "shell", "command"]

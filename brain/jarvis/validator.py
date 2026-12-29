@@ -75,6 +75,11 @@ TOOLS = {
         "Get the current date and time.",
         {},
     ),
+    "system_uptime": ToolSpec(
+        "system_uptime",
+        "Get how long the system has been running.",
+        {},
+    ),
     "wait": ToolSpec(
         "wait",
         "Wait for a whole number of seconds, at most 10.",
@@ -266,6 +271,9 @@ def validate_call(tool, args, config):
         return {"text": _check_string(args.get("text"), "text")}
 
     if name == "get_time":
+        return {}
+
+    if name == "system_uptime":
         return {}
 
     if name == "wait":
