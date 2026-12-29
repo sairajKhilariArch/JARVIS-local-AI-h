@@ -1,12 +1,18 @@
 mod bridge;
 
 use bridge::{Command, Event};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, ModelRc, VecModel};
+use std::rc::Rc;
 
 slint::include_modules!();
 
 fn main() -> Result<(), slint::PlatformError> {
     let ui = MainWindow::new()?;
+    let messages = Rc::new(VecModel::from(vec![ChatMessage {
+        role: "JARVIS".into(),
+        content: "GUI migration preview. Tools and voice are disabled.".into(),
+    }]));
+    ui.set_messages(ModelRc::from(messages.clone()));
     let (commands, events) = bridge::start();
     let connect = commands.clone();
     ui.on_connect(move || { let _ = connect.send(Command::Connect); });
@@ -17,6 +23,7 @@ fn main() -> Result<(), slint::PlatformError> {
     std::thread::spawn(move || {
         while let Ok(event) = events.recv() {
             let weak = weak.clone();
+            let messages = messages.clone();
             if slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
                     match event {
