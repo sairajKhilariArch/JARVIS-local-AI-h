@@ -45,7 +45,7 @@ fn reader<R: std::io::Read, W: Write>(
     for line in BufReader::new(stdout).lines() {
         let line = match line { Ok(line) => line, Err(e) => { scoped(&tx,generation,Event::Status(format!("Read error: {e}"))); break; } };
         if line.trim().is_empty() { continue; }
-        let value: Value = match serde_json::from_str(&line) {
+        let value: Value = match serde_json::from_str::<Value>(&line) {
             Ok(v) if v.is_object() && v.get("type").and_then(Value::as_str).is_some_and(|t| !t.is_empty()) => v, _ => { scoped(&tx,generation,Event::Status("Invalid backend protocol message".into())); continue; }
         };
         // Serialize backend events with submission acknowledgement.
