@@ -205,6 +205,14 @@ export component MainWindow inherits Window {
                         HudButton { text: "Installed apps"; clicked => { root.screen-action("list_applications","",""); } }
                     }
                     HorizontalLayout { control-op := LineEdit { placeholder-text: "Action: website, window_focus, mouse_move, keyboard_type, file_list..."; } control-args := LineEdit { placeholder-text: "Arguments JSON"; } }
+                    control-target := LineEdit { placeholder-text: "Window title, app name, URL, or text"; }
+                    HorizontalLayout {
+                        HudButton { text: "Open app"; clicked => { root.computer-action("prepare","app_open","{\"name\":\"" + control-target.text + "\"}",false); } }
+                        HudButton { text: "Open website"; clicked => { root.computer-action("prepare","website","{\"url\":\"" + control-target.text + "\"}",false); } }
+                        HudButton { text: "Focus window"; clicked => { root.computer-action("prepare","window_focus","{\"title\":\"" + control-target.text + "\"}",false); } }
+                        HudButton { text: "Minimize"; clicked => { root.computer-action("prepare","window_minimize","{\"title\":\"" + control-target.text + "\"}",false); } }
+                        HudButton { text: "Maximize"; clicked => { root.computer-action("prepare","window_maximize","{\"title\":\"" + control-target.text + "\"}",false); } }
+                    }
                     HudButton { text: "Review computer action"; clicked => { root.computer-action("prepare",control-op.text,control-args.text,false); } }
                     if root.computer-token != "" : HorizontalLayout {
                         Text { text: root.computer-preview; wrap: word-wrap; }
