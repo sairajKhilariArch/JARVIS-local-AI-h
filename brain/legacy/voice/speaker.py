@@ -7,6 +7,7 @@ plays it with sounddevice, like the earlier English-only speaker did.
 """
 
 import wave
+import threading
 from pathlib import Path
 
 import soundfile as sf
@@ -32,12 +33,18 @@ def detect_text_language(text, fallback="en"):
     return detection.language
 
 
-def play_wav(path):
+def play_wav(path, stop_event=None):
     """Play one WAV file and wait until it ends."""
 
     audio, sample_rate = sf.read(str(path), dtype="float32")
     sd.play(audio, sample_rate)
-    sd.wait()
+    if stop_event is None:
+        sd.wait()
+    else:
+        while sd.get_stream().active:
+            if stop_event.wait(0.05):
+                sd.stop()
+                break
 
 
 class Speaker:
@@ -53,6 +60,8 @@ class Speaker:
             voice_loader if voice_loader is not None else PiperVoice.load
         )
         self._player = player if player is not None else play_wav
+        self._interruptible_player = player is None
+        self._stop_event = threading.Event()
 
         self._voices = {}
         self.last_language = None
@@ -68,12 +77,13 @@ class Speaker:
     def stop(self):
         """Stop the sound that is playing now, if any."""
 
+        self._stop_event.set()
         try:
             sd.stop()
         except Exception:
             pass
 
-    def speak(self, text, language=None):
+    def speak(self, text, language=None, stop_event=None):
         """
         Speak one reply and return True when audio was played.
 
@@ -81,6 +91,9 @@ class Speaker:
         the language is read from the text.
         """
 
+        if stop_event is None:
+            self._stop_event.clear()
+            stop_event = self._stop_event
         text = clean_speech_text(text)
 
         if not text:
@@ -125,6 +138,8 @@ class Speaker:
             print(f"\nI could not play the speech: {error}")
             return False
 
+        if stop_event.is_set():
+            return False
         self.last_language = code
 
         return True
