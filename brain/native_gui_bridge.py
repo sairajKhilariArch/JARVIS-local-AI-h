@@ -134,6 +134,8 @@ def main(assistant=None, commands=None):
     pending_memory = {}
     from native_saarthi import NativeSaarthi
     saarthi = NativeSaarthi()
+    from native_screen import NativeScreen
+    computer = NativeScreen()
     operation = None  # owned by the command loop; only the matching worker uses it
     def run(text, auto_speak=False, approval=None, release=True, playback_stop=None):
         failed = False
@@ -243,6 +245,16 @@ def main(assistant=None, commands=None):
                 except Exception:
                     pending_memory.clear()
                     emit("error", text="Managed memory request failed")
+                continue
+            if kind == "computer_action":
+                try:
+                    action = command.get("action")
+                    if action == "prepare": result = {"confirmation": computer.prepare_action(command["operation"], command.get("arguments", {}))}
+                    elif action == "resolve": result = computer.resolve_action(command.get("token"), command.get("approved"))
+                    else: raise ValueError("Unsupported action")
+                    emit("screen_result", data=result)
+                except Exception:
+                    emit("screen_result", data={"error": "Computer action failed or was rejected"})
                 continue
             if kind in ("vision_screen", "vision_image", "list_applications"):
                 try:
