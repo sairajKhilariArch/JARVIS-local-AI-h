@@ -73,6 +73,10 @@ class NativeScreen:
             raise ValueError("Action too large")
         if "button" in args and args["button"] not in {"left", "right", "middle"}:
             raise ValueError("Invalid mouse button")
+        if any(type(args[key]) is not int for key in ("x", "y", "amount") if key in args):
+            raise ValueError("Mouse coordinates and scroll amount must be integers")
+        if action == "mouse_click" and (("x" in args) != ("y" in args)):
+            raise ValueError("Mouse click requires both coordinates or neither")
         token = secrets.token_urlsafe(24)
         self.pending.clear()
         self.pending[token] = (action, dict(args))
