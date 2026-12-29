@@ -49,4 +49,12 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Click Copy and paste into an editor; verify the original Markdown is copied exactly.
 - Restart and verify the original Markdown persists. Test Unicode, long messages, and clipboard failure.
 - Send a multiline first message and verify the chat title is one line.
-- The presentation is plain text, not syntax-highlighted rich Markdown. Streaming and auto-scroll are not implemented.
+- The presentation is plain text, not syntax-highlighted rich Markdown. The draft transcript supports delta events; genuine model token streaming and automatic scrolling still require runtime verification.
+
+## Turn integrity and recovery
+
+- Test a committed reply followed by streamed text and a final reply. Earlier replies must remain visible.
+- Disconnect during a partial turn. No incomplete assistant reply should be persisted.
+- Try sending while disconnected. The composer must retain its text.
+- Corrupt both settings files and verify saving refuses to overwrite the invalid primary.
+- Automated regression tests cover segmented replies, Unicode preview, whitespace-only turns, explicit discard, and invalid settings backups.

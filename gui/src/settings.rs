@@ -45,7 +45,10 @@ fn save_at(p:&Path,s:Settings)->Result<(),String>{
             drop(f);
             if backup(p).exists(){fs::remove_file(backup(p)).map_err(|e|e.to_string())?;}
             fs::rename(bt,backup(p)).map_err(|e|e.to_string())?;
-        }else if !backup(p).exists(){return Err("Invalid settings without a recovery backup".into());}
+        }else{
+            let saved=fs::read(backup(p)).map_err(|e|format!("Invalid settings; recovery backup: {e}"))?;
+            decode(&saved).map_err(|e|format!("Invalid recovery backup: {e}"))?;
+        }
         fs::remove_file(p).map_err(|e|e.to_string())?;
     }
     fs::rename(tmp,p).map_err(|e|e.to_string())
@@ -60,5 +63,6 @@ pub fn save(s:Settings)->Result<(),String>{save_at(&path()?,s)}
     #[test] fn defaults_when_absent(){let p=temp();assert_eq!(load_at(&p).unwrap(),Settings::default());let _=fs::remove_dir_all(p.parent().unwrap());}
     #[test] fn saves_and_loads(){let p=temp();let s=Settings{compact:true};save_at(&p,s).unwrap();assert_eq!(load_at(&p).unwrap(),s);let _=fs::remove_dir_all(p.parent().unwrap());}
     #[test] fn recovers_previous_value(){let p=temp();save_at(&p,Settings{compact:true}).unwrap();save_at(&p,Settings{compact:false}).unwrap();fs::write(&p,b"bad").unwrap();assert_eq!(load_at(&p).unwrap(),Settings{compact:true});let _=fs::remove_dir_all(p.parent().unwrap());}
+    #[test] fn refuses_to_overwrite_two_corrupt_copies(){let p=temp();fs::write(&p,b"bad").unwrap();fs::write(backup(&p),b"also bad").unwrap();assert!(save_at(&p,Settings{compact:true}).is_err());assert_eq!(fs::read(&p).unwrap(),b"bad");let _=fs::remove_dir_all(p.parent().unwrap());}
     #[test] fn rejects_unknown_version(){assert!(decode(br#"{"version":2,"compact":true}"#).is_err());}
 }
