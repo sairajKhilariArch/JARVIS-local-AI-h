@@ -81,10 +81,17 @@ export component MainWindow inherits Window {
                 width: 145px; background: Palette.panel; border-radius: 2px;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
-                    for item in ["Chat", "Code", "Activity", "Settings", "Saarthi", "Approvals"]: HudButton {
+                    Text { text: "WORKSPACES"; color: Palette.muted; font-size: 10px; font-weight: 700; }
+                    for item in ["Chat", "Code", "Activity"]: HudButton {
                         text: root.page == item ? "• " + item : item; accessible-label: "Open " + item; clicked => { root.page = item; root.confirm-delete = false; root.title-draft = ""; }
                     }
+                    Rectangle { height: 1px; background: Palette.border; }
+                    Text { text: "INTEGRATIONS"; color: Palette.muted; font-size: 10px; font-weight: 700; }
+                    for item in ["Saarthi", "Approvals"]: HudButton {
+                        text: root.page == item ? "• " + item : item; clicked => { root.page = item; root.confirm-delete = false; root.title-draft = ""; }
+                    }
                     Rectangle { vertical-stretch: 1; }
+                    HudButton { text: root.page == "Settings" ? "• Settings" : "Settings"; clicked => { root.page = "Settings"; root.confirm-delete = false; root.title-draft = ""; } }
                 }
             }
             if root.page == "Chat": Rectangle {
@@ -155,7 +162,7 @@ export component MainWindow inherits Window {
                     }
                     if root.page != "Chat" && root.page != "Settings" && root.page != "Activity": Rectangle {
                         vertical-stretch: 1;
-                        Text { text: "Not connected in this migration preview. Use the existing desktop application for full functionality."; color: Palette.muted; wrap: word-wrap; vertical-alignment: center; }
+                        Text { text: root.page == "Code" ? "CODE STUDIO / NOT CONNECTED\nFile browsing and editing are not available in this Rust preview. Use the existing desktop application." : root.page == "Saarthi" ? "SAARTHI / NOT CONNECTED\nNo Saarthi integration is wired into this Rust preview." : "APPROVALS / NOT CONNECTED\nNo tool approval queue is wired into this Rust preview."; color: Palette.muted; wrap: word-wrap; vertical-alignment: center; }
                     }
                     if root.page == "Chat": HorizontalLayout {
                         spacing: 8px;
