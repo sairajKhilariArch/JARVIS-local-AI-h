@@ -90,7 +90,7 @@ class BridgeTests(unittest.TestCase):
         with patch.object(bridge, "emit", side_effect=emit):
             bridge.main(assistant, commands())
         self.assertNotIn(("status", {"text": "Microphone cancelled"}), events)
-        self.assertIn(("turn_done", {"cancelled": True}), events)
+        self.assertIn(("turn_done", {"cancelled": True, "failed": False}), events)
 
     def test_real_python_subprocess_emits_ndjson(self):
         script = r"""
@@ -144,7 +144,7 @@ bridge.main(Fake(), commands())
             yield json.dumps({"type": "shutdown"})
         with patch.object(bridge, "emit", side_effect=emit):
             bridge.main(assistant, commands())
-        self.assertIn(("turn_done", {"cancelled": True}), events)
+        self.assertIn(("turn_done", {"cancelled": True, "failed": False}), events)
         self.assertFalse(any(kind == "speak" for kind, _ in events))
 
 
