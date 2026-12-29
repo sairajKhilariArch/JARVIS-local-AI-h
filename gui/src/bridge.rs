@@ -51,6 +51,7 @@ fn reader(
         match kind(&value) {
             "ready" => { ready.store(true, Ordering::SeqCst); scoped(&tx,generation,Event::Ready); scoped(&tx,generation,Event::Status("Body ready — text preview, tools disabled".into())); }
             "status" => scoped(&tx,generation,Event::Status(field(&value, "text").into())),
+            "error" => scoped(&tx,generation,Event::Status(format!("Body error: {}",field(&value,"text")))),
             "text_delta" => { scoped(&tx,generation,Event::Delta(field(&value, "text").to_owned())); }
             "speak" => { scoped(&tx,generation,Event::Reply(field(&value, "text").to_owned())); }
             "turn_done" => { busy.store(false, Ordering::SeqCst); scoped(&tx,generation,Event::Done); scoped(&tx,generation,Event::Status("Brain ready — text preview, tools disabled".into())); }
@@ -148,6 +149,8 @@ mod tests {
     fn stale_generations_are_rejected(){assert!(!current_generation(2,1));assert!(current_generation(2,2));assert!(!current_generation(0,0));assert!(!current_generation(2,3));}
     #[test]
     fn scoped_events_preserve_generation(){let(tx,rx)=mpsc::channel();scoped(&tx,7,Event::Disconnected);assert!(matches!(rx.recv().unwrap(),Event::Scoped(7,event) if matches!(*event,Event::Disconnected)));}
+    #[test]
+    fn error_messages_have_readable_text(){let v=json!({"type":"error","text":"startup failed"});assert_eq!(kind(&v),"error");assert_eq!(field(&v,"text"),"startup failed");}
     #[test]
     fn tool_calls_are_distinct_from_text() {
         assert_eq!(kind(&json!({"type":"tool_call"})), "tool_call");
