@@ -115,6 +115,8 @@ export component MainWindow inherits Window {
     callback interrupt-speech();
     callback continuous-voice-stop();
     in-out property <string> memory-text: "";
+    callback read-screen();
+    in-out property <string> screen-result: "No screen captured";
     callback refresh-saarthi();
     callback saarthi-action(string,string,string,string);
     in-out property <string> saarthi-token: "";
@@ -186,6 +188,8 @@ export component MainWindow inherits Window {
                     }
                     Rectangle { height: 1px; background: Palette.border; }
                     Text { text: "INTEGRATIONS"; color: Palette.muted; font-size: 10px; font-weight: 700; }
+                    HudButton { text: "Read current screen (local OCR)"; clicked => { root.read-screen(); } }
+                    Text { text: root.screen-result; wrap: word-wrap; }
                     for item in ["Saarthi", "Approvals"]: HudButton {
                         text: root.page == item ? "• " + item : item; clicked => { root.page = item; root.confirm-delete = false; root.title-draft = ""; }
                     }
