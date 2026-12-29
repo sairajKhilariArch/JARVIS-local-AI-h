@@ -14,6 +14,16 @@ use std::sync::{Arc, Mutex};
 use workspace::Workspace;
 slint::include_modules!();
 
+fn orb_state(status: &str) -> &'static str {
+    let status = status.to_ascii_lowercase();
+    if status.contains("error") || status.contains("failed") { "error" }
+    else if status.contains("speaking") { "speaking" }
+    else if status.contains("listening") { "listening" }
+    else if status.contains("thinking") { "thinking" }
+    else { "idle" }
+}
+
+
 fn refresh(ui:&MainWindow,w:&Workspace){
     let chat=&w.chats[w.selected];
     ui.set_messages(ModelRc::new(VecModel::from(chat.messages.iter().map(|m|ChatMessage{role:m.role.clone().into(),content:m.content.clone().into(),display:markdown::display(&m.content).into()}).collect::<Vec<_>>())));
@@ -74,14 +84,14 @@ fn main()->Result<(),slint::PlatformError>{
             let event=match event{Event::Starting(id)=>{*generation.lock().unwrap_or_else(|p|p.into_inner())=id;return;},Event::Scoped(id,event)=>{if !bridge::current_generation(*generation.lock().unwrap_or_else(|p|p.into_inner()),id){return;}*event},other=>other};
             match event{
                 Event::Starting(_)|Event::Scoped(_,_)=>{},
-                Event::Ready=>{log_activity(&ui,&activity,"Backend ready");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.connected();ui.set_locked(!state.can_submit());ui.set_ready(state.can_submit());},
-                Event::Disconnected=>{log_activity(&ui,&activity,"Backend disconnected; incomplete reply discarded");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.disconnect();turn.lock().unwrap_or_else(|p|p.into_inner()).discard();if let Some(text)=pending.lock().unwrap_or_else(|p|p.into_inner()).take(){if ui.get_prompt().is_empty(){ui.set_prompt(text.into());*retry.lock().unwrap_or_else(|p|p.into_inner())=true;}}ui.set_streaming_text("".into());ui.set_locked(false);ui.set_ready(false);},
-                Event::Status(t)=>ui.set_status(t.into()),
-                Event::Accepted(t)=>{log_activity(&ui,&activity,"Request accepted");let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());if *retry.lock().unwrap_or_else(|p|p.into_inner()){w.append_retry(t);}else{w.append("YOU",t);}persist(&ui,&w);refresh(&ui,&w);},
+                Event::Ready=>{ui.set_orb_state("idle".into());log_activity(&ui,&activity,"Backend ready");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.connected();ui.set_locked(!state.can_submit());ui.set_ready(state.can_submit());},
+                Event::Disconnected=>{ui.set_orb_state("offline".into());log_activity(&ui,&activity,"Backend disconnected; incomplete reply discarded");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.disconnect();turn.lock().unwrap_or_else(|p|p.into_inner()).discard();if let Some(text)=pending.lock().unwrap_or_else(|p|p.into_inner()).take(){if ui.get_prompt().is_empty(){ui.set_prompt(text.into());*retry.lock().unwrap_or_else(|p|p.into_inner())=true;}}ui.set_streaming_text("".into());ui.set_locked(false);ui.set_ready(false);},
+                Event::Status(t)=>{ui.set_orb_state(orb_state(&t).into());ui.set_status(t.into());},
+                Event::Accepted(t)=>{ui.set_orb_state("thinking".into());log_activity(&ui,&activity,"Request accepted");let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());if *retry.lock().unwrap_or_else(|p|p.into_inner()){w.append_retry(t);}else{w.append("YOU",t);}persist(&ui,&w);refresh(&ui,&w);},
                 Event::Rejected(t,r)=>{log_activity(&ui,&activity,"Request rejected");pending.lock().unwrap_or_else(|p|p.into_inner()).take();let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.complete();ui.set_locked(false);ui.set_ready(state.can_submit());if ui.get_prompt().is_empty(){ui.set_prompt(t.into());}ui.set_status(r.into());},
                 Event::Delta(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.delta(&t);ui.set_streaming_text(turn.preview().into());},
                 Event::Reply(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.reply(&t);ui.set_streaming_text(turn.preview().into());},
-                Event::Done=>{*retry.lock().unwrap_or_else(|p|p.into_inner())=false;log_activity(&ui,&activity,"Request completed");pending.lock().unwrap_or_else(|p|p.into_inner()).take();let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.complete();let completed=turn.lock().unwrap_or_else(|p|p.into_inner()).finish();if let Some(t)=completed{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.append("JARVIS",t);persist(&ui,&w);refresh(&ui,&w);}ui.set_streaming_text("".into());ui.set_locked(false);ui.set_ready(state.can_submit());},
+                Event::Done=>{ui.set_orb_state("idle".into());*retry.lock().unwrap_or_else(|p|p.into_inner())=false;log_activity(&ui,&activity,"Request completed");pending.lock().unwrap_or_else(|p|p.into_inner()).take();let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.complete();let completed=turn.lock().unwrap_or_else(|p|p.into_inner()).finish();if let Some(t)=completed{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.append("JARVIS",t);persist(&ui,&w);refresh(&ui,&w);}ui.set_streaming_text("".into());ui.set_locked(false);ui.set_ready(state.can_submit());},
             }
         }}).is_err(){break;}
     }});
