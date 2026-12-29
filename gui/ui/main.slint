@@ -231,7 +231,7 @@ export component MainWindow inherits Window {
                         HudButton { text: "Speech language: " + (root.speech-language == "auto" ? "Automatic" : root.speech-language == "en" ? "English" : root.speech-language == "hi" ? "Hindi" : "Marathi"); enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.set-speech-language(root.speech-language == "auto" ? "en" : root.speech-language == "en" ? "hi" : root.speech-language == "hi" ? "mr" : "auto"); } }
                         Text { text: "Automatic detects English, Hindi or Marathi; explicit mode fixes Whisper input language for this session."; color: Palette.muted; wrap: word-wrap; }
                         Text { text: "CAPABILITY BOUNDARIES"; color: Palette.accent; font-size: 14px; font-weight: 700; }
-                        Text { text: "Voice, model, microphone and device settings remain in the existing desktop application. This preview does not expose or modify them."; color: Palette.muted; wrap: word-wrap; }
+                        Text { text: "Model, microphone device and voice model settings remain in the existing desktop application."; color: Palette.muted; wrap: word-wrap; }
                         Text { text: "Storage: local settings and plaintext conversation history."; color: Palette.muted; wrap: word-wrap; }
                         }
                     }
