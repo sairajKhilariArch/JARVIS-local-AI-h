@@ -21,8 +21,10 @@ impl Workspace {
         let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
         if terms.is_empty() { return (0..self.chats.len()).collect(); }
         self.chats.iter().enumerate().filter(|(_, c)| {
-            let text = format!("{} {}", c.title, c.messages.iter().map(|m| m.content.as_str()).collect::<Vec<_>>().join(" ")).to_lowercase();
-            terms.iter().all(|term| text.contains(term))
+            let fields = std::iter::once(c.title.to_lowercase())
+                .chain(c.messages.iter().map(|m| m.content.to_lowercase()))
+                .collect::<Vec<_>>();
+            terms.iter().all(|term| fields.iter().any(|field| field.contains(term)))
         }).map(|(i, _)| i).collect()
     }
     pub fn export_selected(&self) -> String {
@@ -141,6 +143,7 @@ pub fn save(w:&Workspace)->Result<(),String>{save_at(&path()?,w)}
         assert_eq!(w.search("नमस्ते"),vec![0]); assert_eq!(w.search(""),vec![0,1]);
     }
     #[test] fn search_requires_all_terms(){let mut w=Workspace::default();w.append("YOU","alpha beta".into());w.new_chat();w.append("YOU","alpha gamma".into());assert_eq!(w.search("alpha beta"),vec![0]);assert_eq!(w.search("beta alpha"),vec![0]);}
+    #[test] fn search_does_not_match_across_field_boundaries(){let mut w=Workspace::default();w.chats[0].title="alpha".into();w.append("YOU","beta".into());assert!(w.search("alpha beta").len()==1);assert!(w.search("alpha betaX").is_empty());w.chats[0].title="hel".into();w.chats[0].messages[0].content="lo".into();assert!(w.search("hello").is_empty());}
     #[test] fn export_preserves_source(){let mut w=Workspace::default();w.append("YOU","a\nb".into());assert!(w.export_selected().contains("a\nb"));}
     #[test] fn invalid_selection(){assert!(decode(br#"{"version":2,"selected":3,"chats":[]}"#).is_err());}
 }
