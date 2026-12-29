@@ -210,6 +210,17 @@ def main(assistant=None, commands=None):
                     except Exception:
                         emit("memory_snapshot", text="Persistent memory could not be read.")
                 continue
+            if kind == "set_voice_parameters":
+                speed, volume = command.get("speed"), command.get("volume")
+                if type(speed) not in (int, float) or type(volume) not in (int, float) or not (0.5 <= speed <= 2.0 and 0.0 <= volume <= 1.0):
+                    emit("error", text="Invalid voice speed or volume")
+                    continue
+                if executor_lock.locked():
+                    emit("error", text="Assistant busy")
+                    continue
+                Settings.TTS_SPEED, Settings.TTS_VOLUME = float(speed), float(volume)
+                emit("voice_parameters", speed=Settings.TTS_SPEED, volume=Settings.TTS_VOLUME)
+                continue
             if kind == "get_settings":
                 from config.settings import Settings
                 try:
