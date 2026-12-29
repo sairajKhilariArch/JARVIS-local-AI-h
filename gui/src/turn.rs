@@ -1,39 +1,29 @@
 //! In-memory transcript draft. Persist only after the backend completes a turn.
 #[derive(Default)]
-pub struct Turn {
-    text: String,
-    received_delta: bool,
-}
+pub struct Turn { committed: Vec<String>, pending: String }
 impl Turn {
-    pub fn delta(&mut self, text: &str) {
-        if !text.is_empty() { self.received_delta = true; self.text.push_str(text); }
-    }
+    pub fn delta(&mut self, text: &str) { self.pending.push_str(text); }
     pub fn reply(&mut self, text: &str) {
-        // A final reply following deltas is authoritative; avoid duplication.
-        if self.received_delta { self.text.clear(); self.received_delta = false; }
-        if !self.text.is_empty() && !text.is_empty() { self.text.push('\n'); }
-        self.text.push_str(text);
+        self.pending.clear();
+        if !text.trim().is_empty() { self.committed.push(text.to_owned()); }
     }
-    pub fn preview(&self) -> &str { &self.text }
+    pub fn preview(&self) -> String {
+        self.committed.iter().map(String::as_str)
+            .chain(std::iter::once(self.pending.as_str()).filter(|s| !s.is_empty()))
+            .collect::<Vec<_>>().join("\n")
+    }
     pub fn finish(&mut self) -> Option<String> {
-        self.received_delta = false;
-        let text = std::mem::take(&mut self.text);
+        let text=self.preview(); self.committed.clear(); self.pending.clear();
         if text.trim().is_empty() { None } else { Some(text) }
     }
+    pub fn discard(&mut self) { self.committed.clear(); self.pending.clear(); }
 }
-#[cfg(test)]
-mod tests {
+#[cfg(test)] mod tests {
     use super::*;
-    #[test] fn multiple_replies_form_one_turn() {
-        let mut t=Turn::default(); t.reply("first"); t.reply("second");
-        assert_eq!(t.finish().as_deref(),Some("first\nsecond"));
-    }
-    #[test] fn final_reply_replaces_partial_text() {
-        let mut t=Turn::default(); t.delta("hel"); t.delta("lo"); t.reply("hello");
-        assert_eq!(t.finish().as_deref(),Some("hello"));
-    }
-    #[test] fn unfinished_draft_is_not_a_completed_turn() {
-        let mut t=Turn::default(); assert!(t.finish().is_none()); t.delta("नमस्ते");
-        assert_eq!(t.preview(),"नमस्ते"); assert_eq!(t.finish().as_deref(),Some("नमस्ते"));
-    }
+    #[test] fn multiple_replies(){let mut t=Turn::default();t.reply("one");t.reply("two");assert_eq!(t.finish().as_deref(),Some("one\ntwo"));}
+    #[test] fn final_replaces_only_current_delta(){let mut t=Turn::default();t.reply("first");t.delta("hel");t.delta("lo");t.reply("hello");assert_eq!(t.finish().as_deref(),Some("first\nhello"));}
+    #[test] fn preview_keeps_committed_and_pending(){let mut t=Turn::default();t.reply("first");t.delta("नमस्ते");assert_eq!(t.preview(),"first\nनमस्ते");}
+    #[test] fn empty_reply_does_not_erase_previous(){let mut t=Turn::default();t.reply("first");t.reply(" ");assert_eq!(t.finish().as_deref(),Some("first"));}
+    #[test] fn discard_clears_all(){let mut t=Turn::default();t.reply("one");t.delta("two");t.discard();assert!(t.finish().is_none());}
+    #[test] fn whitespace_only_turn_is_empty(){let mut t=Turn::default();t.delta(" \n ");assert!(t.finish().is_none());}
 }
