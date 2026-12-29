@@ -116,6 +116,7 @@ export component MainWindow inherits Window {
     callback continuous-voice-stop();
     in-out property <string> memory-text: "";
     callback read-screen();
+    callback screen-action(string,string,string);
     in-out property <string> screen-result: "No screen captured";
     callback refresh-saarthi();
     callback saarthi-action(string,string,string,string);
@@ -188,6 +189,12 @@ export component MainWindow inherits Window {
                     }
                     Rectangle { height: 1px; background: Palette.border; }
                     Text { text: "INTEGRATIONS"; color: Palette.muted; font-size: 10px; font-weight: 700; }
+                    HorizontalLayout { image-path := LineEdit { placeholder-text: "Local image path"; } image-question := LineEdit { placeholder-text: "Question about image"; } }
+                    HorizontalLayout {
+                        HudButton { text: "Analyze image"; clicked => { root.screen-action("vision_image",image-path.text,image-question.text); } }
+                        HudButton { text: "Analyze screen"; clicked => { root.screen-action("vision_screen","",image-question.text); } }
+                        HudButton { text: "Installed apps"; clicked => { root.screen-action("list_applications","",""); } }
+                    }
                     HudButton { text: "Read current screen (local OCR)"; clicked => { root.read-screen(); } }
                     Text { text: root.screen-result; wrap: word-wrap; }
                     for item in ["Saarthi", "Approvals"]: HudButton {
