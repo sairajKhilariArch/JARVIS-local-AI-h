@@ -529,6 +529,37 @@ class FileManager:
 
         return target
 
+    def recycle(self, path):
+        """Move one allowed file to the Windows Recycle Bin, never permanently delete."""
+        import os
+        import ctypes
+        from ctypes import wintypes
+
+        if os.name != "nt":
+            raise FileAccessError("Recycle Bin is available only on Windows.")
+        source = self.ensure_allowed(path, modify=True)
+        if source in self.write_roots or not source.is_file():
+            raise FileAccessError("Only individual files inside allowed folders can be recycled.")
+
+        class ShellOperation(ctypes.Structure):
+            _fields_ = [
+                ("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT),
+                ("pFrom", wintypes.LPCWSTR), ("pTo", wintypes.LPCWSTR),
+                ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
+                ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR),
+            ]
+
+        # FOF_ALLOWUNDO requests the Recycle Bin; no permanent-delete fallback.
+        op = ShellOperation(None, 3, str(source) + "\\0\\0", None,
+                            0x40 | 0x10 | 0x400, False, None, None)
+        shell = ctypes.windll.shell32.SHFileOperationW
+        shell.argtypes = [ctypes.POINTER(ShellOperation)]
+        shell.restype = ctypes.c_int
+        result = shell(ctypes.byref(op))
+        if result or op.fAnyOperationsAborted or source.exists():
+            raise FileAccessError("Recycle Bin operation failed or was cancelled.")
+        return {"recycled": source.name}
+
     def rename(self, path, new_name):
 
         source = self.ensure_allowed(path, modify=True)
