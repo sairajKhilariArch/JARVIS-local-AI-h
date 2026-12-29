@@ -104,7 +104,7 @@ fn main()->Result<(),slint::PlatformError>{
         if let Some(ui)=reactor_ui.upgrade(){
             let next=ui.get_busy() && !ui.get_reduce_motion() && !ui.get_reactor_phase();
             ui.set_reactor_phase(next);
-            if let Some(hud)=reactor_hud.upgrade(){hud.set_status(ui.get_status());hud.set_ready(ui.get_ready());hud.set_busy(ui.get_busy());hud.set_locked(ui.get_locked());hud.set_phase(next);}
+            if let Some(hud)=reactor_hud.upgrade(){hud.set_status(ui.get_status());hud.set_ready(ui.get_ready());hud.set_busy(ui.get_busy());hud.set_locked(ui.get_locked());hud.set_reduced_motion(ui.get_reduce_motion());hud.set_phase(next);}
         }
     });
     let result=ui.run();
