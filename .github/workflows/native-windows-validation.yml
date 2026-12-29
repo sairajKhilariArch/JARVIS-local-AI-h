@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - 'gui/**'
+      - 'body/**'
+      - 'config.toml'
+      - 'start_jarvis.bat'
       - 'brain/**'
       - 'tests/**'
       - '.github/workflows/native-windows-validation.yml'
@@ -26,6 +29,10 @@ jobs:
         run: python -m unittest discover -s tests
       - name: Full Python regression suite (pytest)
         run: python -m pytest -q tests
+      - name: Rust Body compile (launcher warnings are errors)
+        run: cargo rustc --locked --manifest-path body/Cargo.toml -- -D warnings
+      - name: Rust Body regression tests
+        run: cargo test --locked --manifest-path body/Cargo.toml
       - name: Rust compile and Slint generation
         run: cargo check --locked --manifest-path gui/Cargo.toml
       - name: Python bridge syntax
