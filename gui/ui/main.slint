@@ -1,4 +1,6 @@
-import { Button, LineEdit } from "std-widgets.slint";
+import { Button, LineEdit, ScrollView } from "std-widgets.slint";
+
+export struct ChatMessage { role: string, content: string }
 
 export component MainWindow inherits Window {
     title: "J.A.R.V.I.S. | Local AI";
@@ -8,7 +10,7 @@ export component MainWindow inherits Window {
     min-height: 480px;
     background: #07121d;
     in-out property <string> status: "Disconnected — text-only development mode";
-    in-out property <string> transcript: "JARVIS GUI migration preview.\nTools and voice are disabled in this build.\n";
+    in property <[ChatMessage]> messages;
     in-out property <string> prompt;
     in-out property <string> page: "Chat";
     callback connect();
@@ -49,11 +51,17 @@ export component MainWindow inherits Window {
                     padding: 18px;
                     spacing: 12px;
                     Text { text: root.page; color: #75eaff; font-size: 22px; }
-                    if root.page == "Chat": Text {
-                        text: root.transcript;
-                        color: #b8d2df;
-                        wrap: word-wrap;
+                    if root.page == "Chat": ScrollView {
                         vertical-stretch: 1;
+                        VerticalLayout {
+                            alignment: start;
+                            spacing: 10px;
+                            for message in root.messages: Text {
+                                text: message.role + ": " + message.content;
+                                color: message.role == "YOU" ? #75eaff : #b8d2df;
+                                wrap: word-wrap;
+                            }
+                        }
                     }
                     if root.page != "Chat": Text {
                         text: "Migration placeholder — this feature is not connected. Use the existing desktop application for full functionality.";
