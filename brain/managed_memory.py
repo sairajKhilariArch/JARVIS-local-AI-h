@@ -29,8 +29,19 @@ class MemoryStore:
             raise ValueError("Invalid search")
         self.require_enabled()
         with self.connect() as db:
-            rows = db.execute("SELECT id,text FROM memories ORDER BY id DESC LIMIT 500").fetchall()
-        return [{"id": i, "text": t} for i, t in rows if query.casefold() in t.casefold()][:100]
+            cursor = db.execute("SELECT id,text FROM memories ORDER BY id DESC")
+            matches = []
+            needle = query.casefold()
+            while len(matches) < 100:
+                rows = cursor.fetchmany(250)
+                if not rows:
+                    break
+                for i, t in rows:
+                    if needle in t.casefold():
+                        matches.append({"id": i, "text": t})
+                        if len(matches) == 100:
+                            break
+        return matches
 
     @staticmethod
     def validate(text):
