@@ -60,10 +60,19 @@ export component MainWindow inherits Window {
         padding: root.compact ? 8px : 16px; spacing: root.compact ? 6px : 10px;
         HorizontalLayout {
             spacing: 10px;
-            Text { text: "◉  J.A.R.V.I.S."; color: Palette.accent; font-size: 24px; font-weight: 700; }
+            Rectangle {
+                width: 38px; height: 38px; border-radius: 19px;
+                background: Palette.background; border-width: 2px; border-color: root.ready ? Palette.accent : Palette.border;
+                Text { text: root.locked ? "…" : "J"; color: root.locked ? Palette.warning : Palette.accent; font-size: 20px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+            }
+            VerticalLayout {
+                spacing: 0px;
+                Text { text: "J.A.R.V.I.S."; color: Palette.text; font-size: 22px; font-weight: 700; }
+                Text { text: "LOCAL COMMAND INTERFACE / RUST PREVIEW"; color: Palette.muted; font-size: 10px; }
+            }
             Rectangle { horizontal-stretch: 1; }
             Text { text: root.locked ? "LOCAL • PROCESSING" : root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: root.locked ? Palette.warning : root.ready ? Palette.accent : Palette.muted; font-size: 12px; font-weight: 700; }
-            HudButton { text: "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
+            HudButton { text: root.ready ? "Body online" : "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
         HorizontalLayout {
