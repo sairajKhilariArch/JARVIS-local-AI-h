@@ -59,7 +59,7 @@ class BridgeTests(unittest.TestCase):
         events = self.run_turn(FailingAssistant())
         self.assertIn(("error", {"text": "backend failed"}), events)
         self.assertEqual([fields for kind, fields in events if kind == "turn_done"],
-                         [{"cancelled": False, "failed": False}])
+                         [{"cancelled": False, "failed": True}])
         self.assertFalse(any(kind == "speak" for kind, _ in events))
 
     def test_idle_cancel_does_not_report_cancelling(self):
