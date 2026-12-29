@@ -12,10 +12,12 @@ use config::Config;
 use logger::Logger;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
-use std::io::BufRead;
+use std::io::{BufRead, Write};
 
 fn gui_event(kind: &str, text: &str) {
-    println!("{}", json!({"type": kind, "text": text}));
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{}", json!({"type": kind, "text": text}));
+    let _ = out.flush();
 }
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -53,11 +55,9 @@ fn main() {
     utf8_console();
     let args: Vec<String> = std::env::args().collect();
     let gui_mode = args.iter().any(|arg| arg == "--gui-stdio");
-    let config_path = if args.len() > 2 && args[1] == "--config" {
-        PathBuf::from(&args[2])
-    } else {
-        PathBuf::from("config.toml")
-    };
+    let config_path = args.windows(2).find(|pair| pair[0] == "--config")
+        .map(|pair| PathBuf::from(&pair[1]))
+        .unwrap_or_else(|| PathBuf::from("config.toml"));
 
     let config = match Config::load(&config_path) {
         Ok(config) => config,
@@ -325,6 +325,10 @@ fn handle_brain_message(
     let task_id = field(message, "task_id");
 
     match message_type {
+        "text_delta" if gui_mode => {
+            gui_event("text_delta", field(message, "text"));
+        }
+        "text_delta" => {}
         "speak" => {
             let text = field(message, "text");
             messages.push_front(format!("JARVIS: {text}"));

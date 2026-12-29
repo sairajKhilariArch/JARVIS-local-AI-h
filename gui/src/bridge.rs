@@ -10,8 +10,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub enum Command { Connect, Text(String) }
-pub enum Event { Status(String), Reply(String), Accepted(String), Rejected(String, String), Done }
+pub enum Command { Connect, Text(String), Shutdown }
+pub enum Event { Status(String), Reply(String), Delta(String), Accepted(String), Rejected(String, String), Done }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -49,6 +49,7 @@ fn reader(
         match kind(&value) {
             "ready" => { ready.store(true, Ordering::SeqCst); emit(&tx, "Body ready — text preview, tools disabled"); }
             "status" => emit(&tx, field(&value, "text")),
+            "text_delta" => { let _ = tx.send(Event::Delta(field(&value, "text").to_owned())); }
             "speak" => { let _ = tx.send(Event::Reply(field(&value, "text").to_owned())); }
             "turn_done" => { busy.store(false, Ordering::SeqCst); let _ = tx.send(Event::Done); emit(&tx, "Brain ready — text preview, tools disabled"); }
             "tool_call" => emit(&tx, "Unexpected direct tool call; ignored"),
@@ -68,6 +69,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
         let mut session: Option<(Child, Writer, Arc<AtomicBool>, Arc<AtomicBool>)> = None;
         while let Ok(command) = cmd_rx.recv() {
             match command {
+                Command::Shutdown => break,
                 Command::Connect => {
                     if let Some((child, _, ready, _)) = session.as_mut() {
                         match child.try_wait() {
