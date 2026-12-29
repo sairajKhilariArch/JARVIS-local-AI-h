@@ -13,7 +13,7 @@ use std::{
 };
 
 pub enum Command { Connect, GetSettings, GetMemory, ListAudioDevices, SetAudioDevices(Option<i64>,Option<i64>), SetSpeechLanguage(String), ResolveApproval(String, bool), Text(String),
-    TextWithSpeech(String), Cancel, VoiceInput, VoiceOutput(String), MicrophoneFinish, MicrophoneCancel, ContinuousStart, WakeStart, ContinuousStop, Shutdown }
+    TextWithSpeech(String), Cancel, VoiceInput, VoiceOutput(String), MicrophoneFinish, MicrophoneCancel, ContinuousStart, WakeStart, ContinuousStop, InterruptSpeech, Shutdown }
 pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), VoiceDone, SpeechLanguage(String), Memory(String), AudioDevices(Vec<(i64,String,bool,bool)>), AudioSelection(Option<i64>,Option<i64>), Approval(String, String, String), ApprovalCleared, Done, Cancelled, Failed }
 type Writer = Arc<Mutex<ChildStdin>>;
 
@@ -91,10 +91,10 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
         let mut session: Option<(Child, Writer, Arc<AtomicBool>, Arc<AtomicBool>)> = None;
         while let Ok(command) = cmd_rx.recv() {
             match command {
-                command @ (Command::VoiceInput|Command::MicrophoneFinish|Command::MicrophoneCancel|Command::ContinuousStart|Command::WakeStart|Command::ContinuousStop|Command::VoiceOutput(_)) => {
+                command @ (Command::VoiceInput|Command::MicrophoneFinish|Command::MicrophoneCancel|Command::ContinuousStart|Command::WakeStart|Command::ContinuousStop|Command::InterruptSpeech|Command::VoiceOutput(_)) => {
                     if let Some((_,writer,ready,_))=&session {
                         if !ready.load(Ordering::SeqCst){emit(&event_tx,"Connect before using voice");continue;}
-                        let msg=match command {Command::VoiceInput=>json!({"type":"voice_input"}),Command::MicrophoneFinish=>json!({"type":"microphone_finish"}),Command::MicrophoneCancel=>json!({"type":"microphone_cancel"}),Command::ContinuousStart=>json!({"type":"continuous_start"}),Command::WakeStart=>json!({"type":"wake_start"}),Command::ContinuousStop=>json!({"type":"continuous_stop"}),Command::VoiceOutput(text)=>json!({"type":"voice_output","text":text}),_=>unreachable!()};
+                        let msg=match command {Command::VoiceInput=>json!({"type":"voice_input"}),Command::MicrophoneFinish=>json!({"type":"microphone_finish"}),Command::MicrophoneCancel=>json!({"type":"microphone_cancel"}),Command::ContinuousStart=>json!({"type":"continuous_start"}),Command::WakeStart=>json!({"type":"wake_start"}),Command::ContinuousStop=>json!({"type":"continuous_stop"}),Command::InterruptSpeech=>json!({"type":"interrupt_speech"}),Command::VoiceOutput(text)=>json!({"type":"voice_output","text":text}),_=>unreachable!()};
                         if let Ok(mut out)=writer.lock(){if let Err(e)=writeln!(out,"{msg}").and_then(|_|out.flush()){emit(&event_tx,format!("Voice send failed: {e}"));}}
                     } else {emit(&event_tx,"Not connected");}
                 },

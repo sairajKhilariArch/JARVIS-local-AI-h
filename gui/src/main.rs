@@ -95,6 +95,7 @@ fn main()->Result<(),slint::PlatformError>{
     let voice=commands.clone();ui.on_voice_input(move||{let _=voice.send(Command::VoiceInput);});
     let continuous=commands.clone();let weak=ui.as_weak();ui.on_continuous_voice_start(move||{if let Some(ui)=weak.upgrade(){if continuous.send(Command::ContinuousStart).is_ok(){ui.set_continuous_voice(true);}}});
     let wake=commands.clone();let weak=ui.as_weak();ui.on_wake_voice_start(move||{if let Some(ui)=weak.upgrade(){if wake.send(Command::WakeStart).is_ok(){ui.set_continuous_voice(true);}}});
+    let interrupt=commands.clone();ui.on_interrupt_speech(move||{let _=interrupt.send(Command::InterruptSpeech);});
     let continuous=commands.clone();ui.on_continuous_voice_stop(move||{if let Some(ui)=weak.upgrade(){ui.set_continuous_voice(false);let _=continuous.send(Command::ContinuousStop);}});
     let finish=commands.clone();ui.on_microphone_finish(move||{let _=finish.send(Command::MicrophoneFinish);});
     let mic_cancel=commands.clone();ui.on_microphone_cancel(move||{let _=mic_cancel.send(Command::MicrophoneCancel);});

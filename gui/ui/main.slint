@@ -112,6 +112,7 @@ export component MainWindow inherits Window {
     in-out property <bool> continuous-voice: false;
     callback continuous-voice-start();
     callback wake-voice-start();
+    callback interrupt-speech();
     callback continuous-voice-stop();
     in-out property <string> memory-text: "";
     callback refresh-memory();
@@ -307,6 +308,7 @@ export component MainWindow inherits Window {
                                 HorizontalLayout {
                                     HudButton { text: root.auto-speak ? "Auto voice: On" : "Auto voice: Off"; clicked => { root.auto-speak = !root.auto-speak; root.save-auto-speak(root.auto-speak); } }
                                     HudButton { text: "Speak draft"; enabled: root.ready && !root.locked && root.voice-state == "idle" && root.prompt != ""; clicked => { root.voice-output(root.prompt); } }
+                                    HudButton { text: "Interrupt reply"; enabled: root.continuous-voice && root.voice-state == "speaking"; clicked => { root.interrupt-speech(); } }
                                     HudButton { text: "Hey JARVIS mode"; enabled: root.ready && !root.continuous-voice && !root.locked && root.voice-state == "idle"; clicked => { root.wake-voice-start(); } }
                                     HudButton { text: root.continuous-voice ? "Stop conversation" : "Voice conversation"; enabled: root.ready && (root.continuous-voice || (!root.locked && root.voice-state == "idle")); clicked => { if root.continuous-voice { root.continuous-voice-stop(); } else { root.continuous-voice-start(); } } }
                                     HudButton { text: root.voice-state == "idle" ? "Mic" : "Mic busy"; enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.voice-input(); } }
