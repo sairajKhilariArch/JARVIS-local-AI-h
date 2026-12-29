@@ -9,13 +9,16 @@ pub struct Workspace { pub selected: usize, pub chats: Vec<Chat> }
 impl Default for Workspace {
     fn default() -> Self { Self { selected: 0, chats: vec![Chat { title: "New chat".into(), messages: vec![] }] } }
 }
+pub fn title_from_text(text: &str, limit: usize) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(limit).collect()
+}
 impl Workspace {
     pub fn new_chat(&mut self) { self.chats.push(Chat { title: "New chat".into(), messages: vec![] }); self.selected = self.chats.len()-1; }
     pub fn select(&mut self, index: usize) { if index < self.chats.len() { self.selected = index; } }
     pub fn delete(&mut self) { if self.chats.len() > 1 { self.chats.remove(self.selected); self.selected = self.selected.min(self.chats.len()-1); } else { *self = Self::default(); } }
     pub fn append(&mut self, role: &str, content: String) {
         let chat = &mut self.chats[self.selected];
-        if role == "YOU" && chat.title == "New chat" { chat.title = content.chars().take(40).collect(); }
+        if role == "YOU" && chat.title == "New chat" { chat.title = title_from_text(&content,40); }
         chat.messages.push(Message { role: role.into(), content });
     }
 }
@@ -105,6 +108,12 @@ pub fn save(w:&Workspace)->Result<(),String>{save_at(&path()?,w)}
     #[test] fn roundtrip(){let mut w=Workspace::default();w.append("YOU","नमस्ते".into());w.new_chat();assert_eq!(decode(&encode(&w).unwrap()).unwrap(),w);}
     #[test] fn rejects_invalid_role(){assert!(decode(br#"{"version":2,"selected":0,"chats":[{"title":"x","messages":[{"role":"bad","content":"x"}]}]}"#).is_err());}
     #[test] fn cannot_delete_last(){let mut w=Workspace::default();w.delete();assert_eq!(w.chats.len(),1);}
+    #[test] fn title_collapses_multiline_whitespace(){assert_eq!(title_from_text("  Hello\n  world  ",40),"Hello world");}
+    #[test] fn markdown_source_survives_roundtrip(){
+        let mut w=Workspace::default();let source="## Heading\n\n```rust\nfn main() {}\n```";
+        w.append("JARVIS",source.into());
+        assert_eq!(decode(&encode(&w).unwrap()).unwrap().chats[0].messages[0].content,source);
+    }
     #[test] fn invalid_selection(){assert!(decode(br#"{"version":2,"selected":3,"chats":[]}"#).is_err());}
 }
 
