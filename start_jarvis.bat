@@ -30,7 +30,7 @@ if not errorlevel 1 goto setup_rust
 echo [SETUP] Rust is missing. Attempting automatic installation...
 where winget >nul 2>&1
 if errorlevel 1 goto missing_winget
-winget install --id Rustlang.Rustup --exact --accept-package-agreements --accept-source-agreements
+call winget install --id Rustlang.Rustup --exact --accept-package-agreements --accept-source-agreements
 if errorlevel 1 goto rust_install_failed
 
 set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
