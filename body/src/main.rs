@@ -13,6 +13,10 @@ use logger::Logger;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::io::BufRead;
+
+fn gui_event(kind: &str, text: &str) {
+    println!("{}", json!({"type": kind, "text": text}));
+}
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
@@ -48,6 +52,7 @@ fn field<'a>(value: &'a Value, key: &str) -> &'a str {
 fn main() {
     utf8_console();
     let args: Vec<String> = std::env::args().collect();
+    let gui_mode = args.iter().any(|arg| arg == "--gui-stdio");
     let config_path = if args.len() > 2 && args[1] == "--config" {
         PathBuf::from(&args[2])
     } else {
@@ -66,12 +71,12 @@ fn main() {
     let mut supervisor = Supervisor::new(config.clone());
 
     let start_error = supervisor.start().err();
-    let mut brain_down = start_error.is_some();
+
 
     if let Some(error) = start_error {
         eprintln!("body: brain is down: {error}");
     } else {
-        println!("JARVIS body ready. Type messages and send via IPC.");
+        if gui_mode { gui_event("ready", "Body connected — preview"); } else { println!("JARVIS body ready. Type messages and send via IPC."); }
     }
 
     let (input_tx, input_rx) = mpsc::channel::<String>();
@@ -87,26 +92,34 @@ fn main() {
             supervisor,
             input_rx,
             messages_clone,
+            gui_mode,
         );
     });
 
     // Console input loop - body reads from stdin
-    println!("JARVIS body running. Type messages (will be sent to brain via IPC).");
-    println!("Type 'quit' to exit.");
+    if !gui_mode {
+        println!("JARVIS body running. Type messages (will be sent to brain via IPC).");
+        println!("Type 'quit' to exit.");
+    }
 
     for line in std::io::stdin().lines() {
         let text = match line {
             Ok(t) => t,
             Err(_) => break,
         };
-        if text.trim().to_lowercase() == "quit" {
-            supervisor.stop();
-            break;
-        }
-        if !text.trim().is_empty() {
+        if gui_mode {
+            match serde_json::from_str::<Value>(&text) {
+                Ok(v) if v["type"] == "shutdown" => { let _ = input_tx.send("quit".into()); break; }
+                Ok(v) if v["type"] == "user_text" => {
+                    if let Some(t) = v["text"].as_str() { let _ = input_tx.send(t.to_string()); }
+                }
+                _ => gui_event("status", "Invalid GUI command"),
+            }
+        } else if !text.trim().is_empty() {
             let _ = input_tx.send(text.trim().to_string());
         }
     }
+    let _ = input_tx.send("quit".into());
 }
 
 fn run_body_loop(
@@ -115,12 +128,13 @@ fn run_body_loop(
     mut supervisor: Supervisor,
     input_rx: mpsc::Receiver<String>,
     messages: Arc<std::sync::Mutex<VecDeque<String>>>,
+    gui_mode: bool,
 ) {
     let (audio_tx, audio_rx) = mpsc::channel::<Vec<i16>>();
     let listening = Arc::new(AtomicBool::new(true));
     let mut audio_rate = config.audio.sample_rate;
 
-    if config.audio.enabled {
+    if config.audio.enabled && !gui_mode {
         match audio::start(config.audio.clone(), audio_tx) {
             Ok(rate) => audio_rate = rate,
             Err(error) => eprintln!("body: audio unavailable: {error}"),
@@ -128,12 +142,14 @@ fn run_body_loop(
     }
 
     let (hotkey_tx, hotkey_rx) = mpsc::channel::<()>();
-    let _hotkey_manager = match hotkey::start(&config.hotkey.toggle, hotkey_tx) {
+    let _hotkey_manager = if gui_mode { None } else { match hotkey::start(&config.hotkey.toggle, hotkey_tx) {
         Ok(manager) => Some(manager),
         Err(error) => {
             eprintln!("body: hotkey unavailable: {error}");
             None
         }
+    };
+
     };
 
     let heartbeat = Duration::from_secs(config.ipc.heartbeat_s.max(1));
@@ -184,6 +200,7 @@ fn run_body_loop(
                     &tool_tx,
                     &mut pending_confirm,
                     &mut *msgs,
+                    gui_mode,
                 );
             }
         }
@@ -221,7 +238,7 @@ fn run_body_loop(
                 return;
             }
 
-            if text.to_lowercase() == "listen" {
+            if !gui_mode && text.to_lowercase() == "listen" {
                 listening.store(!listening.load(Ordering::Relaxed), Ordering::Relaxed);
                 continue;
             }
@@ -303,6 +320,7 @@ fn handle_brain_message(
     tool_tx: &Sender<Value>,
     pending_confirm: &mut Option<(String, String, String)>,
     messages: &mut VecDeque<String>,
+    gui_mode: bool,
 ) {
     let task_id = field(message, "task_id");
 
@@ -310,12 +328,13 @@ fn handle_brain_message(
         "speak" => {
             let text = field(message, "text");
             messages.push_front(&format!("JARVIS: {text}"));
-            tts::speak(text, config);
+            if gui_mode { gui_event("speak", text); } else { tts::speak(text, config); }
             logger.log(task_id, "speak", json!({"result": text}));
         }
         "status" => {
             let text = field(message, "text");
             messages.push_front(&format!("[status] {text}"));
+            if gui_mode { gui_event("status", text); }
             logger.log(task_id, "status", json!({"result": text}));
         }
         "tool_call" => {
@@ -328,6 +347,13 @@ fn handle_brain_message(
                 task_id.to_string()
             };
 
+            if gui_mode {
+                send_tool_result(supervisor, logger, &task, call_id, tools::ToolResult {
+                    ok: false, output: String::new(), error: "Tool execution disabled in GUI preview".to_string(),
+                });
+                gui_event("status", "Tool request denied by Body preview policy");
+                return;
+            }
             if tool == "close_app" {
                 let name = field(&args, "name").to_string();
                 messages.push_front(&format!("Close {name}? yes/no"));
@@ -364,6 +390,7 @@ fn handle_brain_message(
         "pong" => {}
         "turn_done" => {
             messages.push_front("[turn complete]".to_string());
+            if gui_mode { gui_event("turn_done", "Turn complete"); }
             logger.log(task_id, "turn_done", json!({}));
             current_task.clear();
         }
