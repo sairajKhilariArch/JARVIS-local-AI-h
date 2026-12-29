@@ -1,22 +1,27 @@
 # JARVIS Rust GUI — development preview
 
-Independent Slint GUI. The existing desktop launcher remains the production
-entry point. This preview provides navigation placeholders and an explicitly
-connected, text-only experimental brain adapter. It is NOT feature parity.
+The default Windows launcher starts the Rust/Slint GUI. This remains a development preview, not feature parity with the Python interface.
 
-## Build and run (Windows PowerShell)
+## One-click launch (Windows)
 
-Install stable Rust and Windows C++ build tools, then from the repository root:
+From the repository root, run or double-click:
+
+```powershell
+.\start_jarvis.bat
+```
+
+The launcher checks for Cargo, attempts to install Rust through Windows Package Manager if missing, selects the stable toolchain, builds the release executable, and starts it. Each launch runs an incremental build so local source changes are included. The first build needs internet access and can take several minutes. Rust on Windows also requires Microsoft C++ build tools; compiler errors are shown in the terminal and the window stays open on failure.
+
+The previous Python interface remains available through `start_jarvis_legacy.bat`. It is not started automatically if the Rust build fails.
+
+For development and testing:
 
 ```powershell
 cargo run --manifest-path gui/Cargo.toml
 cargo test --manifest-path gui/Cargo.toml
-cargo build --release --manifest-path gui/Cargo.toml
 ```
 
-The first build needs dependency downloads. Commit the generated lockfile
-after resolving dependencies. Windows runtime and compilation have not been
-verified in this draft. A Windows CI workflow runs build and tests.
+Windows runtime and compilation must be verified before treating this preview as a production replacement.
 
 ## Preview connection
 
