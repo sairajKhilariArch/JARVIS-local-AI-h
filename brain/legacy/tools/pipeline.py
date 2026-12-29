@@ -325,11 +325,11 @@ class ToolPipeline:
 
     def resolve_native(self, token, approved):
         if not isinstance(token, str) or not isinstance(approved, bool):
-            return False
+            raise ValueError("Invalid approval")
         pending = self.pending
         if pending is None or self._pending_expired() or pending.get("native_token") != token:
-            return False
-        return True  # Actual execution still goes through handle/_confirmation.
+            raise ValueError("Unknown or expired approval")
+        return self._confirmation("confirm" if approved else "cancel")
 
     def _confirmation(self, message):
         pending = self.pending
