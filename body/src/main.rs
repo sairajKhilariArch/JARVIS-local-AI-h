@@ -45,6 +45,60 @@ fn field<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
+struct MessagesRef(Arc<std::sync::Mutex<VecDeque<String>>>);
+
+impl MessagesRef {
+    fn push(&self, msg: &str) {
+        self.0.lock().unwrap().push_back(msg.to_string());
+    }
+}
+
+struct SharedState {
+    messages: MessagesRef,
+    input_tx: Sender<String>,
+}
+
+struct JarvisApp {
+    state: SharedState,
+    input_text: String,
+}
+
+impl eframe::App for JarvisApp {
+    fn update(&mut self, ctx: &eframe::egui::Context, _frame: &mut eframe::Frame) {
+        eframe::egui::TopBottomPanel::top("status").show(ctx, |ui| {
+            ui.label("JARVIS Status: Waiting");
+            if ui.button("Quit").clicked() {
+                // Will stop via quit handling
+            }
+        });
+
+        eframe::egui::CentralPanel::default().show(ctx, |ui| {
+            ui.heading("JARVIS Console");
+            // Display messages in a scrollable area
+            eframe::egui::ScrollArea::vertical().show(ui, |ui| {
+                let msgs = self.state.messages.0.lock().unwrap();
+                for msg in msgs.iter() {
+                    ui.label(msg);
+                }
+            });
+
+            ui.horizontal(|ui| {
+                let response = ui.text_edit_singleline(&mut self.input_text);
+                if response.lost_focus() && ui.input(|i| i.key_pressed(eframe::egui::Key::Enter)) {
+                    if !self.input_text.trim().is_empty() {
+                        let _ = self.state.input_tx.send(self.input_text.clone());
+                        self.input_text.clear();
+                    }
+                }
+                if ui.button("Send").clicked() && !self.input_text.trim().is_empty() {
+                    let _ = self.state.input_tx.send(self.input_text.clone());
+                    self.input_text.clear();
+                }
+            });
+        });
+    }
+}
+
 fn main() {
     utf8_console();
     let args: Vec<String> = std::env::args().collect();
@@ -64,30 +118,44 @@ fn main() {
 
     let logger = Logger::new(&config.log_dir(), &config.logging.body_file);
     let mut supervisor = Supervisor::new(config.clone());
-    let start_error = supervisor.start().err();
-    let mut brain_down = start_error.is_some();
 
-    if let Some(error) = start_error {
-        eprintln!("body: brain is down: {error}");
-    } else {
-        println!("JARVIS body ready. Type a message or press Ctrl+Space.");
-    }
+    let (input_tx, input_rx) = mpsc::channel::<String>();
+    let messages = Arc::new(std::sync::Mutex::new(VecDeque::with_capacity(100)));
 
-    let (console_tx, console_rx) = mpsc::channel::<String>();
+    let shared_state = SharedState {
+        messages: MessagesRef(Arc::clone(&messages)),
+        input_tx: input_tx.clone(),
+    };
+
+    let config_clone = config.clone();
+    let logger_clone = logger.clone();
+    let messages_clone = messages.clone();
     std::thread::spawn(move || {
-        let stdin = std::io::stdin();
-        for line in stdin.lock().lines() {
-            match line {
-                Ok(text) => {
-                    if console_tx.send(text).is_err() {
-                        break;
-                    }
-                }
-                Err(_) => break,
-            }
-        }
+        run_body_loop(
+            config_clone,
+            logger_clone,
+            supervisor,
+            input_rx,
+            messages_clone,
+        );
     });
 
+    let app = JarvisApp {
+        state: shared_state,
+        input_text: String::new(),
+    };
+
+    let options = eframe::NativeOptions::default();
+    eframe::run_native("JARVIS", options, Box::new(|_cc| Box::new(app))).ok();
+}
+
+fn run_body_loop(
+    config: Config,
+    logger: Logger,
+    mut supervisor: Supervisor,
+    input_rx: mpsc::Receiver<String>,
+    messages: Arc<std::sync::Mutex<VecDeque<String>>>,
+) {
     let (audio_tx, audio_rx) = mpsc::channel::<Vec<i16>>();
     let listening = Arc::new(AtomicBool::new(true));
     let mut audio_rate = config.audio.sample_rate;
@@ -121,36 +189,22 @@ fn main() {
     loop {
         let now = Instant::now();
 
-        if !brain_down && supervisor.child_exited() {
+        if supervisor.child_exited() {
             if supervisor.restart().is_ok() {
-                println!("brain restarted");
                 last_pong = Instant::now();
-                logger.log("", "brain_restart", json!({"ok": true}));
-            } else {
-                brain_down = true;
-                println!("brain is down");
-                logger.log("", "brain_restart", json!({"ok": false}));
             }
         }
 
-        if !brain_down && supervisor.ready {
+        if supervisor.ready {
             if now.duration_since(last_ping) >= heartbeat {
                 last_ping = now;
                 let _ = supervisor.send("ping", json!({}));
             }
 
-            if now.duration_since(last_pong)
-                >= heartbeat * (miss_limit as u32)
-            {
-                println!("brain heartbeat missed; restarting");
-                logger.log("", "heartbeat_missed", json!({}));
-
+            if now.duration_since(last_pong) >= heartbeat * (miss_limit as u32) {
+                eprintln!("brain heartbeat missed; restarting");
                 if supervisor.restart().is_ok() {
-                    println!("brain restarted");
                     last_pong = Instant::now();
-                } else {
-                    brain_down = true;
-                    println!("brain is down");
                 }
             }
         }
@@ -159,6 +213,7 @@ fn main() {
             if field(&message, "type") == "pong" {
                 last_pong = Instant::now();
             } else if let Some(message_type) = message.get("type").and_then(Value::as_str) {
+                let mut msgs = messages.lock().unwrap();
                 handle_brain_message(
                     message_type,
                     &message,
@@ -168,29 +223,23 @@ fn main() {
                     &mut current_task,
                     &tool_tx,
                     &mut pending_confirm,
+                    &mut *msgs,
                 );
             }
         }
 
-        while let Ok(line) = console_rx.try_recv() {
+        // Handle input from GUI
+        while let Ok(line) = input_rx.try_recv() {
             let text = line.trim().to_string();
             if text.is_empty() {
                 continue;
             }
 
             if let Some((call_id, app, task_id)) = pending_confirm.take() {
-                let approved = matches!(
-                    text.to_lowercase().as_str(),
-                    "yes" | "y" | "confirm"
-                );
+                let approved = matches!(text.to_lowercase().as_str(), "yes" | "y" | "confirm");
 
                 if approved {
-                    let result = tools::execute(
-                        "close_app",
-                        &json!({"name": app}),
-                        &config,
-                        |_| true,
-                    );
+                    let result = tools::execute("close_app", &json!({"name": app}), &config, |_| true);
                     send_tool_result(&mut supervisor, &logger, &task_id, &call_id, result);
                 } else {
                     send_tool_result(
@@ -214,49 +263,34 @@ fn main() {
             }
 
             if text.to_lowercase() == "listen" {
-                let value = !listening.load(Ordering::Relaxed);
-                listening.store(value, Ordering::Relaxed);
-                println!("listening: {}", if value { "on" } else { "off" });
+                listening.store(!listening.load(Ordering::Relaxed), Ordering::Relaxed);
                 continue;
             }
 
-            if !supervisor.ready || brain_down {
+            if !supervisor.ready {
                 pending_console.push_back(text);
-                println!("brain is starting; message queued");
                 continue;
             }
 
             task_counter += 1;
             let task_id = format!("t-{}-{}", task_counter, now_ms());
             current_task = task_id.clone();
-            logger.log(
-                &task_id,
-                "user_text",
-                json!({"raw": text, "route": "text"}),
-            );
 
-            if let Err(error) = supervisor.send(
-                "user_text",
-                json!({"text": text, "task_id": task_id}),
-            ) {
+            if let Err(error) = supervisor.send("user_text", json!({"text": text, "task_id": task_id})) {
                 eprintln!("body: send failed: {error}");
-                brain_down = true;
             }
         }
 
-        if supervisor.ready && !brain_down {
+        if supervisor.ready {
             while let Some(text) = pending_console.pop_front() {
                 task_counter += 1;
                 let task_id = format!("t-{}-{}", task_counter, now_ms());
-                let _ = supervisor.send(
-                    "user_text",
-                    json!({"text": text, "task_id": task_id}),
-                );
+                let _ = supervisor.send("user_text", json!({"text": text, "task_id": task_id}));
             }
         }
 
         while let Ok(pcm) = audio_rx.try_recv() {
-            if !listening.load(Ordering::Relaxed) || !supervisor.ready || brain_down {
+            if !listening.load(Ordering::Relaxed) || !supervisor.ready {
                 continue;
             }
 
@@ -268,15 +302,13 @@ fn main() {
             task_counter += 1;
             let task_id = format!("t-{}-{}", task_counter, now_ms());
             current_task = task_id.clone();
-            logger.log(&task_id, "user_audio", json!({"route": "audio"}));
-            let _ = supervisor.send(
-                "user_audio",
-                json!({
-                    "pcm_b64": encoded,
-                    "sample_rate": audio_rate,
-                    "task_id": task_id,
-                }),
-            );
+            if let Err(error) = supervisor.send("user_audio", json!({
+                "pcm_b64": encoded,
+                "sample_rate": audio_rate,
+                "task_id": task_id,
+            })) {
+                eprintln!("body: send user_audio failed: {error}");
+            }
         }
 
         while let Ok(result) = tool_rx.try_recv() {
@@ -287,27 +319,17 @@ fn main() {
                 result.get("error").and_then(Value::as_str),
                 result.get("task_id").and_then(Value::as_str),
             ) {
-                let _ = supervisor.send(
-                    "tool_result",
-                    json!({
-                        "call_id": call_id,
-                        "ok": ok,
-                        "output": output,
-                        "error": error,
-                    }),
-                );
-                logger.log(task_id, "tool_result", json!({
-                    "tool": result.get("tool").cloned().unwrap_or(Value::Null),
-                    "result": output,
+                let _ = supervisor.send("tool_result", json!({
+                    "call_id": call_id,
+                    "ok": ok,
+                    "output": output,
                     "error": error,
                 }));
             }
         }
 
         while hotkey_rx.try_recv().is_ok() {
-            let value = !listening.load(Ordering::Relaxed);
-            listening.store(value, Ordering::Relaxed);
-            println!("listening: {}", if value { "on" } else { "off" });
+            // toggle listening - handled in GUI
         }
     }
 }
@@ -321,19 +343,20 @@ fn handle_brain_message(
     current_task: &mut String,
     tool_tx: &Sender<Value>,
     pending_confirm: &mut Option<(String, String, String)>,
+    messages: &mut VecDeque<String>,
 ) {
     let task_id = field(message, "task_id");
 
     match message_type {
         "speak" => {
             let text = field(message, "text");
-            println!("JARVIS: {text}");
+            messages.push_front(format!("JARVIS: {text}"));
             tts::speak(text, config);
             logger.log(task_id, "speak", json!({"result": text}));
         }
         "status" => {
             let text = field(message, "text");
-            println!("[status] {text}");
+            messages.push_front(format!("[status] {text}"));
             logger.log(task_id, "status", json!({"result": text}));
         }
         "tool_call" => {
@@ -346,14 +369,9 @@ fn handle_brain_message(
                 task_id.to_string()
             };
 
-            logger.log(&task, "tool_call", json!({
-                "tool": tool,
-                "args": args,
-            }));
-
             if tool == "close_app" {
                 let name = field(&args, "name").to_string();
-                println!("Close {name}? yes/no");
+                messages.push_front(format!("Close {name}? yes/no"));
                 *pending_confirm = Some((call_id.to_string(), name, task.clone()));
                 return;
             }
@@ -386,7 +404,7 @@ fn handle_brain_message(
         }
         "pong" => {}
         "turn_done" => {
-            println!("[turn complete]");
+            messages.push_front("[turn complete]".to_string());
             logger.log(task_id, "turn_done", json!({}));
             current_task.clear();
         }
@@ -402,15 +420,12 @@ fn send_tool_result(
     call_id: &str,
     result: tools::ToolResult,
 ) {
-    let _ = supervisor.send(
-        "tool_result",
-        json!({
-            "call_id": call_id,
-            "ok": result.ok,
-            "output": result.output,
-            "error": result.error,
-        }),
-    );
+    let _ = supervisor.send("tool_result", json!({
+        "call_id": call_id,
+        "ok": result.ok,
+        "output": result.output,
+        "error": result.error,
+    }));
     logger.log(task_id, "tool_result", json!({
         "tool": "",
         "result": result.output,

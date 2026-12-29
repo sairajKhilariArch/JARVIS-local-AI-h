@@ -13,6 +13,8 @@ open = "5"
 cpal = "0.15"
 tts = "0.26"
 global-hotkey = "0.6"
+eframe = "0.21"
+# egui = "0.24"
 
 [[bin]]
 name = "jarvis-body"
