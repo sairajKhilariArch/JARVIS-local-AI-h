@@ -71,6 +71,14 @@ class BridgeTests(unittest.TestCase):
         self.assertIn(("error", {"text": "Speech exceeds size limit"}), events)
         self.assertFalse(any(kind == "speak" for kind, _ in events))
 
+    def test_invalid_command_types_are_rejected(self):
+        events = []
+        commands = [json.dumps({"type": value}) for value in (None, "", 42, [])]
+        with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
+            bridge.main(Assistant(), commands)
+        self.assertEqual([fields["text"] for kind, fields in events if kind == "error"],
+                         ["Command type must be a non-empty string"] * 4)
+
     def test_idle_cancel_does_not_report_cancelling(self):
         events = []
         with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
