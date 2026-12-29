@@ -3,6 +3,7 @@
 pub struct Turn { committed: Vec<String>, pending: String }
 impl Turn {
     pub fn delta(&mut self, text: &str) { if !text.is_empty() { self.pending.push_str(text); } }
+    pub fn replace(&mut self, text: &str) { self.pending = text.to_owned(); }
     pub fn reply(&mut self, text: &str) {
         self.pending.clear();
         if !text.trim().is_empty() { self.committed.push(text.to_owned()); }
