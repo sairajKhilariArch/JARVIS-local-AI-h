@@ -17,18 +17,46 @@ component SectionHeading inherits Text {
 component MessageBubble inherits Rectangle {
     in property <ChatMessage> message;
     callback copy(string);
-    background: message.role == "YOU" ? Palette.user : Palette.panel;
+    background: Palette.panel;
     border-radius: 2px;
     border-width: 1px;
-    border-color: Palette.border;
-    VerticalLayout {
-        padding: 12px;
-        spacing: 6px;
-        Text { text: message.role; color: Palette.accent; font-size: 12px; }
-        Text { text: message.display; color: Palette.text; wrap: word-wrap; }
-        HorizontalLayout {
-            Rectangle { horizontal-stretch: 1; }
-            HudButton { text: "Copy"; accessible-label: "Copy message"; clicked => { root.copy(root.message.content); } }
+    border-color: message.role == "YOU" ? Palette.secondary : Palette.border;
+    HorizontalLayout {
+        spacing: 0px;
+        Rectangle {
+            width: 3px;
+            background: root.message.role == "YOU" ? Palette.secondary : Palette.accent;
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: root.message.role == "YOU" ? "01" : "02";
+                    color: Palette.muted;
+                    font-size: 11px;
+                }
+                Text {
+                    text: root.message.role == "YOU" ? "OPERATOR / YOU" : "J.A.R.V.I.S. / LOCAL ASSISTANT";
+                    color: root.message.role == "YOU" ? Palette.secondary : Palette.accent;
+                    font-size: 12px;
+                    font-weight: 700;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                HudButton {
+                    text: "Copy";
+                    accessible-label: "Copy message";
+                    clicked => { root.copy(root.message.content); }
+                }
+            }
+            Rectangle { height: 1px; background: Palette.border; }
+            Text {
+                text: root.message.display;
+                color: Palette.text;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
         }
     }
 }
@@ -127,7 +155,14 @@ export component MainWindow inherits Window {
                         vertical-stretch: 1;
                         VerticalLayout {
                             alignment: start; spacing: 8px;
-                            if root.messages.length == 0: Text { text: root.ready ? "Start a local conversation." : "Start a local conversation. Connect Body to send messages."; color: Palette.muted; }
+                            if root.messages.length == 0: HudPanel {
+                                VerticalLayout {
+                                    padding: 24px; spacing: 10px;
+                                    SectionHeading { text: "LOCAL SESSION / READY FOR INPUT"; }
+                                    Text { text: root.ready ? "Start a local conversation." : "Connect Body to send a message."; color: Palette.text; font-size: 18px; }
+                                    Text { text: "Conversation history remains local. The Rust preview currently supports text chat."; color: Palette.muted; wrap: word-wrap; }
+                                }
+                            }
                             for message in root.messages: MessageBubble { message: message; copy(text) => { root.copy-text(text); } }
                             if root.streaming-text != "": MessageBubble {
                                 message: { role: "JARVIS", content: root.streaming-text, display: root.streaming-text };
@@ -155,13 +190,26 @@ export component MainWindow inherits Window {
                         vertical-stretch: 1;
                         Text { text: "Not connected in this migration preview. Use the existing desktop application for full functionality."; color: Palette.muted; wrap: word-wrap; vertical-alignment: center; }
                     }
-                    if root.page == "Chat": HorizontalLayout {
-                        spacing: 8px;
-                        TextEdit { text <=> root.prompt;  enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; }
-                        HudButton {
-                            text: root.locked ? "Working…" : "Send"; accessible-label: "Send message";
-                            enabled: root.ready && !root.locked && root.prompt != "";
-                            clicked => { root.send(root.prompt); }
+                    if root.page == "Chat": HudPanel {
+                        VerticalLayout {
+                            padding: 8px; spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                SectionHeading { text: "COMMAND INPUT"; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: root.locked ? "WAITING FOR RESPONSE" : root.ready ? "LOCAL TEXT MODE" : "CONNECT TO ENABLE SEND"; color: Palette.muted; font-size: 11px; }
+                            }
+                            Rectangle { height: 1px; background: Palette.border; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                TextEdit { text <=> root.prompt; enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; }
+                                HudButton {
+                                    text: root.locked ? "Working…" : "Send";
+                                    accessible-label: "Send message";
+                                    enabled: root.ready && !root.locked && root.prompt != "";
+                                    clicked => { root.send(root.prompt); }
+                                }
+                            }
                         }
                     }
                 }
