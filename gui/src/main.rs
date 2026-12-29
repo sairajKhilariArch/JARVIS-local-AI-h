@@ -32,6 +32,8 @@ fn main()->Result<(),slint::PlatformError>{
     let weak=ui.as_weak();let w=workspace.clone();
     ui.on_delete_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.borrow_mut();w.delete();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt("".into());}}});
     let weak=ui.as_weak();let w=workspace.clone();
+    ui.on_rename_chat(move|title|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && !title.trim().is_empty(){let mut w=w.borrow_mut();let i=w.selected;w.chats[i].title=title.trim().chars().take(80).collect();persist(&ui,&w);refresh(&ui,&w);}}});
+    let weak=ui.as_weak();let w=workspace.clone();
     std::thread::spawn(move||while let Ok(event)=events.recv(){
         let weak=weak.clone();let w=w.clone();
         if slint::invoke_from_event_loop(move||{if let Some(ui)=weak.upgrade(){
