@@ -13,6 +13,7 @@ fn path()->Result<PathBuf,String>{
 }
 fn decode(bytes:&[u8])->Result<Settings,String>{
     let v:serde_json::Value=serde_json::from_slice(bytes).map_err(|e|e.to_string())?;
+    if !v.is_object(){return Err("Settings must be an object".into());}
     if v["version"].as_u64()!=Some(1){return Err("Unsupported settings version".into());}
     Ok(Settings{compact:v["compact"].as_bool().ok_or("Missing compact setting")?,reduce_motion:match v.get("reduce_motion"){None=>false,Some(value)=>value.as_bool().ok_or("Invalid reduce_motion setting")?}})
 }
