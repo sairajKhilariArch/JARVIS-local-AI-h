@@ -63,6 +63,7 @@ fn main() {
         Ok(config) => config,
         Err(error) => {
             eprintln!("body: {error}");
+            if gui_mode { gui_event("status", &format!("Body configuration failed: {error}")); }
             return;
         }
     };
@@ -75,6 +76,10 @@ fn main() {
 
     if let Some(error) = start_error {
         eprintln!("body: brain is down: {error}");
+        if gui_mode {
+            gui_event("status", &format!("Brain startup failed: {error}"));
+            return;
+        }
     } else {
         if gui_mode { gui_event("ready", "Body connected — preview"); } else { println!("JARVIS body ready. Type messages and send via IPC."); }
     }
@@ -85,7 +90,7 @@ fn main() {
     let config_clone = config.clone();
     let logger_clone = logger.clone();
     let messages_clone = messages.clone();
-    std::thread::spawn(move || {
+    let body_thread = std::thread::spawn(move || {
         run_body_loop(
             config_clone,
             logger_clone,
@@ -120,6 +125,10 @@ fn main() {
         }
     }
     let _ = input_tx.send("quit".into());
+    drop(input_tx);
+    if body_thread.join().is_err() {
+        eprintln!("body: worker thread panicked during shutdown");
+    }
 }
 
 fn run_body_loop(
