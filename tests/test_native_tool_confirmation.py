@@ -23,6 +23,23 @@ class BrokerTests(unittest.TestCase):
         self.assertIsNone(broker.resolve(token, False))
         self.assertEqual(executor.execute.call_count, 1)
 
+    def test_denied_token_cannot_be_replayed(self):
+        executor = Mock()
+        executor.execute.return_value.needs_confirmation = True
+        broker = ConfirmationBroker(executor)
+        token, _ = broker.request("delete", {})
+        broker.resolve(token, False)
+        with self.assertRaises(ValueError):
+            broker.resolve(token, True)
+        self.assertEqual(executor.execute.call_count, 1)
+
+    def test_unknown_token_fails_closed(self):
+        executor = Mock()
+        broker = ConfirmationBroker(executor)
+        with self.assertRaises(ValueError):
+            broker.resolve("unknown", True)
+        executor.execute.assert_not_called()
+
     def test_clear_invalidates_tokens(self):
         executor = Mock()
         executor.execute.return_value.needs_confirmation = True
