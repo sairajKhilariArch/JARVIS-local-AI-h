@@ -120,6 +120,8 @@ export component MainWindow inherits Window {
     in-out property <string> computer-preview: "";
     callback read-screen();
     callback screen-action(string,string,string);
+    callback pick-image();
+    in-out property <string> image-path-value: "";
     in-out property <string> screen-result: "No screen captured";
     callback refresh-saarthi();
     callback saarthi-action(string,string,string,string);
@@ -192,7 +194,8 @@ export component MainWindow inherits Window {
                     }
                     Rectangle { height: 1px; background: Palette.border; }
                     Text { text: "INTEGRATIONS"; color: Palette.muted; font-size: 10px; font-weight: 700; }
-                    HorizontalLayout { image-path := LineEdit { placeholder-text: "Local image path"; } image-question := LineEdit { placeholder-text: "Question about image"; } }
+                    HorizontalLayout { image-path := LineEdit { text <=> root.image-path-value; placeholder-text: "Local image path"; }
+                        HudButton { text: "Browse…"; clicked => { root.pick-image(); } } image-question := LineEdit { placeholder-text: "Question about image"; } }
                     HorizontalLayout {
                         HudButton { text: "Analyze image"; clicked => { root.screen-action("vision_image",image-path.text,image-question.text); } }
                         HudButton { text: "Analyze screen"; clicked => { root.screen-action("vision_screen","",image-question.text); } }
