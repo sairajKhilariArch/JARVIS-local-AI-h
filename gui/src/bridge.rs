@@ -152,7 +152,7 @@ mod tests {
     #[test]
     fn protocol_stream_preserves_text_and_terminal_events() {
         let input = [
-            r#"{"type":"ready"}"#,
+            r#"{"type":"ready","protocol_version":1}"#,
             r#"{"type":"text_delta","text":"Hello"}"#,
             r#"{"type":"text_replace","text":"Hello world"}"#,
             r#"{"type":"speak","text":"Hello world"}"#,
