@@ -1,10 +1,12 @@
 mod bridge;
 mod history;
 mod markdown;
+mod session;
 mod turn;
 mod workspace;
 
 use bridge::{Command, Event};
+use session::Session;
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::sync::{Arc, Mutex};
 use workspace::Workspace;
@@ -21,6 +23,7 @@ fn main()->Result<(),slint::PlatformError>{
     let ui=MainWindow::new()?;
     let workspace=Arc::new(Mutex::new(match workspace::load(){Ok(w)=>w,Err(e)=>{ui.set_status(format!("Workspace load failed: {e}").into());Workspace::default()}}));
     refresh(&ui,&workspace.lock().unwrap_or_else(|poisoned|poisoned.into_inner()));
+    let session=Arc::new(Mutex::new(Session::Disconnected));
     let weak=ui.as_weak();
     ui.on_copy_text(move|text|{
         if let Some(ui)=weak.upgrade(){
@@ -31,10 +34,10 @@ fn main()->Result<(),slint::PlatformError>{
         }
     });
     let (commands,events)=bridge::start();
-    let connect=commands.clone();ui.on_connect(move||{let _=connect.send(Command::Connect);});
-    let weak=ui.as_weak();let send=commands.clone();
+    let connect=commands.clone();let state=session.clone();let weak=ui.as_weak();ui.on_connect(move||{if let Some(ui)=weak.upgrade(){let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if *state==Session::Disconnected{*state=state.connect();ui.set_status("Connecting…".into());if connect.send(Command::Connect).is_err(){*state=state.disconnect();ui.set_status("Connection queue closed".into());}}}});
+    let weak=ui.as_weak();let send=commands.clone();let state=session.clone();
     ui.on_send(move|text|{
-        if !text.trim().is_empty(){if send.send(Command::Text(text.to_string())).is_ok(){if let Some(ui)=weak.upgrade(){ui.set_locked(true);}}}
+        if text.trim().is_empty(){return;} let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if !state.can_submit(){return;}*state=state.submit();if let Some(ui)=weak.upgrade(){ui.set_locked(true);ui.set_prompt("".into());}if send.send(Command::Text(text.to_string())).is_err(){*state=state.disconnect();if let Some(ui)=weak.upgrade(){ui.set_locked(false);ui.set_prompt(text);ui.set_status("Backend command queue closed".into());}}
     });
     let weak=ui.as_weak();let w=workspace.clone();
     ui.on_new_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.new_chat();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt("".into());ui.set_title_draft("".into());}}});
@@ -47,15 +50,17 @@ fn main()->Result<(),slint::PlatformError>{
     let weak=ui.as_weak();let w=workspace.clone();
     let turn=Arc::new(Mutex::new(turn::Turn::default()));
     std::thread::spawn(move||{while let Ok(event)=events.recv(){
-        let weak=weak.clone();let w=w.clone();let turn=turn.clone();
+        let weak=weak.clone();let w=w.clone();let turn=turn.clone();let state=session.clone();
         if slint::invoke_from_event_loop(move||{if let Some(ui)=weak.upgrade(){
             match event{
+                Event::Ready=>{let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.connected();ui.set_locked(false);},
+                Event::Disconnected=>{let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.disconnect();turn.lock().unwrap_or_else(|p|p.into_inner()).finish();ui.set_streaming_text("".into());ui.set_locked(false);},
                 Event::Status(t)=>ui.set_status(t.into()),
                 Event::Accepted(t)=>{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.append("YOU",t);persist(&ui,&w);refresh(&ui,&w);},
-                Event::Rejected(t,r)=>{ui.set_locked(false);if ui.get_prompt().is_empty(){ui.set_prompt(t.into());}ui.set_status(r.into());},
+                Event::Rejected(t,r)=>{let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.complete();ui.set_locked(false);if ui.get_prompt().is_empty(){ui.set_prompt(t.into());}ui.set_status(r.into());},
                 Event::Delta(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.delta(&t);ui.set_streaming_text(turn.preview().into());},
                 Event::Reply(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.reply(&t);ui.set_streaming_text(turn.preview().into());},
-                Event::Done=>{let completed=turn.lock().unwrap_or_else(|p|p.into_inner()).finish();if let Some(t)=completed{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.append("JARVIS",t);persist(&ui,&w);refresh(&ui,&w);}ui.set_streaming_text("".into());ui.set_locked(false);},
+                Event::Done=>{let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.complete();let completed=turn.lock().unwrap_or_else(|p|p.into_inner()).finish();if let Some(t)=completed{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.append("JARVIS",t);persist(&ui,&w);refresh(&ui,&w);}ui.set_streaming_text("".into());ui.set_locked(false);},
             }
         }}).is_err(){break;}
     }});
