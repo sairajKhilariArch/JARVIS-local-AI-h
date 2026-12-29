@@ -65,7 +65,7 @@ export component HudWindow inherits Window {
             ReactorIndicator { active: root.busy; online: root.ready; phase: root.phase; reduced-motion: root.reduced-motion; }
             VerticalLayout {
                 Text { text: "J.A.R.V.I.S."; color: Palette.accent; font-size: 18px; font-weight: 700; }
-                Text { text: root.busy ? "PROCESSING" : root.ready ? "ONLINE" : "OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; }
+                Text { text: root.busy ? "PROCESSING" : root.ready ? "ONLINE" : root.locked ? "CONNECTING" : "OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; }
             }
             Rectangle { horizontal-stretch: 1; }
             HudButton { text: "Connect"; enabled: !root.locked && !root.ready; clicked => { root.connect(); } }
