@@ -1,20 +1,12 @@
-import { Button, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
+import { LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
 export struct ChatMessage { role: string, content: string, display: string }
 
-global Palette {
-    out property <color> background: #07121d;
-    out property <color> panel: #0b1d2b;
-    out property <color> border: #24546a;
-    out property <color> accent: #75eaff;
-    out property <color> text: #dceaf1;
-    out property <color> muted: #83a9ba;
-    out property <color> user: #123747;
-}
+import { Palette, HudButton } from "theme.slint";
 component MessageBubble inherits Rectangle {
     in property <ChatMessage> message;
     callback copy(string);
     background: message.role == "YOU" ? Palette.user : Palette.panel;
-    border-radius: 8px;
+    border-radius: 2px;
     border-width: 1px;
     border-color: Palette.border;
     VerticalLayout {
@@ -24,7 +16,7 @@ component MessageBubble inherits Rectangle {
         Text { text: message.display; color: Palette.text; wrap: word-wrap; }
         HorizontalLayout {
             Rectangle { horizontal-stretch: 1; }
-            Button { text: "Copy"; accessible-label: "Copy message"; clicked => { root.copy(root.message.content); } }
+            HudButton { text: "Copy"; accessible-label: "Copy message"; clicked => { root.copy(root.message.content); } }
         }
     }
 }
@@ -63,19 +55,19 @@ export component MainWindow inherits Window {
         padding: root.compact ? 8px : 16px; spacing: root.compact ? 6px : 10px;
         HorizontalLayout {
             spacing: 10px;
-            Text { text: "◉  J.A.R.V.I.S."; color: Palette.accent; font-size: 24px; }
+            Text { text: "◉  J.A.R.V.I.S."; color: Palette.accent; font-size: 24px; font-weight: 700; }
             Rectangle { horizontal-stretch: 1; }
             Text { text: root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: Palette.muted; font-size: 12px; }
-            Button { text: "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
+            HudButton { text: "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
         HorizontalLayout {
             spacing: 10px;
             Rectangle {
-                width: 145px; background: Palette.panel; border-radius: 8px;
+                width: 145px; background: Palette.panel; border-radius: 2px;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
-                    for item in ["Chat", "Code", "Activity", "Settings", "Saarthi", "Approvals"]: Button {
+                    for item in ["Chat", "Code", "Activity", "Settings", "Saarthi", "Approvals"]: HudButton {
                         text: root.page == item ? "• " + item : item; accessible-label: "Open " + item; clicked => { root.page = item; root.confirm-delete = false; root.title-draft = ""; }
                     }
                     Rectangle { vertical-stretch: 1; }
@@ -86,23 +78,23 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
                     Text { text: "CONVERSATIONS"; color: Palette.muted; font-size: 12px; }
-                    Button { text: "+ New chat"; accessible-label: "Create conversation"; enabled: !root.locked; clicked => { root.confirm-delete = false; root.new-chat(); } }
+                    HudButton { text: "+ New chat"; accessible-label: "Create conversation"; enabled: !root.locked; clicked => { root.confirm-delete = false; root.new-chat(); } }
                     LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } }
                     ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
                             alignment: start; spacing: 4px;
-                            for index in root.chat-matches: Button {
+                            for index in root.chat-matches: HudButton {
                                 text: index == root.chat-index ? "• " + root.chat-titles[index] : root.chat-titles[index];
                                 enabled: !root.locked;
                                 clicked => { root.confirm-delete = false; root.select-chat(index); root.title-draft = ""; }
                             }
                         }
                     }
-                    Button { text: "Copy conversation"; clicked => { root.copy-conversation(); } }
+                    HudButton { text: "Copy conversation"; clicked => { root.copy-conversation(); } }
                     LineEdit { text <=> root.title-draft; placeholder-text: "Rename current chat"; }
-                    Button { text: "Rename"; enabled: !root.locked && root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; } }
-                    Button { text: root.confirm-delete ? "Confirm delete" : "Delete current"; accessible-label: "Delete selected conversation"; enabled: !root.locked; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; } else { root.confirm-delete = true; } } }
+                    HudButton { text: "Rename"; enabled: !root.locked && root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; } }
+                    HudButton { text: root.confirm-delete ? "Confirm delete" : "Delete current"; accessible-label: "Delete selected conversation"; enabled: !root.locked; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; } else { root.confirm-delete = true; } } }
                 }
             }
             Rectangle {
@@ -125,7 +117,7 @@ export component MainWindow inherits Window {
                     if root.page == "Settings": VerticalLayout {
                         alignment: start; spacing: 10px;
                         Text { text: "Appearance"; color: Palette.accent; }
-                        Button { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.compact = !root.compact; root.save-compact(root.compact); } }
+                        HudButton { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.compact = !root.compact; root.save-compact(root.compact); } }
                         Text { text: "Saved locally for this Rust interface. Voice, model and device settings remain in the existing desktop application."; color: Palette.muted; wrap: word-wrap; }
                     }
                     if root.page == "Activity": VerticalLayout {
@@ -133,7 +125,7 @@ export component MainWindow inherits Window {
                         Text { text: "Backend status"; color: Palette.accent; }
                         Text { text: root.status; color: Palette.text; wrap: word-wrap; }
                         Text { text: root.locked ? "Request in progress" : "No request in progress"; color: Palette.muted; }
-                        HorizontalLayout { Button { text: "Connect / reconnect"; enabled: !root.locked && !root.ready; clicked => { root.connect(); } } Button { text: "Clear activity"; clicked => { root.clear-activity(); } } }
+                        HorizontalLayout { HudButton { text: "Connect / reconnect"; enabled: !root.locked && !root.ready; clicked => { root.connect(); } } HudButton { text: "Clear activity"; clicked => { root.clear-activity(); } } }
                         Text { text: "Latest events (local session only)"; color: Palette.accent; }
                         ScrollView { vertical-stretch: 1; VerticalLayout { alignment: start; spacing: 6px; if root.activity.length == 0: Text { text: "No activity recorded."; color: Palette.muted; } for entry in root.activity: Text { text: entry; color: Palette.text; wrap: word-wrap; } } }
                     }
@@ -144,7 +136,7 @@ export component MainWindow inherits Window {
                     if root.page == "Chat": HorizontalLayout {
                         spacing: 8px;
                         TextEdit { text <=> root.prompt;  enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; }
-                        Button {
+                        HudButton {
                             text: root.locked ? "Working…" : "Send"; accessible-label: "Send message";
                             enabled: root.ready && !root.locked && root.prompt != "";
                             clicked => { root.send(root.prompt); }
