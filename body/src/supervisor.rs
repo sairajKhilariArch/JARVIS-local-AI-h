@@ -21,7 +21,7 @@ impl RestartPolicy {
 
     pub fn allow(&mut self, now: Instant) -> bool {
         self.times.retain(|item| now.duration_since(*item) <= self.window);
-        if self.times.len() >= self.limit {
+        if self.recent_count(now) >= self.limit {
             return false;
         }
         self.times.push(now);
@@ -102,13 +102,6 @@ impl Supervisor {
         }
     }
 
-    pub fn is_alive(&mut self) -> bool {
-        match self.child.as_mut() {
-            Some(child) => child.is_alive(),
-            None => false,
-        }
-    }
-
     pub fn child_exited(&mut self) -> bool {
         match self.child.as_mut() {
             Some(child) => !child.is_alive(),
@@ -140,9 +133,6 @@ impl Supervisor {
         self.start()
     }
 
-    pub fn policy_mut(&mut self) -> &mut RestartPolicy {
-        &mut self.policy
-    }
 }
 
 #[cfg(test)]
