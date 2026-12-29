@@ -122,6 +122,8 @@ fn main() {
         }
     }
     let _ = input_tx.send("quit".into());
+    if gui_mode { let _ = input_tx.send("\\0shutdown".into()); }
+    let _ = body_thread.join();
 }
 
 fn run_body_loop(
