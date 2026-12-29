@@ -7,7 +7,7 @@ impl Activity {
     pub fn push(&mut self,message:impl Into<String>){
         if self.entries.len()==LIMIT{self.entries.pop_front();}
         let message: String = message.into().chars().filter(|c| !c.is_control()).take(512).collect();
-        if !message.is_empty() { self.entries.push_back(message); }
+        if !message.trim().is_empty() { self.entries.push_back(message); }
     }
     pub fn snapshot(&self)->Vec<String>{self.entries.iter().rev().cloned().collect()}
     pub fn clear(&mut self){self.entries.clear();}
