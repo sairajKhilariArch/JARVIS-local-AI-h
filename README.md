@@ -237,7 +237,7 @@ The desktop application puts text and voice in one window.
 Start the app with:
 
 ```bash
-python -m app.main
+python brain/run.py
 ```
 
 If JARVIS freezes or closes, check `logs/jarvis.log` and
@@ -457,7 +457,7 @@ bearer token in a configuration file.
 ## Step 5: Run JARVIS
 
 ```powershell
-python -m app.main
+python brain/run.py
 ```
 
 This starts the desktop window for text and voice. The speech-only and
