@@ -3,11 +3,11 @@ use serde_json::{json, Value};
 use std::{fs, path::{Path, PathBuf}};
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Chat { pub title: String, pub messages: Vec<Message> }
+pub struct Chat { pub title: String, pub messages: Vec<Message>, pub draft: String }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Workspace { pub selected: usize, pub chats: Vec<Chat> }
 impl Default for Workspace {
-    fn default() -> Self { Self { selected: 0, chats: vec![Chat { title: "New chat".into(), messages: vec![] }] } }
+    fn default() -> Self { Self { selected: 0, chats: vec![Chat { title: "New chat".into(), messages: vec![], draft: String::new() }] } }
 }
 pub fn title_from_text(text: &str, limit: usize) -> String {
     let cleaned: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
@@ -15,8 +15,10 @@ pub fn title_from_text(text: &str, limit: usize) -> String {
     if title.is_empty() { "New chat".into() } else { title }
 }
 impl Workspace {
-    pub fn new_chat(&mut self) { self.chats.push(Chat { title: "New chat".into(), messages: vec![] }); self.selected = self.chats.len()-1; }
+    pub fn new_chat(&mut self) { self.chats.push(Chat { title: "New chat".into(), messages: vec![], draft: String::new() }); self.selected = self.chats.len()-1; }
     pub fn select(&mut self, index: usize) { if index < self.chats.len() { self.selected = index; } }
+    pub fn draft(&self) -> &str { &self.chats[self.selected].draft }
+    pub fn set_draft(&mut self, draft: String) { self.chats[self.selected].draft = draft; }
     pub fn delete(&mut self) { if self.chats.len() > 1 { self.chats.remove(self.selected); self.selected = self.selected.min(self.chats.len()-1); } else { *self = Self::default(); } }
     pub fn search(&self, query: &str) -> Vec<usize> {
         let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
@@ -61,13 +63,14 @@ fn decode(bytes:&[u8])->Result<Workspace,String>{
             if role!="YOU" && role!="JARVIS"{return Err("Invalid role".to_string());}
             Ok(Message{role:role.into(),content:m["content"].as_str().ok_or("Missing content")?.into()})
         }).collect::<Result<Vec<_>,String>>()?;
-        Ok(Chat{title,messages})
+        let draft=c.get("draft").map(|v|v.as_str().ok_or("Invalid draft")).transpose()?.unwrap_or("").to_string();
+        Ok(Chat{title,messages,draft})
     }).collect::<Result<Vec<_>,String>>()?;
     if chats.is_empty() || selected>=chats.len(){return Err("Invalid selection".into());}
     Ok(Workspace{selected,chats})
 }
 fn encode(w:&Workspace)->Result<Vec<u8>,String>{
-    let chats:Vec<Value>=w.chats.iter().map(|c|json!({"title":c.title,"messages":c.messages.iter().map(|m|json!({"role":m.role,"content":m.content})).collect::<Vec<_>>()})).collect();
+    let chats:Vec<Value>=w.chats.iter().map(|c|json!({"title":c.title,"draft":c.draft,"messages":c.messages.iter().map(|m|json!({"role":m.role,"content":m.content})).collect::<Vec<_>>()})).collect();
     serde_json::to_vec_pretty(&json!({"version":2,"selected":w.selected,"chats":chats})).map_err(|e|e.to_string())
 }
 fn backup(p:&Path)->PathBuf{p.with_extension("backup")}
@@ -132,6 +135,9 @@ pub fn save(w:&Workspace)->Result<(),String>{save_at(&path()?,w)}
     #[test] fn rejects_invalid_role(){assert!(decode(br#"{"version":2,"selected":0,"chats":[{"title":"x","messages":[{"role":"bad","content":"x"}]}]}"#).is_err());}
     #[test] fn retry_does_not_duplicate_last_user_message(){let mut w=Workspace::default();w.append("YOU","hello".into());w.append_retry("hello".into());assert_eq!(w.chats[0].messages.len(),1);w.append("JARVIS","reply".into());w.append_retry("hello".into());assert_eq!(w.chats[0].messages.len(),3);}
     #[test] fn whitespace_message_does_not_consume_auto_title(){let mut w=Workspace::default();w.append("YOU","   ".into());w.append("YOU","Actual title".into());assert_eq!(w.chats[0].title,"Actual title");}
+    #[test] fn drafts_follow_conversations_and_roundtrip(){let mut w=Workspace::default();w.set_draft("first".into());w.new_chat();w.set_draft("second".into());w.select(0);assert_eq!(w.draft(),"first");let restored=decode(&encode(&w).unwrap()).unwrap();assert_eq!(restored,w);}
+    #[test] fn legacy_workspace_has_empty_draft(){let w=decode(br#"{"version":2,"selected":0,"chats":[{"title":"x","messages":[]}]}"#).unwrap();assert_eq!(w.draft(),"");}
+    #[test] fn invalid_draft_is_rejected(){assert!(decode(br#"{"version":2,"selected":0,"chats":[{"title":"x","messages":[],"draft":42}]}"#).is_err());}
     #[test] fn cannot_delete_last(){let mut w=Workspace::default();w.delete();assert_eq!(w.chats.len(),1);}
     #[test] fn empty_title_falls_back(){assert_eq!(title_from_text("   ",40),"New chat");assert_eq!(title_from_text("hello",0),"New chat");}
     #[test] fn title_removes_controls_without_joining_words(){assert_eq!(title_from_text("hello\u{1b}world",40),"hello world");}
