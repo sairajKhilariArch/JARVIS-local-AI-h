@@ -113,7 +113,11 @@ def main(assistant=None, commands=None):
                     emit("memory_snapshot", text="Persistent memory is disabled or unavailable.")
                 else:
                     try:
-                        emit("memory_snapshot", text=str(memory.list_all())[:16000])
+                        raw_memory = str(memory.list_all())
+                        preview = "".join(ch for ch in raw_memory if ch in "\n\r\t" or ord(ch) >= 32 and ord(ch) != 127)
+                        if len(preview) > 16000:
+                            preview = preview[:15980] + "\n[Preview truncated]"
+                        emit("memory_snapshot", text=preview)
                     except Exception:
                         emit("memory_snapshot", text="Persistent memory could not be read.")
                 continue
