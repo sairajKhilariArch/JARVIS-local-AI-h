@@ -265,6 +265,19 @@ bridge.main(Fake(), commands())
         self.assertFalse(any(kind == "error" for kind, _ in events))
         self.assertTrue(any(kind == "turn_done" and fields["cancelled"] for kind, fields in events))
 
+    def test_shutdown_stops_active_worker(self):
+        assistant = Assistant()
+        events = []
+        def commands():
+            yield json.dumps({"type": "user_text", "text": "hello"})
+            if not assistant.started.wait(2):
+                raise RuntimeError("worker did not start")
+            yield json.dumps({"type": "shutdown"})
+        with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
+            bridge.main(assistant, commands())
+        self.assertIn(("turn_done", {"cancelled": True, "failed": False}), events)
+        self.assertFalse(any(fields.get("text") == "Backend worker did not stop within shutdown timeout" for _, fields in events))
+
     def test_active_cancel_reports_cancelled_turn(self):
         assistant = Assistant()
         events = []
