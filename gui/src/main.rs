@@ -109,7 +109,8 @@ fn main()->Result<(),slint::PlatformError>{
     let continuous=commands.clone();let weak=ui.as_weak();ui.on_continuous_voice_stop(move||{if let Some(ui)=weak.upgrade(){ui.set_continuous_voice(false);let _=continuous.send(Command::ContinuousStop);}});
     let finish=commands.clone();ui.on_microphone_finish(move||{let _=finish.send(Command::MicrophoneFinish);});
     let mic_cancel=commands.clone();ui.on_microphone_cancel(move||{let _=mic_cancel.send(Command::MicrophoneCancel);});
-    let cancel=commands.clone();let weak=ui.as_weak();ui.on_cancel(move||{let _=cancel.send(Command::Cancel);});
+    let cancel=commands.clone();ui.on_cancel(move||{let _=cancel.send(Command::Cancel);});
+    let weak=ui.as_weak();
     ui.on_send(move|text|{
         if text.trim().is_empty(){return;} let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if !state.can_submit(){return;}*state=state.submit();*pending_send.lock().unwrap_or_else(|p|p.into_inner())=Some(text.to_string());*accepted_send.lock().unwrap_or_else(|p|p.into_inner())=false;if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);ui.set_prompt("".into());}let command=if weak.upgrade().map(|ui|ui.get_auto_speak()).unwrap_or(false){Command::TextWithSpeech(text.to_string())}else{Command::Text(text.to_string())};if send.send(command).is_err(){*state=state.disconnect();pending_send.lock().unwrap_or_else(|p|p.into_inner()).take();if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);restore_draft(&ui,&workspace_for_send,text.to_string());ui.set_status("Backend command queue closed".into());}}
     });
