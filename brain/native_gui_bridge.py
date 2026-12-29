@@ -26,10 +26,13 @@ def emit(kind, **fields):
         _protocol_stdout.write(json.dumps({"type": kind, **fields}, ensure_ascii=False) + "\n")
         _protocol_stdout.flush()
 
-def main():
+def main(assistant=None, commands=None):
     sys.stdout = sys.stderr
-    from app.assistant import JARVIS
-    assistant = JARVIS()
+    if assistant is None:
+        from app.assistant import JARVIS
+        assistant = JARVIS()
+    if commands is None:
+        commands = sys.stdin
     executor_lock = threading.Lock()
     stop = threading.Event()
     finish_recording = threading.Event()
@@ -40,6 +43,8 @@ def main():
                 nonlocal previous
                 if not stop.is_set():
                     full = str(full)
+                    if full == previous:
+                        return
                     if full.startswith(previous):
                         emit("text_delta", text=full[len(previous):])
                     else:
@@ -51,11 +56,11 @@ def main():
         except Exception as exc:
             emit("error", text=str(exc))
         finally:
-            emit("turn_done")
+            emit("turn_done", cancelled=stop.is_set())
             executor_lock.release()
     emit("ready")
     worker = None
-    for line in sys.stdin:
+    for line in commands:
         try:
             command = json.loads(line)
             if not isinstance(command, dict):
@@ -92,8 +97,9 @@ def main():
                 stop.set()
                 break
             if kind == "cancel":
-                stop.set()
-                emit("status", text="Cancelling")
+                if executor_lock.locked():
+                    stop.set()
+                    emit("status", text="Cancelling")
                 continue
             if kind == "voice_output":
                 text = command.get("text")
