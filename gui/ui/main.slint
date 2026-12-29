@@ -12,12 +12,15 @@ component MessageBubble inherits Rectangle {
     VerticalLayout {
         padding: 12px;
         spacing: 6px;
-        Text { text: message.role; color: Palette.accent; font-size: 12px; }
-        Text { text: message.display; color: Palette.text; wrap: word-wrap; }
         HorizontalLayout {
-            Rectangle { horizontal-stretch: 1; }
-            HudButton { text: "Copy"; accessible-label: "Copy message"; clicked => { root.copy(root.message.content); } }
-        }
+ spacing: 8px;
+ Rectangle { width: 3px; background: message.role == "YOU" ? Palette.secondary : Palette.accent; }
+ Text { text: message.role == "YOU" ? "OPERATOR / YOU" : "J.A.R.V.I.S. / LOCAL ASSISTANT"; color: Palette.accent; font-size: 12px; font-weight: 700; }
+ Rectangle { horizontal-stretch: 1; }
+ HudButton { text: "Copy"; accessible-label: "Copy message"; clicked => { root.copy(root.message.content); } }
+}
+Rectangle { height: 1px; background: Palette.border; }
+        Text { text: message.display; color: Palette.text; wrap: word-wrap; }
     }
 }
 export component MainWindow inherits Window {
@@ -106,7 +109,15 @@ export component MainWindow inherits Window {
                         vertical-stretch: 1;
                         VerticalLayout {
                             alignment: start; spacing: 8px;
-                            if root.messages.length == 0: Text { text: root.ready ? "Start a local conversation." : "Start a local conversation. Connect Body to send messages."; color: Palette.muted; }
+                            if root.messages.length == 0: Rectangle {
+ background: Palette.background; border-width: 1px; border-color: Palette.border; border-radius: 2px;
+ VerticalLayout {
+ padding: 20px; spacing: 8px;
+ Text { text: "LOCAL SESSION / READY FOR INPUT"; color: Palette.accent; font-size: 16px; font-weight: 700; }
+ Text { text: root.ready ? "Start a local conversation." : "Connect Body to send messages."; color: Palette.text; wrap: word-wrap; }
+ Text { text: "Conversation history stays on this device."; color: Palette.muted; font-size: 12px; }
+ }
+}
                             for message in root.messages: MessageBubble { message: message; copy(text) => { root.copy-text(text); } }
                             if root.streaming-text != "": MessageBubble {
                                 message: { role: "JARVIS", content: root.streaming-text, display: root.streaming-text };
