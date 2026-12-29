@@ -203,6 +203,37 @@ impl Config {
         });
         config.path = std::fs::canonicalize(path)
             .unwrap_or_else(|_| config.root.join(path));
+        // Validate shared configuration at startup instead of silently accepting
+        // invalid values that would otherwise fail later in a subsystem.
+        if config.ollama.base_url.trim().is_empty() || config.ollama.model.trim().is_empty()
+            || config.ollama.timeout_s == 0 {
+            return Err("ollama base_url, model and positive timeout_s are required".into());
+        }
+        if config.ipc.tool_timeout_s == 0 || config.limits.max_steps == 0
+            || config.limits.task_timeout_s == 0 {
+            return Err("tool timeout and task limits must be positive".into());
+        }
+        if config.audio.channels != 1 {
+            return Err("Body audio currently supports mono input only".into());
+        }
+        // The optional device name is consumed by Python audio configuration;
+        // reject control characters before passing shared configuration onward.
+        if config.audio.device.chars().any(char::is_control) {
+            return Err("audio device contains control characters".into());
+        }
+        if !config.tts.rate.is_finite() || !(0.25..=4.0).contains(&config.tts.rate) {
+            return Err("tts rate must be finite and between 0.25 and 4.0".into());
+        }
+        if config.aliases.iter().any(|(key, value)| key.trim().is_empty() || value.trim().is_empty()) {
+            return Err("aliases must have nonempty keys and values".into());
+        }
+        if config.risk.automatic.iter().any(|item| config.risk.confirm.contains(item) || config.risk.never.contains(item))
+            || config.risk.confirm.iter().any(|item| config.risk.never.contains(item)) {
+            return Err("risk automatic, confirm and never lists must not overlap".into());
+        }
+        if config.logging.brain_file.trim().is_empty() {
+            return Err("brain log filename must not be empty".into());
+        }
         config.ipc.python_executable = expand(&config.ipc.python_executable);
         Ok(config)
     }
