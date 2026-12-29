@@ -3,6 +3,17 @@ export struct ChatMessage { role: string, content: string, display: string }
 
 import { Palette, HudButton } from "theme.slint";
 import { ReactorOrb } from "orb.slint";
+component HudPanel inherits Rectangle {
+    background: Palette.panel;
+    border-radius: 2px;
+    border-width: 1px;
+    border-color: Palette.border;
+}
+component SectionHeading inherits Text {
+    color: Palette.accent;
+    font-size: 12px;
+    font-weight: 700;
+}
 component MessageBubble inherits Rectangle {
     in property <ChatMessage> message;
     callback copy(string);
@@ -69,7 +80,7 @@ export component MainWindow inherits Window {
         HorizontalLayout {
             spacing: 10px;
             Rectangle {
-                width: 145px; background: Palette.panel; border-radius: 2px;
+                width: 145px; background: Palette.panel; border-radius: 2px; border-width: 1px; border-color: Palette.border;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
                     for item in ["Chat", "Code", "Activity", "Settings", "Saarthi", "Approvals"]: HudButton {
@@ -79,10 +90,10 @@ export component MainWindow inherits Window {
                 }
             }
             if root.page == "Chat": Rectangle {
-                width: 190px; background: Palette.panel; border-radius: 8px;
+                width: 190px; background: Palette.panel; border-radius: 2px; border-width: 1px; border-color: Palette.border;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
-                    Text { text: "CONVERSATIONS"; color: Palette.muted; font-size: 12px; }
+                    SectionHeading { text: "01 / CONVERSATIONS"; }
                     HudButton { text: "+ New chat"; accessible-label: "Create conversation"; enabled: !root.locked; clicked => { root.confirm-delete = false; root.new-chat(); } }
                     LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } }
                     ScrollView {
@@ -103,10 +114,16 @@ export component MainWindow inherits Window {
                 }
             }
             Rectangle {
-                background: Palette.panel; border-radius: 8px; border-width: 1px; border-color: Palette.border;
+                background: Palette.panel; border-radius: 2px; border-width: 1px; border-color: Palette.border;
                 VerticalLayout {
                     padding: 14px; spacing: 10px;
-                    Text { text: root.page; color: Palette.accent; font-size: 22px; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: root.page; color: Palette.accent; font-size: 22px; font-weight: 700; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: root.locked ? "PROCESSING" : root.ready ? "ONLINE" : "OFFLINE"; color: root.locked ? Palette.warning : root.ready ? Palette.accent : Palette.muted; font-size: 12px; }
+                    }
+                    Rectangle { height: 1px; background: Palette.border; }
                     if root.page == "Chat": ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
@@ -121,18 +138,18 @@ export component MainWindow inherits Window {
                     }
                     if root.page == "Settings": VerticalLayout {
                         alignment: start; spacing: 10px;
-                        Text { text: "Appearance"; color: Palette.accent; }
+                        SectionHeading { text: "01 / APPEARANCE"; }
                         HudButton { text: root.reduce-motion ? "Reduce motion: On" : "Reduce motion: Off"; clicked => { root.reduce-motion = !root.reduce-motion; } }
                         HudButton { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.compact = !root.compact; root.save-compact(root.compact); } }
                         Text { text: "Saved locally for this Rust interface. Voice, model and device settings remain in the existing desktop application."; color: Palette.muted; wrap: word-wrap; }
                     }
                     if root.page == "Activity": VerticalLayout {
                         alignment: start; spacing: 10px;
-                        Text { text: "Backend status"; color: Palette.accent; }
+                        SectionHeading { text: "01 / BACKEND STATUS"; }
                         Text { text: root.status; color: Palette.text; wrap: word-wrap; }
                         Text { text: root.locked ? "Request in progress" : "No request in progress"; color: Palette.muted; }
                         HorizontalLayout { HudButton { text: "Connect / reconnect"; enabled: !root.locked && !root.ready; clicked => { root.connect(); } } HudButton { text: "Clear activity"; clicked => { root.clear-activity(); } } }
-                        Text { text: "Latest events (local session only)"; color: Palette.accent; }
+                        SectionHeading { text: "02 / SESSION ACTIVITY"; }
                         ScrollView { vertical-stretch: 1; VerticalLayout { alignment: start; spacing: 6px; if root.activity.length == 0: Text { text: "No activity recorded."; color: Palette.muted; } for entry in root.activity: Text { text: entry; color: Palette.text; wrap: word-wrap; } } }
                     }
                     if root.page != "Chat" && root.page != "Settings" && root.page != "Activity": Rectangle {
@@ -152,6 +169,13 @@ export component MainWindow inherits Window {
             }
         }
         Rectangle { height: 1px; background: Palette.border; }
-        Text { text: root.status; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: root.ready ? "LOCAL" : "OFFLINE"; color: root.ready ? Palette.accent : Palette.muted; font-size: 12px; }
+            Rectangle { width: 1px; background: Palette.border; }
+            Text { text: root.status; color: Palette.muted; font-size: 12px; wrap: word-wrap; }
+            Rectangle { horizontal-stretch: 1; }
+            Text { text: "RUST / SLINT PREVIEW"; color: Palette.muted; font-size: 11px; }
+        }
     }
 }
