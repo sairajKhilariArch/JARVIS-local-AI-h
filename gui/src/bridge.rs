@@ -11,7 +11,7 @@ use std::{
 };
 
 pub enum Command { Connect, Text(String) }
-pub enum Event { Status(String), Reply(String), Accepted(String), Rejected(String, String) }
+pub enum Event { Status(String), Reply(String), Accepted(String), Rejected(String, String), Done }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -50,7 +50,7 @@ fn reader(
             "ready" => { ready.store(true, Ordering::SeqCst); emit(&tx, "Body ready — text preview, tools disabled"); }
             "status" => emit(&tx, field(&value, "text")),
             "speak" => { let _ = tx.send(Event::Reply(field(&value, "text").to_owned())); }
-            "turn_done" => { busy.store(false, Ordering::SeqCst); emit(&tx, "Brain ready — text preview, tools disabled"); }
+            "turn_done" => { busy.store(false, Ordering::SeqCst); let _ = tx.send(Event::Done); emit(&tx, "Brain ready — text preview, tools disabled"); }
             "tool_call" => emit(&tx, "Unexpected direct tool call; ignored"),
             _ => {}
         }
@@ -58,6 +58,7 @@ fn reader(
     let _guard = writer.lock().ok();
     ready.store(false, Ordering::SeqCst);
     busy.store(false, Ordering::SeqCst);
+    let _ = tx.send(Event::Done);
     emit(&tx, "Body disconnected");
 }
 pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
