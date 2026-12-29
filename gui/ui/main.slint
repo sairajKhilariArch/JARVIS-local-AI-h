@@ -115,6 +115,8 @@ export component MainWindow inherits Window {
     callback interrupt-speech();
     callback continuous-voice-stop();
     in-out property <string> memory-text: "";
+    callback refresh-saarthi();
+    in-out property <string> saarthi-status: "Not checked";
     callback refresh-memory();
     callback manage-memory(string,string,string,int);
     in-out property <string> managed-rows: "";
@@ -282,6 +284,8 @@ export component MainWindow inherits Window {
                             HudButton { text: "Cancel"; clicked => { root.manage-memory("cancel", "", "", 0); root.memory-token = ""; } }
                         }
                         Text { text: root.managed-rows; wrap: word-wrap; }
+                        HudButton { text: "Check Saarthi connection"; clicked => { root.refresh-saarthi(); } }
+                        Text { text: root.saarthi-status; wrap: word-wrap; }
                         HudButton { text: "Read local memory"; enabled: root.ready; clicked => { root.refresh-memory(); } }
                         ScrollView { height: 100px; Text { text: root.memory-text == "" ? "Not loaded. Memory stays on this device." : root.memory-text; color: Palette.muted; wrap: word-wrap; } }
                         Text { text: "CAPABILITY BOUNDARIES"; color: Palette.accent; font-size: 14px; font-weight: 700; }
