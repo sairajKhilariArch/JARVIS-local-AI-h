@@ -81,6 +81,8 @@ class NativeScreen:
             raise ValueError("Text arguments must be non-empty strings")
         if any(any(ord(char) < 32 for char in value) for value in args.values() if isinstance(value, str)):
             raise ValueError("Control characters are not allowed")
+        if "amount" in args and not -100 <= args["amount"] <= 100:
+            raise ValueError("Scroll amount exceeds limit")
         token = secrets.token_urlsafe(24)
         self.pending.clear()
         self.pending[token] = (action, dict(args))
