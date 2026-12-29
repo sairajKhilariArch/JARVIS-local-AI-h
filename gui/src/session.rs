@@ -25,6 +25,8 @@ mod tests {
         assert_eq!(Session::Connecting.submit(), Session::Connecting);
     }
     #[test] fn duplicate_ready_does_not_unlock_busy_turn() { assert_eq!(Session::Busy.connected(), Session::Busy); assert_eq!(Session::Disconnected.connected(), Session::Disconnected); }
+    #[test] fn duplicate_connect_is_idempotent(){assert_eq!(Session::Connecting.connect(),Session::Connecting);assert_eq!(Session::Ready.connect(),Session::Ready);assert_eq!(Session::Busy.connect(),Session::Busy);}
+    #[test] fn completion_cannot_promote_disconnected_or_connecting(){assert_eq!(Session::Disconnected.complete(),Session::Disconnected);assert_eq!(Session::Connecting.complete(),Session::Connecting);}
     #[test] fn disconnect_during_turn() {
         assert_eq!(Session::Busy.disconnect(), Session::Disconnected);
     }
