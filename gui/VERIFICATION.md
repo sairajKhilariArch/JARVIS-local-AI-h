@@ -73,3 +73,11 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Verify late events from the previous Body cannot clear the new session or commit an old reply.
 - Repeat reconnect several times and verify only the latest process updates the GUI.
 - Automated generation tests cover identity comparison and event envelope; Windows process-race testing remains required.
+
+## HUD design system
+
+- Verify every custom button is visible, clickable and disabled when required.
+- Verify hover, pressed and disabled states at 100% and 150% scaling.
+- Verify keyboard activation and focus visibility; custom button keyboard support remains a release gate.
+- Verify dark background, cyan accents and readable muted text on Windows.
+- Run cargo test and release build before merging.

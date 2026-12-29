@@ -1,0 +1,49 @@
+export global Palette {
+    out property <color> background: #05080d;
+    out property <color> panel: #0a1622;
+    out property <color> border: #174656;
+    out property <color> accent: #00d9ff;
+    out property <color> secondary: #0a6cff;
+    out property <color> warning: #ffb020;
+    out property <color> error: #ff4d4d;
+    out property <color> text: #dceaf1;
+    out property <color> muted: #a2bdc9;
+    out property <color> user: #102d3a;
+}
+export component HudButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    border-radius: 2px;
+    border-width: 1px;
+    border-color: !root.enabled ? Palette.border : touch.has-hover ? Palette.accent : Palette.border;
+    background: !root.enabled ? Palette.background : touch.pressed ? Palette.user : touch.has-hover ? Palette.panel : Palette.background;
+    min-width: 44px;
+    min-height: 34px;
+    preferred-height: 34px;
+    accessible-role: button;
+    accessible-label: root.text;
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if root.enabled && (event.text == "\\n" || event.text == " ") {
+                root.clicked();
+                accept
+            } else {
+                reject
+            }
+        }
+    }
+    label := Text {
+        text: root.text;
+        color: root.enabled ? Palette.text : Palette.muted;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
