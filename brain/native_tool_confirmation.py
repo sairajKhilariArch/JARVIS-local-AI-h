@@ -18,7 +18,11 @@ class ConfirmationBroker:
         if not result.needs_confirmation:
             return None, result
         with self._lock:
+            if len(self._pending) >= 128:
+                raise RuntimeError("Too many pending confirmations")
             token = token_urlsafe(24)
+            while token in self._pending:
+                token = token_urlsafe(24)
             self._pending[token] = (name, deepcopy(arguments or {}))
         return token, result
 
