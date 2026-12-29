@@ -249,7 +249,8 @@ def main(assistant=None, commands=None):
             if kind == "computer_action":
                 try:
                     action = command.get("action")
-                    if action == "prepare": result = {"confirmation": computer.prepare_action(command["operation"], command.get("arguments", {}))}
+                    if action == "route": result = {"confirmation": computer.route_text(command.get("text", ""))}
+                    elif action == "prepare": result = {"confirmation": computer.prepare_action(command["operation"], command.get("arguments", {}))}
                     elif action == "resolve": result = computer.resolve_action(command.get("token"), command.get("approved"))
                     else: raise ValueError("Unsupported action")
                     emit("screen_result", data=result)

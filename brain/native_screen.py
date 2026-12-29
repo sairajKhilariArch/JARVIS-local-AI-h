@@ -112,3 +112,13 @@ class NativeScreen:
         if action == "file_copy": return {"result": str(manager.copy(args["source"], args["destination"]))}
         if action == "file_move": return {"result": str(manager.move(args["source"], args["destination"]))}
         return {"result": str(manager.rename(args["source"], args["name"]))}
+
+    def route_text(self, text):
+        import re
+        text = str(text).strip()
+        if len(text) > 500: return None
+        patterns = ((r"open app (.+)", "app_open", "name"), (r"open (https?://\\S+)", "website", "url"), (r"focus window (.+)", "window_focus", "title"), (r"minimize window (.+)", "window_minimize", "title"), (r"maximize window (.+)", "window_maximize", "title"), (r"type text (.+)", "keyboard_type", "text"))
+        for pattern, action, key in patterns:
+            match = re.fullmatch(pattern, text, re.I)
+            if match: return self.prepare_action(action, {key: match.group(1)})
+        return None
