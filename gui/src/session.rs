@@ -7,11 +7,13 @@ impl Session {
     pub fn submit(self) -> Self { match self { Self::Ready => Self::Busy, other => other } }
     pub fn complete(self) -> Self { match self { Self::Busy => Self::Ready, other => other } }
     pub fn disconnect(self) -> Self { Self::Disconnected }
+    pub fn label(self) -> &'static str { match self { Self::Disconnected => "Offline", Self::Connecting => "Connecting", Self::Ready => "Online", Self::Busy => "Processing" } }
     pub fn can_submit(self) -> bool { self == Self::Ready }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn labels_are_distinct(){let labels=[Session::Disconnected.label(),Session::Connecting.label(),Session::Ready.label(),Session::Busy.label()];for (i,a) in labels.iter().enumerate(){assert!(!labels[..i].contains(a));}}
     #[test] fn normal_turn() {
         let s=Session::Disconnected.connect().connected();
         assert!(s.can_submit());
