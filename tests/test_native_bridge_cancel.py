@@ -289,6 +289,28 @@ bridge.main(Fake(), commands())
         self.assertTrue(any(kind == "error" for kind, _ in events))
         self.assertEqual(sum(kind == "voice_done" for kind, _ in events), 1)
 
+    def test_speaker_failure_finishes_operation(self):
+        events = []
+        done = threading.Event()
+        class Speaker:
+            def speak(self, *args, **kwargs):
+                raise RuntimeError("fake speaker disconnected")
+        speaker = types.ModuleType("voice.speaker")
+        speaker.Speaker = Speaker
+        def capture(kind, **fields):
+            events.append((kind, fields))
+            if kind == "voice_done":
+                done.set()
+        def commands():
+            yield json.dumps({"type": "voice_output", "text": "hello"})
+            if not done.wait(2):
+                raise RuntimeError("speaker operation timeout")
+            yield json.dumps({"type": "shutdown"})
+        with patch.dict(sys.modules, {"voice.speaker": speaker}), patch.object(bridge, "emit", side_effect=capture):
+            bridge.main(Assistant(), commands())
+        self.assertTrue(any(kind == "error" for kind, _ in events))
+        self.assertEqual(sum(kind == "voice_done" for kind, _ in events), 1)
+
     def test_shutdown_stops_active_worker(self):
         assistant = Assistant()
         events = []
