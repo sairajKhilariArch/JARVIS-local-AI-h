@@ -188,6 +188,14 @@ mod tests {
         assert!(events.iter().any(|e| matches!(e,Event::Scoped(_,inner) if matches!(inner.as_ref(),Event::Reply(t) if t=="valid"))));
     }
     #[test]
+    fn handshake_emits_ready_before_status() {
+        let (tx,rx)=mpsc::channel();
+        reader(br#"{"type":"ready","protocol_version":1}"#.as_slice(),Arc::new(Mutex::new(Vec::<u8>::new())),tx,Arc::new(AtomicBool::new(false)),Arc::new(AtomicBool::new(false)),11);
+        let events:Vec<_>=rx.try_iter().collect();
+        assert!(matches!(&events[0],Event::Scoped(11,inner) if matches!(inner.as_ref(),Event::Ready)));
+        assert!(matches!(&events[1],Event::Scoped(11,inner) if matches!(inner.as_ref(),Event::Status(s) if s=="Python JARVIS ready")));
+    }
+    #[test]
     fn duplicate_ready_emits_once() {
         let line = br#"{"type":"ready","protocol_version":1}"#;
         let data = [line.as_slice(), b"\n", line.as_slice(), b"\n"].concat();
