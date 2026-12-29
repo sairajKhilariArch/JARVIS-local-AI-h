@@ -27,9 +27,16 @@ def main():
     stop = threading.Event()
     def run(text):
         try:
-            def chunk(piece, full):
+            previous = ""
+            def chunk(full):
+                nonlocal previous
                 if not stop.is_set():
-                    emit("text_delta", text=piece)
+                    full = str(full)
+                    if full.startswith(previous):
+                        emit("text_delta", text=full[len(previous):])
+                    else:
+                        emit("text_replace", text=full)
+                    previous = full
             result = assistant.ask(text, on_chunk=chunk, should_stop=stop.is_set)
             if not stop.is_set():
                 emit("speak", text=str(result or ""))
