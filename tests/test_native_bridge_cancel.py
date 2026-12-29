@@ -50,7 +50,7 @@ class BridgeTests(unittest.TestCase):
                          ["Hello", " world"])
         self.assertIn(("speak", {"text": "Hello world"}), events)
         self.assertEqual([fields for kind, fields in events if kind == "turn_done"],
-                         [{"cancelled": False}])
+                         [{"cancelled": False, "failed": False}])
 
     def test_assistant_error_still_finishes_turn(self):
         class FailingAssistant:
@@ -59,7 +59,7 @@ class BridgeTests(unittest.TestCase):
         events = self.run_turn(FailingAssistant())
         self.assertIn(("error", {"text": "backend failed"}), events)
         self.assertEqual([fields for kind, fields in events if kind == "turn_done"],
-                         [{"cancelled": False}])
+                         [{"cancelled": False, "failed": False}])
         self.assertFalse(any(kind == "speak" for kind, _ in events))
 
     def test_idle_cancel_does_not_report_cancelling(self):
@@ -123,7 +123,7 @@ bridge.main(Fake(), commands())
         events = [json.loads(line) for line in proc.stdout.splitlines()]
         self.assertEqual([e["type"] for e in events],
                          ["ready", "text_delta", "text_delta", "speak", "turn_done"])
-        self.assertEqual(events[-1], {"type": "turn_done", "cancelled": False})
+        self.assertEqual(events[-1], {"type": "turn_done", "cancelled": False, "failed": False})
         self.assertIn("diagnostic", proc.stderr)
 
     def test_active_cancel_reports_cancelled_turn(self):
