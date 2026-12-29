@@ -101,7 +101,7 @@ def main(assistant=None, commands=None):
     stop = threading.Event()
     finish_recording = threading.Event()
     operation = None  # owned by the command loop; only the matching worker uses it
-    def run(text, auto_speak=False, approval=None):
+    def run(text, auto_speak=False, approval=None, release=True):
         failed = False
         try:
             previous = ""
@@ -136,7 +136,8 @@ def main(assistant=None, commands=None):
                 emit("error", text=str(exc))
         finally:
             emit("turn_done", cancelled=stop.is_set(), failed=failed)
-            executor_lock.release()
+            if release:
+                executor_lock.release()
     emit("ready", protocol_version=1)
     worker = None
     for line in commands:
@@ -274,6 +275,46 @@ def main(assistant=None, commands=None):
                         emit("voice_done", operation="speech")
                         executor_lock.release()
                 worker = threading.Thread(target=speak_text, daemon=True)
+                worker.start()
+                continue
+            if kind == "continuous_stop":
+                if operation == "continuous":
+                    stop.set()
+                continue
+            if kind == "continuous_start":
+                if not executor_lock.acquire(blocking=False):
+                    emit("error", text="Assistant busy")
+                    continue
+                operation = "continuous"
+                stop.clear()
+                def conversation_loop():
+                    try:
+                        from speech.recorder import VoiceRecorder
+                        from speech.recognizer import SpeechRecognizer
+                        recorder = VoiceRecorder()
+                        recognizer = SpeechRecognizer()
+                        with tempfile.TemporaryDirectory() as directory:
+                            path = Path(directory) / "command.wav"
+                            while not stop.is_set():
+                                emit("status", text="Listening")
+                                if not recorder.record(path, stop_event=stop):
+                                    continue
+                                if stop.is_set():
+                                    break
+                                emit("status", text="Transcribing")
+                                result = recognizer.transcribe(path)
+                                text = str(result.get("text", "") if isinstance(result, dict) else getattr(result, "text", "")).strip()
+                                if not text or stop.is_set():
+                                    continue
+                                emit("accepted", text=text)
+                                run(text, auto_speak=True, release=False)
+                    except Exception as exc:
+                        if not stop.is_set():
+                            emit("error", text=str(exc))
+                    finally:
+                        emit("voice_done", operation="continuous")
+                        executor_lock.release()
+                worker = threading.Thread(target=conversation_loop, daemon=True)
                 worker.start()
                 continue
             if kind == "microphone_finish":

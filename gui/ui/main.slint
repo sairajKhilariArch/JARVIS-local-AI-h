@@ -109,6 +109,9 @@ export component MainWindow inherits Window {
     callback send(string);
     callback cancel();
     in-out property <string> voice-state: "idle";
+    in-out property <bool> continuous-voice: false;
+    callback continuous-voice-start();
+    callback continuous-voice-stop();
     in-out property <string> memory-text: "";
     callback refresh-memory();
     callback refresh-audio-devices();
@@ -303,6 +306,7 @@ export component MainWindow inherits Window {
                                 HorizontalLayout {
                                     HudButton { text: root.auto-speak ? "Auto voice: On" : "Auto voice: Off"; clicked => { root.auto-speak = !root.auto-speak; root.save-auto-speak(root.auto-speak); } }
                                     HudButton { text: "Speak draft"; enabled: root.ready && !root.locked && root.voice-state == "idle" && root.prompt != ""; clicked => { root.voice-output(root.prompt); } }
+                                    HudButton { text: root.continuous-voice ? "Stop conversation" : "Voice conversation"; enabled: root.ready && (root.continuous-voice || (!root.locked && root.voice-state == "idle")); clicked => { if root.continuous-voice { root.continuous-voice-stop(); } else { root.continuous-voice-start(); } } }
                                     HudButton { text: root.voice-state == "idle" ? "Mic" : "Mic busy"; enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.voice-input(); } }
                                     HudButton { text: "Stop mic"; enabled: root.voice-state == "listening"; clicked => { root.microphone-finish(); } }
                                     HudButton { text: "Cancel mic"; enabled: root.voice-state == "listening" || root.voice-state == "transcribing"; clicked => { root.microphone-cancel(); } }
