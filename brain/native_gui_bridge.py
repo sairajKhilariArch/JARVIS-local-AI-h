@@ -113,6 +113,9 @@ def main(assistant=None, commands=None):
                 if not isinstance(text, str) or not text.strip():
                     emit("error", text="Empty speech text")
                     continue
+                if len(text.encode("utf-8")) > 200_000:
+                    emit("error", text="Speech exceeds size limit")
+                    continue
                 if not executor_lock.acquire(blocking=False):
                     emit("error", text="Assistant busy")
                     continue
