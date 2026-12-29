@@ -13,7 +13,7 @@ use std::{
 };
 
 pub enum Command { Connect, Text(String), Cancel, Shutdown }
-pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), Done }
+pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), Done, Cancelled }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -56,7 +56,7 @@ fn reader(
             "text_delta" => { scoped(&tx,generation,Event::Delta(field(&value, "text").to_owned())); }
             "text_replace" => { scoped(&tx,generation,Event::Replace(field(&value, "text").to_owned())); }
             "speak" => { scoped(&tx,generation,Event::Reply(field(&value, "text").to_owned())); }
-            "turn_done" => { busy.store(false, Ordering::SeqCst); scoped(&tx,generation,Event::Done); scoped(&tx,generation,Event::Status("Python JARVIS ready".into())); }
+            "turn_done" => { busy.store(false, Ordering::SeqCst); scoped(&tx,generation,if value.get("cancelled").and_then(|v|v.as_bool()).unwrap_or(false) { Event::Cancelled } else { Event::Done }); scoped(&tx,generation,Event::Status("Python JARVIS ready".into())); }
             "tool_call" => scoped(&tx,generation,Event::Status("Unexpected direct tool call; ignored".into())),
             _ => {}
         }
