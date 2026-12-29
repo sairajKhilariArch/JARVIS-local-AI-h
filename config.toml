@@ -98,6 +98,7 @@ calc = "calculator"
 automatic = [
   "open_app", "open_url", "youtube_search", "web_search",
   "open_folder", "list_folder", "read_text_file", "system_info", "wait",
+  "read_clipboard", "write_clipboard",
 ]
 confirm = ["close_app"]
 never = ["delete", "move", "rename", "install", "shell", "command"]

@@ -58,6 +58,51 @@ fn valid_url(value: &str) -> bool {
         && !lowered.starts_with("file:")
 }
 
+fn read_clipboard() -> ToolResult {
+    let output = Command::new("powershell")
+        .args(["-NoProfile", "-Command", "Get-Clipboard"])
+        .output();
+    match output {
+        Ok(out) if out.status.success() => {
+            let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if text.is_empty() {
+                ToolResult::ok("The clipboard is empty.".to_string())
+            } else {
+                ToolResult::ok(format!("Clipboard text: {}", text))
+            }
+        }
+        Ok(out) => {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            ToolResult::err(if err.is_empty() {
+                "Could not read the clipboard.".to_string()
+            } else {
+                err
+            })
+        }
+        Err(error) => ToolResult::err(format!("Could not read the clipboard: {error}")),
+    }
+}
+
+fn write_clipboard(text: &str) -> ToolResult {
+    let output = Command::new("powershell")
+        .args(["-NoProfile", "-Command", &format!("Set-Clipboard -Value '{}'", text.replace('\'', "''"))])
+        .output();
+    match output {
+        Ok(out) if out.status.success() => {
+            ToolResult::ok(format!("Copied {} characters to the clipboard.", text.len()))
+        }
+        Ok(out) => {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            ToolResult::err(if err.is_empty() {
+                "Could not write to the clipboard.".to_string()
+            } else {
+                err
+            })
+        }
+        Err(error) => ToolResult::err(format!("Could not write to the clipboard: {error}")),
+    }
+}
+
 fn open_in_brave(config: &Config, url: &str) -> Result<(), String> {
     for candidate in config.app_paths("brave") {
         let exists = Path::new(&candidate).exists();
@@ -257,6 +302,11 @@ where
                 cpus
             ))
         }
+        "read_clipboard" => read_clipboard(),
+        "write_clipboard" => match arg_str(args, "text") {
+            Ok(text) => write_clipboard(&text),
+            Err(error) => error,
+        },
         "wait" => {
             let seconds = args
                 .get("seconds")

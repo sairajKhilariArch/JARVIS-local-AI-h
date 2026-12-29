@@ -60,6 +60,16 @@ TOOLS = {
         "Read basic operating-system information.",
         {},
     ),
+    "read_clipboard": ToolSpec(
+        "read_clipboard",
+        "Read the current text on the clipboard.",
+        {},
+    ),
+    "write_clipboard": ToolSpec(
+        "write_clipboard",
+        "Copy text to the clipboard.",
+        {"text": "string"},
+    ),
     "wait": ToolSpec(
         "wait",
         "Wait for a whole number of seconds, at most 10.",
@@ -243,6 +253,12 @@ def validate_call(tool, args, config):
 
     if name == "system_info":
         return {}
+
+    if name == "read_clipboard":
+        return {}
+
+    if name == "write_clipboard":
+        return {"text": _check_string(args.get("text"), "text")}
 
     if name == "wait":
         seconds = args.get("seconds")
