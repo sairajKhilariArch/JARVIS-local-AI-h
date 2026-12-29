@@ -251,13 +251,13 @@ mod tests {
     }
     #[test]
     fn failed_turn_never_emits_done() {
-        let input = br#"{"type":"turn_done","cancelled":false,"failed":true}"#;
+        let input = concat!(r#"{"type":"ready","protocol_version":1}"#, "\\n", r#"{"type":"turn_done","cancelled":false,"failed":true}"#);
         let (tx, rx) = mpsc::channel();
-        reader(input.as_slice(), Arc::new(Mutex::new(Vec::<u8>::new())), tx, Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(true)), 5);
+        reader(input.as_bytes(), Arc::new(Mutex::new(Vec::<u8>::new())), tx, Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(true)), 5);
         let events: Vec<_> = rx.try_iter().collect();
         assert!(events.iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(inner.as_ref(), Event::Failed))));
         assert!(!events.iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(inner.as_ref(), Event::Done))));
-        assert!(!events.iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(inner.as_ref(), Event::Status(s) if s == "Python JARVIS ready")));
+        assert!(events.iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(inner.as_ref(), Event::Ready))));
     }
     #[test]
     fn cancelled_stream_does_not_emit_done() {
