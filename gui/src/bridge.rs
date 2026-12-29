@@ -11,7 +11,7 @@ use std::{
 };
 
 pub enum Command { Connect, Text(String), Shutdown }
-pub enum Event { Status(String), Reply(String), Delta(String), Accepted(String), Rejected(String, String), Done }
+pub enum Event { Ready, Disconnected, Status(String), Reply(String), Delta(String), Accepted(String), Rejected(String, String), Done }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -47,7 +47,7 @@ fn reader(
         // Serialize backend events with submission acknowledgement.
         let _guard = match writer.lock() { Ok(g) => g, Err(_) => break };
         match kind(&value) {
-            "ready" => { ready.store(true, Ordering::SeqCst); emit(&tx, "Body ready — text preview, tools disabled"); }
+            "ready" => { ready.store(true, Ordering::SeqCst); let _ = tx.send(Event::Ready); emit(&tx, "Body ready — text preview, tools disabled"); }
             "status" => emit(&tx, field(&value, "text")),
             "text_delta" => { let _ = tx.send(Event::Delta(field(&value, "text").to_owned())); }
             "speak" => { let _ = tx.send(Event::Reply(field(&value, "text").to_owned())); }
@@ -59,7 +59,7 @@ fn reader(
     let _guard = writer.lock().ok();
     ready.store(false, Ordering::SeqCst);
     busy.store(false, Ordering::SeqCst);
-    let _ = tx.send(Event::Done);
+    let _ = tx.send(Event::Disconnected);
     emit(&tx, "Body disconnected");
 }
 pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
@@ -93,10 +93,10 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                                     thread::spawn(move || reader(args.0, args.1, args.2, args.3, args.4));
                                     session = Some((child, writer, ready, busy));
                                 }
-                                _ => { let _ = child.kill(); let _ = child.wait(); emit(&event_tx, "Could not open brain pipes"); }
+                                _ => { let _ = child.kill(); let _ = child.wait(); let _ = event_tx.send(Event::Disconnected); emit(&event_tx, "Could not open brain pipes"); }
                             }
                         }
-                        Err(e) => emit(&event_tx, format!("Cannot start Body: {e}")),
+                        Err(e) => { let _ = event_tx.send(Event::Disconnected); emit(&event_tx, format!("Cannot start Body: {e}")); },
                     }
                 }
                 Command::Text(text) => {
