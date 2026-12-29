@@ -52,7 +52,7 @@ fn main()->Result<(),slint::PlatformError>{
     ui.on_search_chats(move|q|{if let Some(ui)=weak.upgrade(){let w=w.lock().unwrap_or_else(|p|p.into_inner());search(&ui,&w,&q);}});
     let weak=ui.as_weak();let w=workspace.clone();
     ui.on_copy_conversation(move||{if let Some(ui)=weak.upgrade(){let w=w.lock().unwrap_or_else(|p|p.into_inner());match arboard::Clipboard::new().and_then(|mut c|c.set_text(w.export_selected())){Ok(())=>ui.set_status("Conversation Markdown copied".into()),Err(e)=>ui.set_status(format!("Clipboard failed: {e}").into())}}});
-    let (commands,events)=bridge::start();
+    let (commands,events,bridge_worker)=bridge::start();
     let connect=commands.clone();let state=session.clone();let weak=ui.as_weak();let a=activity.clone();ui.on_connect(move||{if let Some(ui)=weak.upgrade(){let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if *state==Session::Disconnected{*state=state.connect();log_activity(&ui,&a,"Connection requested");ui.set_status("Connecting…".into());if connect.send(Command::Connect).is_err(){*state=state.disconnect();ui.set_locked(false);ui.set_ready(false);ui.set_status("Connection queue closed".into());}}}});
     let weak=ui.as_weak();let send=commands.clone();let state=session.clone();let pending_send=pending.clone();
     ui.on_send(move|text|{
@@ -87,5 +87,6 @@ fn main()->Result<(),slint::PlatformError>{
     }});
     let result=ui.run();
     let _=commands.send(Command::Shutdown);
+    if bridge_worker.join().is_err(){eprintln!("JARVIS GUI: bridge worker panicked during shutdown");}
     result
 }
