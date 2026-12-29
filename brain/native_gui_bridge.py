@@ -3,6 +3,7 @@
 NDJSON is the transport; stdout must contain protocol messages only.
 """
 import json
+import os
 import tempfile
 import sys
 import threading
@@ -26,6 +27,27 @@ def emit(kind, **fields):
     with _lock:
         _protocol_stdout.write(json.dumps({"type": kind, **fields}, ensure_ascii=False) + "\n")
         _protocol_stdout.flush()
+
+def audio_settings_path():
+    base = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "state"))
+    return base / "jarvis" / "native-audio-v1.json"
+
+def save_audio_settings(input_device, output_device):
+    path = audio_settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            json.dump({"version": 1, "input_device": input_device, "output_device": output_device}, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 def enumerate_audio_devices(sd):
     """Return JSON-safe PortAudio device descriptors."""
@@ -166,6 +188,11 @@ def main(assistant=None, commands=None):
                     emit("error", text="Audio device is unavailable")
                     continue
                 from config.settings import Settings
+                try:
+                    save_audio_settings(input_device, output_device)
+                except OSError:
+                    emit("error", text="Audio settings could not be saved")
+                    continue
                 Settings.VOICE_INPUT_DEVICE = input_device
                 Settings.VOICE_OUTPUT_DEVICE = output_device
                 emit("audio_devices", input_device=input_device, output_device=output_device)
