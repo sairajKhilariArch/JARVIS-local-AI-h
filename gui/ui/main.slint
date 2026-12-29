@@ -109,6 +109,10 @@ export component MainWindow inherits Window {
     callback send(string);
     callback cancel();
     in-out property <string> voice-state: "idle";
+    in-out property <string> approval-token: "";
+    in-out property <string> approval-tool: "";
+    in-out property <string> approval-message: "";
+    callback resolve-approval(bool);
     in-out property <string> speech-language: "auto";
     callback set-speech-language(string);
     in-out property <bool> auto-speak: false;
@@ -255,7 +259,14 @@ export component MainWindow inherits Window {
                     }
                     if root.page != "Chat" && root.page != "Settings" && root.page != "Activity": Rectangle {
                         vertical-stretch: 1;
-                        Text { text: root.page == "Code" ? "CODE STUDIO / NOT CONNECTED\nFile browsing and editing are not available in this Rust preview. Use the existing desktop application." : root.page == "Saarthi" ? "SAARTHI / NOT CONNECTED\nNo Saarthi integration is wired into this Rust preview." : "APPROVALS / NOT CONNECTED\nNo tool approval queue is wired into this Rust preview."; color: Palette.muted; wrap: word-wrap; vertical-alignment: center; }
+                        if root.page == "Approvals": VerticalLayout {
+                            spacing: 12px;
+                            Text { text: root.approval-token == "" ? "No pending tool approval." : "Confirm tool: " + root.approval-tool; color: Palette.text; wrap: word-wrap; }
+                            if root.approval-token != "": Text { text: root.approval-message; color: Palette.muted; wrap: word-wrap; }
+                            if root.approval-token != "": HudButton { text: "Approve once"; enabled: root.ready && !root.locked; clicked => { root.resolve-approval(true); } }
+                            if root.approval-token != "": HudButton { text: "Deny"; enabled: root.ready && !root.locked; clicked => { root.resolve-approval(false); } }
+                        }
+                        if root.page != "Approvals": Text { text: root.page == "Code" ? "CODE STUDIO / NOT CONNECTED\nFile browsing and editing are not available in this Rust preview." : "SAARTHI / NOT CONNECTED\nNo Saarthi integration is wired into this Rust preview."; color: Palette.muted; wrap: word-wrap; vertical-alignment: center; }
                     }
                     if root.page == "Chat": Rectangle {
                         background: Palette.background; border-width: 1px; border-color: root.ready ? Palette.accent : Palette.border; border-radius: 4px;
