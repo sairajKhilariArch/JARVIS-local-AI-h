@@ -92,7 +92,7 @@ def restore_voice_parameters():
     try:
         data = json.loads(voice_settings_path().read_text(encoding="utf-8"))
         speed, volume = data["speed"], data["volume"]
-        if data.get("version") != 1 or type(speed) not in (int, float) or type(volume) not in (int, float):
+        if type(data.get("version")) is not int or data["version"] != 1 or type(speed) not in (int, float) or type(volume) not in (int, float):
             raise ValueError("Invalid voice settings")
         if not math.isfinite(speed) or not math.isfinite(volume) or not (0.5 <= speed <= 2 and 0 <= volume <= 1):
             raise ValueError("Invalid voice settings")
