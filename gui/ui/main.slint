@@ -62,7 +62,7 @@ export component MainWindow inherits Window {
             spacing: 10px;
             Text { text: "◉  J.A.R.V.I.S."; color: Palette.accent; font-size: 24px; font-weight: 700; }
             Rectangle { horizontal-stretch: 1; }
-            Text { text: root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: Palette.muted; font-size: 12px; }
+            Text { text: root.locked ? "LOCAL • PROCESSING" : root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: root.locked ? Palette.warning : root.ready ? Palette.accent : Palette.muted; font-size: 12px; font-weight: 700; }
             HudButton { text: "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
