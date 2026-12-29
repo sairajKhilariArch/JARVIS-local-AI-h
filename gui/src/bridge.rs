@@ -1,7 +1,7 @@
 //! Text transport to the legacy Python JARVIS backend.
 //! The Python assistant owns its existing tool policy; this transport does
 //! not independently authorize, intercept, or deny backend-side actions.
-//! It intentionally denies all tool calls: the GUI must not bypass Body policy.
+//! Direct tool_call protocol events are ignored; the Python assistant retains its own policy.
 use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, Write},
