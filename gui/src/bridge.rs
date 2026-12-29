@@ -179,9 +179,8 @@ mod tests {
 
     #[test]
     fn duplicate_ready_emits_once() {
-        let input = b"{\\\"type\\\":\\\"ready\\\",\\\"protocol_version\\\":1}";
         let line = br#"{"type":"ready","protocol_version":1}"#;
-        let data = [line.as_slice(), b"\\n", line.as_slice(), b"\\n"].concat();
+        let data = [line.as_slice(), b"\n", line.as_slice(), b"\n"].concat();
         let (tx, rx) = mpsc::channel();
         reader(data.as_slice(), Arc::new(Mutex::new(Vec::<u8>::new())), tx, Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)), 6);
         assert_eq!(rx.try_iter().filter(|e| matches!(e, Event::Scoped(_, inner) if matches!(inner.as_ref(), Event::Ready))).count(), 1);
