@@ -4,6 +4,7 @@ use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
 pub fn display(source: &str) -> String {
     let mut out = String::new();
+    let mut lists: Vec<Option<u64>> = Vec::new();
     for event in Parser::new_ext(source, Options::all()) {
         match event {
             Event::Start(Tag::CodeBlock(kind)) => {
@@ -17,7 +18,9 @@ pub fn display(source: &str) -> String {
                 out.push_str(" ──\n");
             }
             Event::End(TagEnd::CodeBlock) => { newline(&mut out); out.push_str("──────────\n"); }
-            Event::Start(Tag::Item) => { newline(&mut out); out.push_str("• "); }
+            Event::Start(Tag::List(start)) => lists.push(start),
+            Event::End(TagEnd::List(_)) => { lists.pop(); }
+            Event::Start(Tag::Item) => { newline(&mut out); match lists.last_mut() { Some(Some(n)) => { out.push_str(&format!("{n}. ")); *n = n.saturating_add(1); }, _ => out.push_str("• ") } }
             Event::End(TagEnd::Paragraph) | Event::End(TagEnd::Heading(_)) => newline(&mut out),
             Event::End(TagEnd::Item) => newline(&mut out),
             Event::Text(text) | Event::Html(text) | Event::InlineHtml(text) => out.push_str(&text),
