@@ -1,90 +1,116 @@
 import { Button, LineEdit, ScrollView } from "std-widgets.slint";
-
 export struct ChatMessage { role: string, content: string }
 
+global Palette {
+    out property <color> background: #07121d;
+    out property <color> panel: #0b1d2b;
+    out property <color> border: #24546a;
+    out property <color> accent: #75eaff;
+    out property <color> text: #dceaf1;
+    out property <color> muted: #83a9ba;
+    out property <color> user: #123747;
+}
+component MessageBubble inherits Rectangle {
+    in property <ChatMessage> message;
+    background: message.role == "YOU" ? Palette.user : Palette.panel;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Palette.border;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        Text { text: message.role; color: Palette.accent; font-size: 12px; }
+        Text { text: message.content; color: Palette.text; wrap: word-wrap; }
+    }
+}
 export component MainWindow inherits Window {
     title: "J.A.R.V.I.S. | Local AI";
-    width: 1100px;
-    height: 720px;
-    min-width: 720px;
-    min-height: 480px;
-    background: #07121d;
+    width: 1100px; height: 720px; min-width: 720px; min-height: 480px;
+    background: Palette.background;
     in-out property <string> status: "Disconnected — text-only development mode";
     in property <[ChatMessage]> messages;
+    in property <[string]> chat-titles;
+    in property <int> chat-index;
     in-out property <string> prompt;
     in-out property <string> page: "Chat";
+    in-out property <bool> locked: false;
     callback connect();
     callback send(string);
-
+    callback new-chat();
+    callback select-chat(int);
+    callback delete-chat();
     VerticalLayout {
-        padding: 20px;
-        spacing: 12px;
+        padding: 16px; spacing: 10px;
         HorizontalLayout {
-            spacing: 12px;
-            Text { text: "◉  J.A.R.V.I.S."; color: #75eaff; font-size: 26px; }
+            spacing: 10px;
+            Text { text: "◉  J.A.R.V.I.S."; color: Palette.accent; font-size: 24px; }
             Rectangle { horizontal-stretch: 1; }
-            Button { text: "Connect local brain"; clicked => { root.connect(); } }
+            Text { text: "LOCAL • TEXT PREVIEW"; color: Palette.muted; font-size: 12px; }
+            Button { text: "Connect Body"; clicked => { root.connect(); } }
         }
-        Rectangle { height: 1px; background: #24546a; }
+        Rectangle { height: 1px; background: Palette.border; }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: 10px;
             Rectangle {
-                width: 150px;
-                background: #0b1d2b;
-                border-radius: 10px;
+                width: 145px; background: Palette.panel; border-radius: 8px;
                 VerticalLayout {
-                    padding: 12px;
-                    spacing: 8px;
+                    padding: 8px; spacing: 6px;
                     for item in ["Chat", "Code", "Activity", "Settings", "Saarthi", "Approvals"]: Button {
-                        text: item;
-                        clicked => { root.page = item; }
+                        text: item; clicked => { root.page = item; }
                     }
                     Rectangle { vertical-stretch: 1; }
                 }
             }
-            Rectangle {
-                background: #0b1d2b;
-                border-radius: 10px;
-                border-width: 1px;
-                border-color: #24546a;
+            if root.page == "Chat": Rectangle {
+                width: 190px; background: Palette.panel; border-radius: 8px;
                 VerticalLayout {
-                    padding: 18px;
-                    spacing: 12px;
-                    Text { text: root.page; color: #75eaff; font-size: 22px; }
-                    if root.page == "Chat": ScrollView {
+                    padding: 8px; spacing: 6px;
+                    Text { text: "CONVERSATIONS"; color: Palette.muted; font-size: 12px; }
+                    Button { text: "+ New chat"; enabled: !root.locked; clicked => { root.new-chat(); } }
+                    ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
-                            alignment: start;
-                            spacing: 10px;
-                            for message in root.messages: Text {
-                                text: message.role + ": " + message.content;
-                                color: message.role == "YOU" ? #75eaff : #b8d2df;
-                                wrap: word-wrap;
+                            alignment: start; spacing: 4px;
+                            for title[index] in root.chat-titles: Button {
+                                text: index == root.chat-index ? "• " + title : title;
+                                enabled: !root.locked;
+                                clicked => { root.select-chat(index); }
                             }
                         }
                     }
-                    if root.page != "Chat": Text {
-                        text: "Migration placeholder — this feature is not connected. Use the existing desktop application for full functionality.";
-                        color: #83a9ba;
-                        wrap: word-wrap;
+                    Button { text: "Delete current"; enabled: !root.locked; clicked => { root.delete-chat(); } }
+                }
+            }
+            Rectangle {
+                background: Palette.panel; border-radius: 8px; border-width: 1px; border-color: Palette.border;
+                VerticalLayout {
+                    padding: 14px; spacing: 10px;
+                    Text { text: root.page; color: Palette.accent; font-size: 22px; }
+                    if root.page == "Chat": ScrollView {
                         vertical-stretch: 1;
+                        VerticalLayout {
+                            alignment: start; spacing: 8px;
+                            if root.messages.length == 0: Text { text: "Start a local conversation."; color: Palette.muted; }
+                            for message in root.messages: MessageBubble { message: message; }
+                        }
+                    }
+                    if root.page != "Chat": Rectangle {
+                        vertical-stretch: 1;
+                        Text { text: "Not connected in this migration preview. Use the existing desktop application for full functionality."; color: Palette.muted; wrap: word-wrap; vertical-alignment: center; }
                     }
                     if root.page == "Chat": HorizontalLayout {
                         spacing: 8px;
                         LineEdit { text <=> root.prompt; placeholder-text: "Type a local text request"; }
                         Button {
-                            text: "Send";
-                            enabled: root.prompt != "";
-                            clicked => {
-                                root.send(root.prompt);
-                                root.prompt = "";
-                            }
+                            text: root.locked ? "Working…" : "Send";
+                            enabled: !root.locked && root.prompt != "";
+                            clicked => { root.send(root.prompt); root.prompt = ""; }
                         }
                     }
                 }
             }
         }
-        Rectangle { height: 1px; background: #24546a; }
-        Text { text: root.status; color: #83a9ba; font-size: 13px; wrap: word-wrap; }
+        Rectangle { height: 1px; background: Palette.border; }
+        Text { text: root.status; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
     }
 }
