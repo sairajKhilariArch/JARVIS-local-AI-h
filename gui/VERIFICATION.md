@@ -61,3 +61,13 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Stop the local model server and verify a visible startup or planner error.
 - Restart after a completed turn and verify the transcript persists.
 - The preview still denies tools; do not treat this as feature parity with the Python interface.
+
+## Session recovery and chat actions
+
+- Connect, submit a prompt, then terminate Body before `turn_done`: the draft must disappear, no JARVIS message must be persisted, and the original prompt must be restored.
+- Reconnect and submit the restored prompt: only the new completed turn is persisted.
+- Switch to Activity: connection, turn state, and latest backend status must be visible.
+- Use Reuse on a previous user message: it should populate the composer without modifying history.
+- Copy conversation: clipboard should contain the selected chat title and raw Markdown messages.
+- Verify rapid disconnect/reconnect does not let old reader events overwrite the new session.
+- Run `cargo test --manifest-path gui/Cargo.toml` and both Windows CI workflows before promotion.
