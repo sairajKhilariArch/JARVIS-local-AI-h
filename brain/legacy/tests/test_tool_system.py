@@ -1012,6 +1012,34 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(reply, "The note is gone.")
         self.assertEqual(recorder.calls, [{"note": "diary"}])
 
+    def test_native_token_approval_is_one_shot(self):
+        tool, recorder = destructive_tool()
+        selector = ScriptedSelector([ToolRequest("delete_note", {"note": "diary"})])
+        pipeline, registry, audit = self.make_pipeline([tool], selector=selector, llm=FakeLLM(["done"]))
+        events = []
+        pipeline.confirmation_listener = events.append
+        pipeline.handle("delete the diary note")
+        token = events[0]["native_token"]
+        with self.assertRaises(ValueError):
+            pipeline.resolve_native("wrong", True)
+        self.assertEqual(recorder.calls, [])
+        self.assertEqual(pipeline.resolve_native(token, True), "done")
+        self.assertEqual(recorder.calls, [{"note": "diary"}])
+        self.assertIsNone(events[-1])
+        with self.assertRaises(ValueError):
+            pipeline.resolve_native(token, True)
+
+    def test_native_denial_does_not_execute(self):
+        tool, recorder = destructive_tool()
+        pipeline, registry, audit = self.make_pipeline(
+            [tool], selector=ScriptedSelector([ToolRequest("delete_note", {"note": "diary"})]))
+        pipeline.handle("delete the diary note")
+        token = pipeline.pending["native_token"]
+        self.assertIn("cancelled", pipeline.resolve_native(token, False))
+        self.assertEqual(recorder.calls, [])
+        with self.assertRaises(ValueError):
+            pipeline.resolve_native(token, True)
+
     def test_confirmation_no_cancels(self):
         tool, recorder = destructive_tool()
         selector = ScriptedSelector(
