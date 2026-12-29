@@ -7,6 +7,11 @@ on:
       - 'tests/test_native_bridge_cancel.py'
       - '.github/workflows/native-windows-validation.yml'
   workflow_dispatch:
+  push:
+    branches:
+      - fix/gui-cargo-lockfile
+permissions:
+  contents: write
 jobs:
   windows-build:
     runs-on: windows-latest
@@ -23,7 +28,19 @@ jobs:
         run: python -m unittest discover -s tests -p test_native_bridge_cancel.py
       - name: Native confirmation tests
         run: python -m unittest discover -s tests -p test_native_tool_confirmation.py
+      - name: Generate and commit lockfile (temporary branch bootstrap)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/gui-cargo-lockfile'
+        shell: pwsh
+        run: |
+          cargo generate-lockfile --manifest-path gui/Cargo.toml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add gui/Cargo.lock
+          if (-not (git diff --cached --quiet)) {
+            git commit -m 'Add generated GUI Cargo.lock'
+            git push
+          }
       - name: Rust tests
-        run: cargo test --manifest-path gui/Cargo.toml
+        run: cargo test --locked --manifest-path gui/Cargo.toml
       - name: Rust release build
-        run: cargo build --release --manifest-path gui/Cargo.toml
+        run: cargo build --release --locked --manifest-path gui/Cargo.toml
