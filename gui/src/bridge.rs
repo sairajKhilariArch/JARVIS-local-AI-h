@@ -274,7 +274,7 @@ mod tests {
     }
     #[test]
     fn failed_turn_never_emits_done() {
-        let input = concat!(r#"{"type":"ready","protocol_version":1}"#, "\\n", r#"{"type":"turn_done","cancelled":false,"failed":true}"#);
+        let input = concat!(r#"{"type":"ready","protocol_version":1}"#, "\n", r#"{"type":"turn_done","cancelled":false,"failed":true}"#);
         let (tx, rx) = mpsc::channel();
         reader(input.as_bytes(), Arc::new(Mutex::new(Vec::<u8>::new())), tx, Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(true)), 5);
         let events: Vec<_> = rx.try_iter().collect();
@@ -284,7 +284,7 @@ mod tests {
     }
     #[test]
     fn cancelled_stream_does_not_emit_done() {
-        let input = concat!(r#"{"type":"turn_done","cancelled":true}"#, "\n");
+        let input = concat!(r#"{"type":"ready","protocol_version":1}"#, "\n", r#"{"type":"turn_done","cancelled":true}"#);
         let (tx, rx) = mpsc::channel();
         reader(input.as_bytes(), Arc::new(Mutex::new(Vec::<u8>::new())),
                tx, Arc::new(AtomicBool::new(false)),
