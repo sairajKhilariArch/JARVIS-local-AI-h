@@ -33,6 +33,9 @@ fn log_activity(ui:&MainWindow,a:&Arc<Mutex<activity::Activity>>,message:&str){l
 fn persist(ui:&MainWindow,w:&Workspace){if let Err(e)=workspace::save(w){ui.set_status(format!("Workspace save failed: {e}").into());}}
 fn main()->Result<(),slint::PlatformError>{
     let ui=MainWindow::new()?;
+    let hud=HudWindow::new()?;
+    let hud_weak=hud.as_weak();ui.on_open_hud(move||{if let Some(hud)=hud_weak.upgrade(){let _=hud.show();}});
+    let hud_weak=hud.as_weak();hud.on_dismiss(move||{if let Some(hud)=hud_weak.upgrade(){let _=hud.hide();}});
     let workspace=Arc::new(Mutex::new(match workspace::load(){Ok(w)=>w,Err(e)=>{ui.set_status(format!("Workspace load failed: {e}").into());Workspace::default()}}));
     refresh(&ui,&workspace.lock().unwrap_or_else(|poisoned|poisoned.into_inner()));
     let session=Arc::new(Mutex::new(Session::Disconnected));
@@ -95,10 +98,12 @@ fn main()->Result<(),slint::PlatformError>{
     // Keep the timer alive for the entire event loop; reduced motion disables pulses.
     let reactor_timer=slint::Timer::default();
     let reactor_ui=ui.as_weak();
+    let reactor_hud=hud.as_weak();
     reactor_timer.start(slint::TimerMode::Repeated,std::time::Duration::from_millis(600),move||{
         if let Some(ui)=reactor_ui.upgrade(){
             let next=ui.get_busy() && !ui.get_reduce_motion() && !ui.get_reactor_phase();
             ui.set_reactor_phase(next);
+            if let Some(hud)=reactor_hud.upgrade(){hud.set_status(ui.get_status());hud.set_ready(ui.get_ready());hud.set_busy(ui.get_busy());hud.set_phase(next);}
         }
     });
     let result=ui.run();

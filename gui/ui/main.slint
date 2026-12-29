@@ -44,6 +44,32 @@ Rectangle { height: 1px; background: Palette.border; }
         Text { text: message.display; color: Palette.text; font-size: 14px; wrap: word-wrap; }
     }
 }
+export component HudWindow inherits Window {
+    title: "JARVIS | HUD";
+    preferred-width: 420px; preferred-height: 160px;
+    min-width: 320px; min-height: 140px;
+    background: Palette.background;
+    in property <string> status: "Disconnected";
+    in property <bool> ready;
+    in property <bool> busy;
+    in property <bool> phase;
+    callback dismiss();
+    VerticalLayout {
+        padding: 12px; spacing: 8px;
+        HorizontalLayout {
+            spacing: 12px;
+            ReactorIndicator { active: root.busy; online: root.ready; phase: root.phase; }
+            VerticalLayout {
+                Text { text: "J.A.R.V.I.S."; color: Palette.accent; font-size: 18px; font-weight: 700; }
+                Text { text: root.busy ? "PROCESSING" : root.ready ? "ONLINE" : "OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            HudButton { text: "Hide"; clicked => { root.dismiss(); } }
+        }
+        Rectangle { height: 1px; background: Palette.border; }
+        Text { text: root.status; color: Palette.text; wrap: word-wrap; }
+    }
+}
 export component MainWindow inherits Window {
     title: "J.A.R.V.I.S. | Local AI";
     preferred-width: 1100px; preferred-height: 720px; min-width: 720px; min-height: 480px;
@@ -73,6 +99,7 @@ export component MainWindow inherits Window {
     callback save-motion(bool);
     in-out property <bool> ready: false;
     callback connect();
+    callback open-hud();
     callback send(string);
     callback copy-text(string);
     callback new-chat();
@@ -91,6 +118,7 @@ export component MainWindow inherits Window {
             }
             Rectangle { horizontal-stretch: 1; }
             Text { text: root.busy ? "LOCAL • PROCESSING" : root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; font-size: 12px; font-weight: 700; }
+            HudButton { text: "HUD"; clicked => { root.open-hud(); } }
             if root.page == "Chat": HudButton { text: root.archive-open ? "Hide archive" : "Show archive"; clicked => { root.archive-open = !root.archive-open; } }
             HudButton { text: root.ready ? "Body online" : root.status == "Connecting…" ? "Connecting…" : "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
         }
