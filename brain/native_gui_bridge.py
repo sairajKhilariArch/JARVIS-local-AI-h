@@ -80,6 +80,24 @@ def enumerate_audio_devices(sd):
                             "input": inputs > 0, "output": outputs > 0})
     return devices
 
+def wait_for_wake(stop):
+    """Wait for one local Hey JARVIS detection; cancellation closes the stream."""
+    import numpy as np
+    import sounddevice as sd
+    from openwakeword.model import Model
+    from speech.wake_listener import SAMPLE_RATE, CHUNK_SIZE, THRESHOLD
+    model = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
+    with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16",
+                        blocksize=CHUNK_SIZE, device=Settings.VOICE_INPUT_DEVICE) as microphone:
+        while not stop.is_set():
+            audio, overflow = microphone.read(CHUNK_SIZE)
+            if overflow:
+                continue
+            scores = model.predict(np.squeeze(audio))
+            if any(float(score) >= THRESHOLD for score in scores.values()):
+                return True
+    return False
+
 def main(assistant=None, commands=None):
     sys.stdout = sys.stderr
     if assistant is None:
@@ -281,16 +299,21 @@ def main(assistant=None, commands=None):
                 if operation == "continuous":
                     stop.set()
                 continue
-            if kind == "continuous_start":
+            if kind in ("continuous_start", "wake_start"):
                 if not executor_lock.acquire(blocking=False):
                     emit("error", text="Assistant busy")
                     continue
                 operation = "continuous"
+                wake_required = kind == "wake_start"
                 stop.clear()
                 def conversation_loop():
                     try:
                         from speech.recorder import VoiceRecorder
                         from speech.recognizer import SpeechRecognizer
+                        if wake_required:
+                            emit("status", text="Waiting for Hey JARVIS")
+                            if not wait_for_wake(stop):
+                                return
                         recorder = VoiceRecorder()
                         recognizer = SpeechRecognizer()
                         with tempfile.TemporaryDirectory() as directory:
@@ -313,6 +336,7 @@ def main(assistant=None, commands=None):
                             emit("error", text=str(exc))
                     finally:
                         emit("voice_done", operation="continuous")
+                        emit("status", text="Continuous voice stopped")
                         executor_lock.release()
                 worker = threading.Thread(target=conversation_loop, daemon=True)
                 worker.start()
