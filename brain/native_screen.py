@@ -47,3 +47,56 @@ class NativeScreen:
     def applications():
         from legacy.computer_control.app_directory import scan_installed_applications
         return [str(item) for item in scan_installed_applications()]
+
+    def __init__(self):
+        self.pending = {}
+
+    def prepare_action(self, action, args):
+        import secrets
+        if action not in {"website", "window_focus", "window_minimize", "window_maximize", "window_restore", "mouse_move", "mouse_click", "keyboard_type", "file_list", "file_copy", "file_move", "file_rename"}:
+            raise ValueError("Unsupported computer action")
+        if not isinstance(args, dict) or any(not isinstance(v, (str, int)) or isinstance(v, bool) for v in args.values()):
+            raise ValueError("Invalid action arguments")
+        if sum(len(str(v)) for v in args.values()) > 4000:
+            raise ValueError("Action too large")
+        token = secrets.token_urlsafe(24)
+        self.pending.clear()
+        self.pending[token] = (action, dict(args))
+        return {"token": token, "action": action, "arguments": args}
+
+    def resolve_action(self, token, approved):
+        item = self.pending.pop(token, None)
+        if item is None:
+            raise ValueError("Unknown confirmation")
+        if approved is not True:
+            return {"cancelled": True}
+        action, args = item
+        if action == "website":
+            from urllib.parse import urlsplit
+            import webbrowser
+            url = args["url"]
+            parts = urlsplit(url)
+            if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+                raise ValueError("Only HTTP(S) websites allowed")
+            return {"opened": webbrowser.open(url)}
+        if action.startswith("window_"):
+            from legacy.computer_control.window_manager import WindowManager
+            manager = WindowManager()
+            window = manager.find(args["title"])
+            if window is None: raise ValueError("Window not found")
+            return {"result": str(getattr(manager, action[7:])(window))}
+        if action.startswith("mouse_"):
+            from legacy.computer_control.mouse import MouseControl
+            mouse = MouseControl()
+            if action == "mouse_move": return {"result": str(mouse.move(args["x"], args["y"]))}
+            return {"result": str(mouse.click(button=args.get("button", "left")))}
+        if action == "keyboard_type":
+            from legacy.computer_control.keyboard import KeyboardControl
+            value = KeyboardControl().type_text(args["text"])
+            return {"characters": len(value)}
+        from legacy.computer_control.files import FileManager
+        manager = FileManager()
+        if action == "file_list": return {"entries": manager.list_directory(args["path"])}
+        if action == "file_copy": return {"result": str(manager.copy(args["source"], args["destination"]))}
+        if action == "file_move": return {"result": str(manager.move(args["source"], args["destination"]))}
+        return {"result": str(manager.rename(args["source"], args["name"]))}
