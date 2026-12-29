@@ -100,16 +100,16 @@ fn main()->Result<(),slint::PlatformError>{
     let language_commands=commands.clone();ui.on_set_speech_language(move|language|{let _=language_commands.send(Command::SetSpeechLanguage(language.to_string()));});
     let settings_commands=commands.clone();
     let connect=commands.clone();let state=session.clone();let weak=ui.as_weak();let a=activity.clone();ui.on_connect(move||{if let Some(ui)=weak.upgrade(){let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if *state==Session::Disconnected{*state=state.connect();apply_session(&ui,*state);log_activity(&ui,&a,"Connection requested");ui.set_status("Connecting…".into());if connect.send(Command::Connect).is_err(){*state=state.disconnect();apply_session(&ui,*state);ui.set_status("Connection queue closed".into());}}}});
-    let workspace_for_send=workspace.clone();let weak=ui.as_weak();let send=commands.clone();let state=session.clone();let pending_send=pending.clone();let accepted_send=accepted.clone();
+    let workspace_for_send=workspace.clone();let send=commands.clone();let state=session.clone();let pending_send=pending.clone();let accepted_send=accepted.clone();
     let speech=commands.clone();ui.on_voice_output(move|text|{if !text.trim().is_empty(){let _=speech.send(Command::VoiceOutput(text.to_string()));}});
     let voice=commands.clone();ui.on_voice_input(move||{let _=voice.send(Command::VoiceInput);});
     let continuous=commands.clone();let weak=ui.as_weak();ui.on_continuous_voice_start(move||{if let Some(ui)=weak.upgrade(){if continuous.send(Command::ContinuousStart).is_ok(){ui.set_continuous_voice(true);}}});
     let wake=commands.clone();let weak=ui.as_weak();ui.on_wake_voice_start(move||{if let Some(ui)=weak.upgrade(){if wake.send(Command::WakeStart).is_ok(){ui.set_continuous_voice(true);}}});
     let interrupt=commands.clone();ui.on_interrupt_speech(move||{let _=interrupt.send(Command::InterruptSpeech);});
-    let continuous=commands.clone();ui.on_continuous_voice_stop(move||{if let Some(ui)=weak.upgrade(){ui.set_continuous_voice(false);let _=continuous.send(Command::ContinuousStop);}});
+    let continuous=commands.clone();let weak=ui.as_weak();ui.on_continuous_voice_stop(move||{if let Some(ui)=weak.upgrade(){ui.set_continuous_voice(false);let _=continuous.send(Command::ContinuousStop);}});
     let finish=commands.clone();ui.on_microphone_finish(move||{let _=finish.send(Command::MicrophoneFinish);});
     let mic_cancel=commands.clone();ui.on_microphone_cancel(move||{let _=mic_cancel.send(Command::MicrophoneCancel);});
-    let cancel=commands.clone();ui.on_cancel(move||{let _=cancel.send(Command::Cancel);});
+    let cancel=commands.clone();let weak=ui.as_weak();ui.on_cancel(move||{let _=cancel.send(Command::Cancel);});
     ui.on_send(move|text|{
         if text.trim().is_empty(){return;} let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if !state.can_submit(){return;}*state=state.submit();*pending_send.lock().unwrap_or_else(|p|p.into_inner())=Some(text.to_string());*accepted_send.lock().unwrap_or_else(|p|p.into_inner())=false;if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);ui.set_prompt("".into());}let command=if weak.upgrade().map(|ui|ui.get_auto_speak()).unwrap_or(false){Command::TextWithSpeech(text.to_string())}else{Command::Text(text.to_string())};if send.send(command).is_err(){*state=state.disconnect();pending_send.lock().unwrap_or_else(|p|p.into_inner()).take();if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);restore_draft(&ui,&workspace_for_send,text.to_string());ui.set_status("Backend command queue closed".into());}}
     });
@@ -124,7 +124,7 @@ fn main()->Result<(),slint::PlatformError>{
     let weak=ui.as_weak();let w=workspace.clone();
     let turn=Arc::new(Mutex::new(turn::Turn::default()));
     std::thread::spawn(move||{while let Ok(event)=events.recv(){
-        let weak=weak.clone();let w=w.clone();let turn=turn.clone();let state=session.clone();let pending=pending.clone();let activity=activity.clone();let generation=generation.clone();let retry=retry.clone();let accepted=accepted.clone();
+        let settings_commands=settings_commands.clone();let weak=weak.clone();let w=w.clone();let turn=turn.clone();let state=session.clone();let pending=pending.clone();let activity=activity.clone();let generation=generation.clone();let retry=retry.clone();let accepted=accepted.clone();
         if slint::invoke_from_event_loop(move||{if let Some(ui)=weak.upgrade(){
             let event=match event{Event::Starting(id)=>{*generation.lock().unwrap_or_else(|p|p.into_inner())=id;return;},Event::Scoped(id,event)=>{if !bridge::current_generation(*generation.lock().unwrap_or_else(|p|p.into_inner()),id){return;}*event},other=>other};
             match event{
