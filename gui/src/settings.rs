@@ -62,8 +62,8 @@ pub fn save(s:Settings)->Result<(),String>{save_at(&path()?,s)}
     }
     #[test] fn defaults_when_absent(){let p=temp();assert_eq!(load_at(&p).unwrap(),Settings::default());let _=fs::remove_dir_all(p.parent().unwrap());}
     #[test] fn saves_and_loads(){let p=temp();let s=Settings{compact:true,reduce_motion:false};save_at(&p,s).unwrap();assert_eq!(load_at(&p).unwrap(),s);let _=fs::remove_dir_all(p.parent().unwrap());}
-    #[test] fn recovers_previous_value(){let p=temp();save_at(&p,Settings{compact:true}).unwrap();save_at(&p,Settings{compact:false,reduce_motion:false}).unwrap();fs::write(&p,b"bad").unwrap();assert_eq!(load_at(&p).unwrap(),Settings{compact:true});let _=fs::remove_dir_all(p.parent().unwrap());}
-    #[test] fn refuses_to_overwrite_two_corrupt_copies(){let p=temp();fs::write(&p,b"bad").unwrap();fs::write(backup(&p),b"also bad").unwrap();assert!(save_at(&p,Settings{compact:true}).is_err());assert_eq!(fs::read(&p).unwrap(),b"bad");let _=fs::remove_dir_all(p.parent().unwrap());}
+    #[test] fn recovers_previous_value(){let p=temp();save_at(&p,Settings{compact:true,reduce_motion:false}).unwrap();save_at(&p,Settings{compact:false,reduce_motion:false}).unwrap();fs::write(&p,b"bad").unwrap();assert_eq!(load_at(&p).unwrap(),Settings{compact:true,reduce_motion:false});let _=fs::remove_dir_all(p.parent().unwrap());}
+    #[test] fn refuses_to_overwrite_two_corrupt_copies(){let p=temp();fs::write(&p,b"bad").unwrap();fs::write(backup(&p),b"also bad").unwrap();assert!(save_at(&p,Settings{compact:true,reduce_motion:false}).is_err());assert_eq!(fs::read(&p).unwrap(),b"bad");let _=fs::remove_dir_all(p.parent().unwrap());}
     #[test] fn reads_legacy_settings(){let s=decode(br#"{"version":1,"compact":true}"#).unwrap();assert!(s.compact);assert!(!s.reduce_motion);}
     #[test] fn motion_roundtrip(){let p=temp();let s=Settings{compact:false,reduce_motion:true};save_at(&p,s).unwrap();assert_eq!(load_at(&p).unwrap(),s);let _=fs::remove_dir_all(p.parent().unwrap());}
     #[test] fn rejects_unknown_version(){assert!(decode(br#"{"version":2,"compact":true}"#).is_err());}
