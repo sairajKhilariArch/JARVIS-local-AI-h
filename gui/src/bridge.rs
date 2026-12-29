@@ -14,7 +14,7 @@ use std::{
 
 pub enum Command { Connect, GetSettings, GetMemory, ListAudioDevices, SetAudioDevices(Option<i64>,Option<i64>), SetSpeechLanguage(String), ResolveApproval(String, bool), Text(String),
     TextWithSpeech(String), Cancel, VoiceInput, VoiceOutput(String), MicrophoneFinish, MicrophoneCancel, Shutdown }
-pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), VoiceDone, SpeechLanguage(String), Memory(String), AudioDevices(Vec<(i64,String,bool,bool)>), Approval(String, String, String), ApprovalCleared, Done, Cancelled, Failed }
+pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), VoiceDone, SpeechLanguage(String), Memory(String), AudioDevices(Vec<(i64,String,bool,bool)>), AudioSelection(Option<i64>,Option<i64>), Approval(String, String, String), ApprovalCleared, Done, Cancelled, Failed }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -62,6 +62,7 @@ fn reader<R: std::io::Read, W: Write>(
             "voice_done" => scoped(&tx,generation,Event::VoiceDone),
             "approval_requested" => scoped(&tx,generation,Event::Approval(field(&value,"token").into(),field(&value,"tool").into(),field(&value,"message").into())),
             "approval_cleared" => scoped(&tx,generation,Event::ApprovalCleared),
+            "audio_devices" => { let input=v.get("input_device").and_then(Value::as_i64); let output=v.get("output_device").and_then(Value::as_i64); scoped(&tx,generation,Event::AudioSelection(input,output)); },
             "audio_device_list" => {
                 let devices=value.get("devices").and_then(Value::as_array).map(|items|items.iter().filter_map(|item|{
                     let index=item.get("index")?.as_i64()?;
