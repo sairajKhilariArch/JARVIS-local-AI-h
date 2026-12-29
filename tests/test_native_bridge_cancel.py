@@ -62,6 +62,15 @@ class BridgeTests(unittest.TestCase):
                          [{"cancelled": False, "failed": True}])
         self.assertFalse(any(kind == "speak" for kind, _ in events))
 
+    def test_oversized_text_and_speech_are_rejected(self):
+        events = []
+        commands = [json.dumps({"type": kind, "text": "x" * 200001}) for kind in ("user_text", "voice_output")]
+        with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
+            bridge.main(Assistant(), commands)
+        self.assertIn(("error", {"text": "Message exceeds size limit"}), events)
+        self.assertIn(("error", {"text": "Speech exceeds size limit"}), events)
+        self.assertFalse(any(kind == "speak" for kind, _ in events))
+
     def test_idle_cancel_does_not_report_cancelling(self):
         events = []
         with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
