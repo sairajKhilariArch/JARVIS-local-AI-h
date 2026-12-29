@@ -18,4 +18,4 @@ def probe(base_url, health_path="/api/host/v1/health", ca_bundle=True, timeout=3
         response = session.get(base_url.rstrip("/") + health_path,
                                timeout=timeout, verify=ca_bundle,
                                allow_redirects=False)
-        return {"reachable": True, "status": response.status_code}
+        return {"reachable": True, "status": response.status_code, "healthy": response.status_code == 200}

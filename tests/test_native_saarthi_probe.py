@@ -27,6 +27,7 @@ class ProbeTests(unittest.TestCase):
             session.get.return_value.status_code = 302
             result = probe("https://localhost:8766")
             self.assertFalse(session.trust_env)
-            session.get.assert_called_once_with("https://localhost:8766/health",
+            session.get.assert_called_once_with("https://localhost:8766/api/host/v1/health",
                 timeout=3, verify=True, allow_redirects=False)
             self.assertEqual(result["status"], 302)
+            self.assertFalse(result["healthy"])
