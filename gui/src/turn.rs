@@ -5,8 +5,9 @@ impl Turn {
     pub fn delta(&mut self, text: &str) { if !text.is_empty() { self.pending.push_str(text); } }
     pub fn replace(&mut self, text: &str) { self.pending = text.to_owned(); }
     pub fn reply(&mut self, text: &str) {
+        if text.trim().is_empty() { return; }
         self.pending.clear();
-        if !text.trim().is_empty() { self.committed.push(text.to_owned()); }
+        self.committed.push(text.to_owned());
     }
     pub fn preview(&self) -> String {
         self.committed.iter().map(String::as_str)
