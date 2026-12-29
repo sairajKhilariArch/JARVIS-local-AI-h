@@ -131,6 +131,7 @@ def main(assistant=None, commands=None):
     stop = threading.Event()
     finish_recording = threading.Event()
     playback_stop = threading.Event()
+    pending_memory = {}
     operation = None  # owned by the command loop; only the matching worker uses it
     def run(text, auto_speak=False, approval=None, release=True, playback_stop=None):
         failed = False
@@ -197,15 +198,40 @@ def main(assistant=None, commands=None):
                 try:
                     from managed_memory import MemoryStore
                     store = MemoryStore()
-                    if command.get("action") == "add":
-                        store.add(command.get("text"))
-                    if command.get("action") == "edit":
-                        store.edit(command.get("id"), command.get("text"))
-                    if command.get("action") == "delete":
-                        store.delete(command.get("id"))
+                    action = command.get("action", "list")
+                    if action == "cancel":
+                        pending_memory.clear()
+                        emit("memory_result", rows=store.list())
+                        continue
+                    if action == "prepare":
+                        import secrets
+                        operation = command.get("operation")
+                        if operation not in ("add", "edit", "delete"):
+                            raise ValueError("Invalid operation")
+                        memory_id = command.get("id")
+                        if operation != "add" and (type(memory_id) is not int or not any(row["id"] == memory_id for row in store.list())):
+                            raise ValueError("Invalid memory ID")
+                        text = None if operation == "delete" else store.validate(command.get("text"))
+                        pending_memory.clear()
+                        token = secrets.token_urlsafe(24)
+                        pending_memory[token] = (operation, memory_id, text)
+                        emit("memory_confirmation", token=token, operation=operation, id=memory_id, text=text)
+                        continue
+                    if action == "confirm":
+                        operation, memory_id, text = pending_memory.pop(command.get("token"), (None, None, None))
+                        if operation is None:
+                            raise ValueError("Invalid confirmation")
+                        if operation == "add": store.add(text)
+                        elif operation == "edit": store.edit(memory_id, text)
+                        else: store.delete(memory_id)
+                        emit("memory_result", rows=store.list())
+                        continue
+                    if action != "list":
+                        raise ValueError("Explicit confirmation required")
                     emit("memory_result", rows=store.list(command.get("query", "")))
                 except Exception:
-                    emit("error", text="Managed memory unavailable")
+                    pending_memory.clear()
+                    emit("error", text="Managed memory request failed")
                 continue
             if kind == "get_memory":
                 if executor_lock.locked():
