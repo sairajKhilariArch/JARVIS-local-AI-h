@@ -83,7 +83,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                     session = None;
                     generation=generation.saturating_add(1);
                     let _=event_tx.send(Event::Starting(generation));
-                    emit(&event_tx, "Starting Rust Body…");
+                    scoped(&event_tx, generation, Event::Status("Starting Rust Body…".into()));
                     match spawn_body() {
                         Ok(mut child) => {
                             let stdin = child.stdin.take();
@@ -97,10 +97,10 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                                     thread::spawn(move || reader(args.0, args.1, args.2, args.3, args.4, args.5));
                                     session = Some((child, writer, ready, busy));
                                 }
-                                _ => { let _ = child.kill(); let _ = child.wait(); let _ = event_tx.send(Event::Disconnected); emit(&event_tx, "Could not open brain pipes"); }
+                                _ => { let _ = child.kill(); let _ = child.wait(); scoped(&event_tx,generation,Event::Disconnected); scoped(&event_tx,generation,Event::Status("Could not open Body pipes".into())); }
                             }
                         }
-                        Err(e) => { let _ = event_tx.send(Event::Disconnected); emit(&event_tx, format!("Cannot start Body: {e}")); },
+                        Err(e) => { scoped(&event_tx,generation,Event::Disconnected); scoped(&event_tx,generation,Event::Status(format!("Cannot start Body: {e}"))); },
                     }
                 }
                 Command::Text(text) => {
@@ -114,7 +114,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                         if let Err(e) = result {
                             busy.store(false, Ordering::SeqCst);
                             let _ = event_tx.send(Event::Rejected(text, format!("Send failed: {e}")));
-                        } else { let _ = event_tx.send(Event::Accepted(text)); emit(&event_tx, "Processing text…"); }
+                        } else { scoped(&event_tx,generation,Event::Accepted(text)); scoped(&event_tx,generation,Event::Status("Processing text…".into())); }
                     } else { let _ = event_tx.send(Event::Rejected(text, "Not connected".into())); }
                 }
             }
