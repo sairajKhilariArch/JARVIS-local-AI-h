@@ -7,6 +7,7 @@ use std::{
     process::{Child, ChildStdin, Command as ProcessCommand, Stdio},
     sync::{atomic::{AtomicBool, Ordering}, mpsc, Arc, Mutex},
     thread,
+    time::{Duration, Instant},
 };
 
 pub enum Command { Connect, Text(String) }
@@ -26,12 +27,12 @@ fn kind(value: &Value) -> &str {
 fn field<'a>(value: &'a Value, name: &str) -> &'a str {
     value.get(name).and_then(Value::as_str).unwrap_or("")
 }
-fn spawn_brain() -> Result<Child, String> {
+fn spawn_body() -> Result<Child, String> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent()
         .ok_or("repository root unavailable")?.to_path_buf();
     let executable = std::env::var_os("JARVIS_GUI_BODY").map(PathBuf::from).unwrap_or_else(|| {
         root.join("body").join("target").join("debug")
-            .join(if cfg!(windows) { "body.exe" } else { "body" })
+            .join(if cfg!(windows) { "jarvis-body.exe" } else { "jarvis-body" })
     });
     ProcessCommand::new(executable)
         .arg("--gui-stdio").arg("--config").arg(root.join("config.toml"))
@@ -47,6 +48,8 @@ fn reader(
         let value: Value = match serde_json::from_str(&line) {
             Ok(v) => v, Err(_) => { emit(&tx, "Invalid backend protocol message"); continue; }
         };
+        // Serialize backend events with submission acknowledgement.
+        let _guard = match writer.lock() { Ok(g) => g, Err(_) => break };
         match kind(&value) {
             "ready" => { ready.store(true, Ordering::SeqCst); emit(&tx, "Body ready — text preview, tools disabled"); }
             "status" => emit(&tx, field(&value, "text")),
@@ -56,6 +59,7 @@ fn reader(
             _ => {}
         }
     }
+    let _guard = writer.lock().ok();
     ready.store(false, Ordering::SeqCst);
     busy.store(false, Ordering::SeqCst);
     emit(&tx, "Body disconnected");
@@ -77,7 +81,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                     }
                     session = None;
                     emit(&event_tx, "Starting Rust Body…");
-                    match spawn_brain() {
+                    match spawn_body() {
                         Ok(mut child) => {
                             let stdin = child.stdin.take();
                             let stdout = child.stdout.take();
@@ -102,7 +106,9 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                         if !ready.load(Ordering::SeqCst) { let _ = event_tx.send(Event::Rejected(text, "Connect and wait for the Body first".into())); continue; }
                         if busy.swap(true, Ordering::SeqCst) { let _ = event_tx.send(Event::Rejected(text, "Wait for the current turn".into())); continue; }
                         let msg = json!({"type":"user_text","text":text});
-                        if let Err(e) = write_message(writer, &msg) {
+                        let mut out = match writer.lock() { Ok(out) => out, Err(_) => { busy.store(false, Ordering::SeqCst); let _ = event_tx.send(Event::Rejected(text, "Body input lock failed".into())); continue; } };
+                        let result = writeln!(out, "{msg}").and_then(|_| out.flush());
+                        if let Err(e) = result {
                             busy.store(false, Ordering::SeqCst);
                             let _ = event_tx.send(Event::Rejected(text, format!("Send failed: {e}")));
                         } else { let _ = event_tx.send(Event::Accepted(text)); emit(&event_tx, "Processing text…"); }
@@ -112,8 +118,14 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
         }
         if let Some((mut child, writer, _, _)) = session {
             let _ = write_message(&writer, &json!({"type":"shutdown"}));
-            let _ = child.kill();
-            let _ = child.wait();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            loop {
+                match child.try_wait() {
+                    Ok(Some(_)) => break,
+                    Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(25)),
+                    _ => { let _ = child.kill(); let _ = child.wait(); break; }
+                }
+            }
         }
     });
     (cmd_tx, event_rx)
