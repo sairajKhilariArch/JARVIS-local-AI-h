@@ -28,5 +28,6 @@ impl Turn {
     #[test] fn empty_reply_does_not_erase_previous(){let mut t=Turn::default();t.reply("first");t.reply(" ");assert_eq!(t.finish().as_deref(),Some("first"));}
     #[test] fn discard_clears_all(){let mut t=Turn::default();t.reply("one");t.delta("two");t.discard();assert!(t.finish().is_none());}
     #[test] fn discarded_turn_cannot_leak_into_next(){let mut t=Turn::default();t.delta("old");t.discard();t.delta("new");assert_eq!(t.finish().as_deref(),Some("new"));}
+    #[test] fn finishing_twice_is_empty(){let mut t=Turn::default();t.delta("one");assert_eq!(t.finish().as_deref(),Some("one"));assert!(t.finish().is_none());}
     #[test] fn whitespace_only_turn_is_empty(){let mut t=Turn::default();t.delta(" \n ");assert!(t.finish().is_none());}
 }
