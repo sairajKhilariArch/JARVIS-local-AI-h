@@ -204,6 +204,13 @@ mod tests {
         assert!(matches!(&events[1],Event::Scoped(11,inner) if matches!(inner.as_ref(),Event::Status(s) if s=="Python JARVIS ready")));
     }
     #[test]
+    fn voice_transcript_preserves_unicode() {
+        let data=concat!(r#"{"type":"ready","protocol_version":1}"#, "\n", r#"{"type":"voice_transcript","text":"नमस्ते"}"#);
+        let (tx,rx)=mpsc::channel();
+        reader(data.as_bytes(),Arc::new(Mutex::new(Vec::<u8>::new())),tx,Arc::new(AtomicBool::new(false)),Arc::new(AtomicBool::new(false)),12);
+        assert!(rx.try_iter().any(|e| matches!(e,Event::Scoped(12,inner) if matches!(inner.as_ref(),Event::VoiceTranscript(t) if t=="नमस्ते"))));
+    }
+    #[test]
     fn duplicate_ready_emits_once() {
         let line = br#"{"type":"ready","protocol_version":1}"#;
         let data = [line.as_slice(), b"\n", line.as_slice(), b"\n"].concat();
