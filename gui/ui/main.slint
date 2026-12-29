@@ -111,6 +111,7 @@ export component MainWindow inherits Window {
     in-out property <string> voice-state: "idle";
     in-out property <string> memory-text: "";
     callback refresh-memory();
+    callback refresh-audio-devices();
     in-out property <string> approval-token: "";
     in-out property <string> approval-tool: "";
     in-out property <string> approval-message: "";
