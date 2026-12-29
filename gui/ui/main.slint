@@ -30,7 +30,7 @@ component MessageBubble inherits Rectangle {
 }
 export component MainWindow inherits Window {
     title: "J.A.R.V.I.S. | Local AI";
-    width: 1100px; height: 720px; min-width: 720px; min-height: 480px;
+    preferred-width: 1100px; preferred-height: 720px; min-width: 720px; min-height: 480px;
     background: Palette.background;
     in-out property <string> status: "Disconnected — text-only development mode";
     in property <[ChatMessage]> messages;
