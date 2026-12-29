@@ -30,6 +30,7 @@ fn spawn_body() -> Result<Child, String> {
         root.join("body").join("target").join("debug")
             .join(if cfg!(windows) { "jarvis-body.exe" } else { "jarvis-body" })
     });
+    if !executable.is_file() { return Err(format!("Rust Body executable not found: {}. Run start_jarvis.bat to build it.", executable.display())); }
     ProcessCommand::new(executable)
         .arg("--gui-stdio").arg("--config").arg(root.join("config.toml"))
         .current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped())
