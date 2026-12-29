@@ -1,0 +1,18 @@
+"""Local native memory management; independent of legacy assistant storage."""
+import os
+import sqlite3
+from pathlib import Path
+
+def database_path():
+    root = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "state")
+    return root / "jarvis" / "managed-memory-v1.sqlite3"
+
+class MemoryStore:
+    def __init__(self, path=None):
+        self.path = Path(path or database_path())
+
+    def connect(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        db = sqlite3.connect(self.path, timeout=5)
+        db.execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, text TEXT NOT NULL)")
+        return db
