@@ -45,60 +45,6 @@ fn field<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
-struct MessagesRef(Arc<std::sync::Mutex<VecDeque<String>>>);
-
-impl MessagesRef {
-    fn push(&self, msg: &str) {
-        self.0.lock().unwrap().push_back(msg.to_string());
-    }
-}
-
-struct SharedState {
-    messages: MessagesRef,
-    input_tx: Sender<String>,
-}
-
-struct JarvisApp {
-    state: SharedState,
-    input_text: String,
-}
-
-impl eframe::App for JarvisApp {
-    fn update(&mut self, ctx: &eframe::egui::Context, _frame: &mut eframe::Frame) {
-        eframe::egui::TopBottomPanel::top("status").show(ctx, |ui| {
-            ui.label("JARVIS Status: Waiting");
-            if ui.button("Quit").clicked() {
-                // Will stop via quit handling
-            }
-        });
-
-        eframe::egui::CentralPanel::default().show(ctx, |ui| {
-            ui.heading("JARVIS Console");
-            // Display messages in a scrollable area
-            eframe::egui::ScrollArea::vertical().show(ui, |ui| {
-                let msgs = self.state.messages.0.lock().unwrap();
-                for msg in msgs.iter() {
-                    ui.label(msg);
-                }
-            });
-
-            ui.horizontal(|ui| {
-                let response = ui.text_edit_singleline(&mut self.input_text);
-                if response.lost_focus() && ui.input(|i| i.key_pressed(eframe::egui::Key::Enter)) {
-                    if !self.input_text.trim().is_empty() {
-                        let _ = self.state.input_tx.send(self.input_text.clone());
-                        self.input_text.clear();
-                    }
-                }
-                if ui.button("Send").clicked() && !self.input_text.trim().is_empty() {
-                    let _ = self.state.input_tx.send(self.input_text.clone());
-                    self.input_text.clear();
-                }
-            });
-        });
-    }
-}
-
 fn main() {
     utf8_console();
     let args: Vec<String> = std::env::args().collect();
@@ -119,13 +65,17 @@ fn main() {
     let logger = Logger::new(&config.log_dir(), &config.logging.body_file);
     let mut supervisor = Supervisor::new(config.clone());
 
+    let start_error = supervisor.start().err();
+    let mut brain_down = start_error.is_some();
+
+    if let Some(error) = start_error {
+        eprintln!("body: brain is down: {error}");
+    } else {
+        println!("JARVIS body ready. Type messages and send via IPC.");
+    }
+
     let (input_tx, input_rx) = mpsc::channel::<String>();
     let messages = Arc::new(std::sync::Mutex::new(VecDeque::with_capacity(100)));
-
-    let shared_state = SharedState {
-        messages: MessagesRef(Arc::clone(&messages)),
-        input_tx: input_tx.clone(),
-    };
 
     let config_clone = config.clone();
     let logger_clone = logger.clone();
@@ -140,13 +90,23 @@ fn main() {
         );
     });
 
-    let app = JarvisApp {
-        state: shared_state,
-        input_text: String::new(),
-    };
+    // Console input loop - body reads from stdin
+    println!("JARVIS body running. Type messages (will be sent to brain via IPC).");
+    println!("Type 'quit' to exit.");
 
-    let options = eframe::NativeOptions::default();
-    eframe::run_native("JARVIS", options, Box::new(|_cc| Box::new(app))).ok();
+    for line in std::io::stdin().lines() {
+        let text = match line {
+            Ok(t) => t,
+            Err(_) => break,
+        };
+        if text.trim().to_lowercase() == "quit" {
+            supervisor.stop();
+            break;
+        }
+        if !text.trim().is_empty() {
+            let _ = input_tx.send(text.trim().to_string());
+        }
+    }
 }
 
 fn run_body_loop(
@@ -228,7 +188,6 @@ fn run_body_loop(
             }
         }
 
-        // Handle input from GUI
         while let Ok(line) = input_rx.try_recv() {
             let text = line.trim().to_string();
             if text.is_empty() {
@@ -312,7 +271,7 @@ fn run_body_loop(
         }
 
         while let Ok(result) = tool_rx.try_recv() {
-            if let (Some(call_id), Some(ok), Some(output), Some(error), Some(task_id)) = (
+            if let (Some(_call_id), Some(_ok), Some(_output), Some(_error), Some(_task_id)) = (
                 result.get("call_id").and_then(Value::as_str),
                 result.get("ok").and_then(Value::as_bool),
                 result.get("output").and_then(Value::as_str),
@@ -329,7 +288,7 @@ fn run_body_loop(
         }
 
         while hotkey_rx.try_recv().is_ok() {
-            // toggle listening - handled in GUI
+            // toggle listening
         }
     }
 }
@@ -350,13 +309,13 @@ fn handle_brain_message(
     match message_type {
         "speak" => {
             let text = field(message, "text");
-            messages.push_front(format!("JARVIS: {text}"));
+            messages.push_front(&format!("JARVIS: {text}"));
             tts::speak(text, config);
             logger.log(task_id, "speak", json!({"result": text}));
         }
         "status" => {
             let text = field(message, "text");
-            messages.push_front(format!("[status] {text}"));
+            messages.push_front(&format!("[status] {text}"));
             logger.log(task_id, "status", json!({"result": text}));
         }
         "tool_call" => {
@@ -371,7 +330,7 @@ fn handle_brain_message(
 
             if tool == "close_app" {
                 let name = field(&args, "name").to_string();
-                messages.push_front(format!("Close {name}? yes/no"));
+                messages.push_front(&format!("Close {name}? yes/no"));
                 *pending_confirm = Some((call_id.to_string(), name, task.clone()));
                 return;
             }
