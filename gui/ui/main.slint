@@ -116,6 +116,10 @@ export component MainWindow inherits Window {
     callback continuous-voice-stop();
     in-out property <string> memory-text: "";
     callback refresh-memory();
+    callback manage-memory(string,string,string,int);
+    in-out property <string> managed-rows: "";
+    in-out property <string> memory-token: "";
+    in-out property <string> memory-confirmation: "";
     callback refresh-audio-devices();
     callback select-audio-devices(int,int);
     in-out property <int> audio-device-count: 0;
@@ -263,6 +267,19 @@ export component MainWindow inherits Window {
                         ComboBox { model: root.audio-output-names; current-index <=> root.audio-output-row; }
                         HudButton { text: "Apply audio devices"; enabled: root.ready && root.audio-input-row < root.audio-input-ids.length && root.audio-output-row < root.audio-output-ids.length; clicked => { root.select-audio-devices(root.audio-input-ids[root.audio-input-row],root.audio-output-ids[root.audio-output-row]); } }
                         HudButton { text: root.ready ? "Refresh audio devices (" + root.audio-device-count + ")" : "Refresh audio devices"; enabled: root.ready; clicked => { root.refresh-audio-devices(); } }
+                        HorizontalLayout { input := LineEdit { placeholder-text: "Search or memory text"; } id-input := SpinBox { minimum: 0; maximum: 1000000; } }
+                        HorizontalLayout {
+                            HudButton { text: "Search"; clicked => { root.manage-memory("list", input.text, "", 0); } }
+                            HudButton { text: "Add"; clicked => { root.manage-memory("prepare", input.text, "add", 0); } }
+                            HudButton { text: "Edit"; clicked => { root.manage-memory("prepare", input.text, "edit", id-input.value); } }
+                            HudButton { text: "Delete"; clicked => { root.manage-memory("prepare", input.text, "delete", id-input.value); } }
+                        }
+                        if root.memory-token != "" : HorizontalLayout {
+                            Text { text: root.memory-confirmation; }
+                            HudButton { text: "Confirm"; clicked => { root.manage-memory("confirm", "", root.memory-token, 0); root.memory-token = ""; } }
+                            HudButton { text: "Cancel"; clicked => { root.manage-memory("cancel", "", "", 0); root.memory-token = ""; } }
+                        }
+                        Text { text: root.managed-rows; wrap: word-wrap; }
                         HudButton { text: "Read local memory"; enabled: root.ready; clicked => { root.refresh-memory(); } }
                         ScrollView { height: 100px; Text { text: root.memory-text == "" ? "Not loaded. Memory stays on this device." : root.memory-text; color: Palette.muted; wrap: word-wrap; } }
                         Text { text: "CAPABILITY BOUNDARIES"; color: Palette.accent; font-size: 14px; font-weight: 700; }
