@@ -11,7 +11,7 @@ use std::{
 };
 
 pub enum Command { Connect, Text(String), Shutdown }
-pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Accepted(String), Rejected(String, String), Done }
+pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), Done }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -26,15 +26,10 @@ fn field<'a>(value: &'a Value, name: &str) -> &'a str {
 fn spawn_body() -> Result<Child, String> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent()
         .ok_or("repository root unavailable")?.to_path_buf();
-    let executable = std::env::var_os("JARVIS_GUI_BODY").map(PathBuf::from).unwrap_or_else(|| {
-        root.join("body").join("target").join("debug")
-            .join(if cfg!(windows) { "jarvis-body.exe" } else { "jarvis-body" })
-    });
-    if !executable.is_file() { return Err(format!("Rust Body executable not found: {}. Run start_jarvis.bat to build it.", executable.display())); }
-    let config = root.join("config.toml");
-    if !config.is_file() { return Err(format!("Body configuration not found: {}", config.display())); }
+    let executable = std::env::var_os("JARVIS_GUI_PYTHON").map(PathBuf::from).unwrap_or_else(|| root.join(".venv").join(if cfg!(windows) { "Scripts/python.exe" } else { "bin/python" }));
+    if !executable.is_file() { return Err(format!("Project Python not found: {}", executable.display())); }
     ProcessCommand::new(executable)
-        .arg("--gui-stdio").arg("--config").arg(config)
+        .arg("-u").arg(root.join("brain").join("native_gui_bridge.py"))
         .current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped())
         .stderr(Stdio::inherit()).spawn().map_err(|e| e.to_string())
 }
@@ -53,12 +48,13 @@ fn reader(
         // Serialize backend events with submission acknowledgement.
         let _guard = match writer.lock() { Ok(g) => g, Err(_) => break };
         match kind(&value) {
-            "ready" => { ready.store(true, Ordering::SeqCst); scoped(&tx,generation,Event::Ready); scoped(&tx,generation,Event::Status("Body ready — text preview, tools disabled".into())); }
+            "ready" => { ready.store(true, Ordering::SeqCst); scoped(&tx,generation,Event::Ready); scoped(&tx,generation,Event::Status("Python JARVIS ready".into())); }
             "status" => scoped(&tx,generation,Event::Status(field(&value, "text").into())),
-            "error" => { ready.store(false, Ordering::SeqCst); scoped(&tx,generation,Event::Status(field(&value, "text").into())); }
+            "error" => { scoped(&tx,generation,Event::Status(field(&value, "text").into())); }
             "text_delta" => { scoped(&tx,generation,Event::Delta(field(&value, "text").to_owned())); }
+            "text_replace" => { scoped(&tx,generation,Event::Replace(field(&value, "text").to_owned())); }
             "speak" => { scoped(&tx,generation,Event::Reply(field(&value, "text").to_owned())); }
-            "turn_done" => { busy.store(false, Ordering::SeqCst); scoped(&tx,generation,Event::Done); scoped(&tx,generation,Event::Status("Brain ready — text preview, tools disabled".into())); }
+            "turn_done" => { busy.store(false, Ordering::SeqCst); scoped(&tx,generation,Event::Done); scoped(&tx,generation,Event::Status("Python JARVIS ready".into())); }
             "tool_call" => scoped(&tx,generation,Event::Status("Unexpected direct tool call; ignored".into())),
             _ => {}
         }
@@ -88,7 +84,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                     if let Some((mut child, _, _, _)) = session.take() { let _ = child.wait(); }
                     generation=generation.saturating_add(1);
                     let _=event_tx.send(Event::Starting(generation));
-                    scoped(&event_tx, generation, Event::Status("Starting Rust Body…".into()));
+                    scoped(&event_tx, generation, Event::Status("Starting Python JARVIS…".into()));
                     match spawn_body() {
                         Ok(mut child) => {
                             let stdin = child.stdin.take();
@@ -119,7 +115,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                         if let Err(e) = result {
                             busy.store(false, Ordering::SeqCst);
                             let _ = event_tx.send(Event::Rejected(text, format!("Send failed: {e}")));
-                        } else { scoped(&event_tx,generation,Event::Accepted(text)); scoped(&event_tx,generation,Event::Status("Processing text…".into())); }
+                        } else { scoped(&event_tx,generation,Event::Accepted(text)); scoped(&event_tx,generation,Event::Status("Python JARVIS processing…".into())); }
                     } else { let _ = event_tx.send(Event::Rejected(text, "Not connected".into())); }
                 }
             }
