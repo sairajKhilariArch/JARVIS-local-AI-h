@@ -50,7 +50,8 @@ fn reader(
         let _guard = match writer.lock() { Ok(g) => g, Err(_) => break };
         match kind(&value) {
             "ready" => { ready.store(true, Ordering::SeqCst); scoped(&tx,generation,Event::Ready); scoped(&tx,generation,Event::Status("Body ready — text preview, tools disabled".into())); }
-            "status" | "error" => scoped(&tx,generation,Event::Status(field(&value, "text").into())),
+            "status" => scoped(&tx,generation,Event::Status(field(&value, "text").into())),
+            "error" => { ready.store(false, Ordering::SeqCst); scoped(&tx,generation,Event::Status(field(&value, "text").into())); }
             "text_delta" => { scoped(&tx,generation,Event::Delta(field(&value, "text").to_owned())); }
             "speak" => { scoped(&tx,generation,Event::Reply(field(&value, "text").to_owned())); }
             "turn_done" => { busy.store(false, Ordering::SeqCst); scoped(&tx,generation,Event::Done); scoped(&tx,generation,Event::Status("Brain ready — text preview, tools disabled".into())); }
