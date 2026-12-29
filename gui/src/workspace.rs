@@ -40,7 +40,7 @@ impl Workspace {
     }
     pub fn append(&mut self, role: &str, content: String) {
         let chat = &mut self.chats[self.selected];
-        if role == "YOU" && chat.title == "New chat" { chat.title = title_from_text(&content,40); }
+        if role == "YOU" && chat.title == "New chat" && !content.trim().is_empty() { chat.title = title_from_text(&content,40); }
         chat.messages.push(Message { role: role.into(), content });
     }
 }
@@ -130,6 +130,7 @@ pub fn save(w:&Workspace)->Result<(),String>{save_at(&path()?,w)}
     #[test] fn roundtrip(){let mut w=Workspace::default();w.append("YOU","नमस्ते".into());w.new_chat();assert_eq!(decode(&encode(&w).unwrap()).unwrap(),w);}
     #[test] fn rejects_invalid_role(){assert!(decode(br#"{"version":2,"selected":0,"chats":[{"title":"x","messages":[{"role":"bad","content":"x"}]}]}"#).is_err());}
     #[test] fn retry_does_not_duplicate_last_user_message(){let mut w=Workspace::default();w.append("YOU","hello".into());w.append_retry("hello".into());assert_eq!(w.chats[0].messages.len(),1);w.append("JARVIS","reply".into());w.append_retry("hello".into());assert_eq!(w.chats[0].messages.len(),3);}
+    #[test] fn whitespace_message_does_not_consume_auto_title(){let mut w=Workspace::default();w.append("YOU","   ".into());w.append("YOU","Actual title".into());assert_eq!(w.chats[0].title,"Actual title");}
     #[test] fn cannot_delete_last(){let mut w=Workspace::default();w.delete();assert_eq!(w.chats.len(),1);}
     #[test] fn empty_title_falls_back(){assert_eq!(title_from_text("   ",40),"New chat");assert_eq!(title_from_text("hello",0),"New chat");}
     #[test] fn title_collapses_multiline_whitespace(){assert_eq!(title_from_text("  Hello\n  world  ",40),"Hello world");}
