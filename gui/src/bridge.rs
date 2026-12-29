@@ -75,7 +75,13 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
         let mut session: Option<(Child, Writer, Arc<AtomicBool>, Arc<AtomicBool>)> = None;
         while let Ok(command) = cmd_rx.recv() {
             match command {
-                Command::VoiceInput|Command::MicrophoneFinish|Command::MicrophoneCancel|Command::VoiceOutput(_) => { emit(&event_tx,"Voice command transport pending"); },
+                command @ (Command::VoiceInput|Command::MicrophoneFinish|Command::MicrophoneCancel|Command::VoiceOutput(_)) => {
+                    if let Some((_,writer,ready,_))=&session {
+                        if !ready.load(Ordering::SeqCst){emit(&event_tx,"Connect before using voice");continue;}
+                        let msg=match command {Command::VoiceInput=>json!({"type":"voice_input"}),Command::MicrophoneFinish=>json!({"type":"microphone_finish"}),Command::MicrophoneCancel=>json!({"type":"microphone_cancel"}),Command::VoiceOutput(text)=>json!({"type":"voice_output","text":text}),_=>unreachable!()};
+                        if let Ok(mut out)=writer.lock(){if let Err(e)=writeln!(out,"{msg}").and_then(|_|out.flush()){emit(&event_tx,format!("Voice send failed: {e}"));}}
+                    } else {emit(&event_tx,"Not connected");}
+                },
                 Command::Shutdown => break,
                 Command::Connect => {
                     if let Some((child, _, ready, _)) = session.as_mut() {
