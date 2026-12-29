@@ -87,7 +87,7 @@ fn main() {
     let config_clone = config.clone();
     let logger_clone = logger.clone();
     let messages_clone = messages.clone();
-    std::thread::spawn(move || {
+    let body_thread = std::thread::spawn(move || {
         run_body_loop(
             config_clone,
             logger_clone,
