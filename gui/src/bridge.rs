@@ -13,7 +13,7 @@ use std::{
 };
 
 pub enum Command { Connect, Text(String), Cancel, VoiceInput, VoiceOutput(String), MicrophoneFinish, MicrophoneCancel, Shutdown }
-pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), Done, Cancelled, Failed }
+pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), VoiceDone, Done, Cancelled, Failed }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -58,6 +58,7 @@ fn reader<R: std::io::Read, W: Write>(
             "text_replace" => { scoped(&tx,generation,Event::Replace(field(&value, "text").to_owned())); }
             "speak" => { scoped(&tx,generation,Event::Reply(field(&value, "text").to_owned())); }
             "turn_done" => { busy.store(false, Ordering::SeqCst); scoped(&tx,generation,if value.get("cancelled").and_then(|v|v.as_bool()).unwrap_or(false) { Event::Cancelled } else if value.get("failed").and_then(Value::as_bool).unwrap_or(false) { Event::Failed } else { Event::Done }); }
+            "voice_done" => scoped(&tx,generation,Event::VoiceDone),
             "voice_transcript" => scoped(&tx,generation,Event::VoiceTranscript(field(&value,"text").to_owned())),
             "tool_call" => scoped(&tx,generation,Event::Status("Unexpected direct tool call; ignored".into())),
             _ => {}
