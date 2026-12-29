@@ -53,6 +53,20 @@ class BridgeTests(unittest.TestCase):
         ])
         self.assertEqual(bridge.enumerate_audio_devices(types.SimpleNamespace(query_devices=lambda: [])), [])
 
+    def test_audio_settings_roundtrip_and_unavailable_fallback(self):
+        with bridge.tempfile.TemporaryDirectory() as directory:
+            path = bridge.Path(directory) / "audio.json"
+            sd = types.SimpleNamespace(check_input_settings=lambda **kw: None, check_output_settings=lambda **kw: None)
+            with patch.object(bridge, "audio_settings_path", return_value=path):
+                bridge.save_audio_settings(2, 5)
+                self.assertEqual(bridge.restore_audio_settings(sd), (2, 5))
+                def unavailable(**kwargs):
+                    raise RuntimeError("disconnected")
+                sd.check_input_settings = unavailable
+                self.assertEqual(bridge.restore_audio_settings(sd), (None, 5))
+                path.write_text("invalid", encoding="utf-8")
+                self.assertEqual(bridge.restore_audio_settings(sd), (None, None))
+
     def test_speech_language_modes_roundtrip(self):
         from config.settings import Settings
         events = []
