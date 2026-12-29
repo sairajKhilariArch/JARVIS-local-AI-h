@@ -16,6 +16,19 @@ impl Workspace {
     pub fn new_chat(&mut self) { self.chats.push(Chat { title: "New chat".into(), messages: vec![] }); self.selected = self.chats.len()-1; }
     pub fn select(&mut self, index: usize) { if index < self.chats.len() { self.selected = index; } }
     pub fn delete(&mut self) { if self.chats.len() > 1 { self.chats.remove(self.selected); self.selected = self.selected.min(self.chats.len()-1); } else { *self = Self::default(); } }
+    pub fn search(&self, query: &str) -> Vec<usize> {
+        let q = query.trim().to_lowercase();
+        if q.is_empty() { return (0..self.chats.len()).collect(); }
+        self.chats.iter().enumerate().filter(|(_, c)| {
+            c.title.to_lowercase().contains(&q) || c.messages.iter().any(|m| m.content.to_lowercase().contains(&q))
+        }).map(|(i, _)| i).collect()
+    }
+    pub fn export_selected(&self) -> String {
+        let c = &self.chats[self.selected];
+        let mut out = format!("# {}\n", c.title);
+        for m in &c.messages { out.push_str(&format!("\n## {}\n\n{}\n", m.role, m.content)); }
+        out
+    }
     pub fn append(&mut self, role: &str, content: String) {
         let chat = &mut self.chats[self.selected];
         if role == "YOU" && chat.title == "New chat" { chat.title = title_from_text(&content,40); }
@@ -114,6 +127,11 @@ pub fn save(w:&Workspace)->Result<(),String>{save_at(&path()?,w)}
         w.append("JARVIS",source.into());
         assert_eq!(decode(&encode(&w).unwrap()).unwrap().chats[0].messages[0].content,source);
     }
+    #[test] fn search_preserves_indices_and_matches_unicode() {
+        let mut w=Workspace::default(); w.append("YOU","नमस्ते".into()); w.new_chat();
+        assert_eq!(w.search("नमस्ते"),vec![0]); assert_eq!(w.search(""),vec![0,1]);
+    }
+    #[test] fn export_preserves_source(){let mut w=Workspace::default();w.append("YOU","a\nb".into());assert!(w.export_selected().contains("a\nb"));}
     #[test] fn invalid_selection(){assert!(decode(br#"{"version":2,"selected":3,"chats":[]}"#).is_err());}
 }
 

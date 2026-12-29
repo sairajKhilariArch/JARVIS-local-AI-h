@@ -17,6 +17,10 @@ fn refresh(ui:&MainWindow,w:&Workspace){
     ui.set_messages(ModelRc::new(VecModel::from(chat.messages.iter().map(|m|ChatMessage{role:m.role.clone().into(),content:m.content.clone().into(),display:markdown::display(&m.content).into()}).collect::<Vec<_>>())));
     ui.set_chat_titles(ModelRc::new(VecModel::from(w.chats.iter().map(|c|slint::SharedString::from(c.title.clone())).collect::<Vec<_>>())));
     ui.set_chat_index(w.selected as i32);
+    search(ui,w,&ui.get_search_query());
+}
+fn search(ui:&MainWindow,w:&Workspace,q:&str){
+    ui.set_chat_matches(ModelRc::new(VecModel::from(w.search(q).iter().map(|i|*i as i32).collect::<Vec<_>>())));
 }
 fn persist(ui:&MainWindow,w:&Workspace){if let Err(e)=workspace::save(w){ui.set_status(format!("Workspace save failed: {e}").into());}}
 fn main()->Result<(),slint::PlatformError>{
@@ -33,6 +37,10 @@ fn main()->Result<(),slint::PlatformError>{
             }
         }
     });
+    let weak=ui.as_weak();let w=workspace.clone();
+    ui.on_search_chats(move|q|{if let Some(ui)=weak.upgrade(){let w=w.lock().unwrap_or_else(|p|p.into_inner());search(&ui,&w,&q);}});
+    let weak=ui.as_weak();let w=workspace.clone();
+    ui.on_copy_conversation(move||{if let Some(ui)=weak.upgrade(){let w=w.lock().unwrap_or_else(|p|p.into_inner());match arboard::Clipboard::new().and_then(|mut c|c.set_text(w.export_selected())){Ok(())=>ui.set_status("Conversation Markdown copied".into()),Err(e)=>ui.set_status(format!("Clipboard failed: {e}").into())}}});
     let (commands,events)=bridge::start();
     let connect=commands.clone();let state=session.clone();let weak=ui.as_weak();ui.on_connect(move||{if let Some(ui)=weak.upgrade(){let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if *state==Session::Disconnected{*state=state.connect();ui.set_status("Connecting…".into());if connect.send(Command::Connect).is_err(){*state=state.disconnect();ui.set_status("Connection queue closed".into());}}}});
     let weak=ui.as_weak();let send=commands.clone();let state=session.clone();

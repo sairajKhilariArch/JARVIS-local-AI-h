@@ -1,4 +1,4 @@
-import { Button, LineEdit, ScrollView } from "std-widgets.slint";
+import { Button, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
 export struct ChatMessage { role: string, content: string, display: string }
 
 global Palette {
@@ -37,6 +37,10 @@ export component MainWindow inherits Window {
     in-out property <string> streaming-text;
     in property <[string]> chat-titles;
     in property <int> chat-index;
+    in property <[int]> chat-matches;
+    in-out property <string> search-query;
+    callback search-chats(string);
+    callback copy-conversation();
     in-out property <string> prompt;
     in-out property <string> page: "Chat";
     in-out property <bool> compact: false;
@@ -78,17 +82,19 @@ export component MainWindow inherits Window {
                     padding: 8px; spacing: 6px;
                     Text { text: "CONVERSATIONS"; color: Palette.muted; font-size: 12px; }
                     Button { text: "+ New chat"; accessible-label: "Create conversation"; enabled: !root.locked; clicked => { root.confirm-delete = false; root.new-chat(); } }
+                    LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } }
                     ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
                             alignment: start; spacing: 4px;
-                            for title[index] in root.chat-titles: Button {
-                                text: index == root.chat-index ? "• " + title : title;
+                            for index in root.chat-matches: Button {
+                                text: index == root.chat-index ? "• " + root.chat-titles[index] : root.chat-titles[index];
                                 enabled: !root.locked;
                                 clicked => { root.confirm-delete = false; root.select-chat(index); root.title-draft = ""; }
                             }
                         }
                     }
+                    Button { text: "Copy conversation"; clicked => { root.copy-conversation(); } }
                     LineEdit { text <=> root.title-draft; placeholder-text: "Rename current chat"; }
                     Button { text: "Rename"; enabled: !root.locked && root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; } }
                     Button { text: root.confirm-delete ? "Confirm delete" : "Delete current"; accessible-label: "Delete selected conversation"; enabled: !root.locked; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; } else { root.confirm-delete = true; } } }
@@ -130,7 +136,7 @@ export component MainWindow inherits Window {
                     }
                     if root.page == "Chat": HorizontalLayout {
                         spacing: 8px;
-                        LineEdit { text <=> root.prompt; placeholder-text: "Type a local text request"; accessible-label: "Message input"; accepted => { if !root.locked && root.prompt != "" { root.send(root.prompt); } } }
+                        TextEdit { text <=> root.prompt; placeholder-text: "Type a local text request (multiple lines supported)"; enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; }
                         Button {
                             text: root.locked ? "Working…" : "Send"; accessible-label: "Send message";
                             enabled: !root.locked && root.prompt != "";
