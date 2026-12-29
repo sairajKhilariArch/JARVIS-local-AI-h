@@ -61,6 +61,21 @@ def main():
             if not isinstance(command, dict):
                 raise ValueError("Command must be a JSON object")
             kind = command.get("type")
+            if kind == "get_settings":
+                from config.settings import Settings
+                emit("settings", speech_language=Settings.SPEECH_DEFAULT_LANGUAGE,
+                     input_device=Settings.VOICE_INPUT_DEVICE)
+                continue
+            if kind == "set_speech_language":
+                from config.settings import Settings
+                language = command.get("language")
+                if language not in ("en", "hi", "mr"):
+                    emit("error", text="Unsupported speech language")
+                    continue
+                Settings.SPEECH_DEFAULT_LANGUAGE = language
+                emit("settings", speech_language=language,
+                     input_device=Settings.VOICE_INPUT_DEVICE)
+                continue
             if kind == "shutdown":
                 stop.set()
                 break
