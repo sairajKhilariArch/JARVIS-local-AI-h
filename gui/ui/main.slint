@@ -12,6 +12,8 @@ global Palette {
 }
 component MessageBubble inherits Rectangle {
     in property <ChatMessage> message;
+    accessible-role: group;
+    accessible-label: message.role + " message";
     background: message.role == "YOU" ? Palette.user : Palette.panel;
     border-radius: 8px;
     border-width: 1px;
@@ -42,6 +44,12 @@ export component MainWindow inherits Window {
     callback select-chat(int);
     callback delete-chat();
     callback rename-chat(string);
+    function submit() {
+        if !root.locked && root.prompt != "" {
+            root.send(root.prompt);
+            root.prompt = "";
+        }
+    }
     VerticalLayout {
         padding: 16px; spacing: 10px;
         HorizontalLayout {
@@ -95,7 +103,7 @@ export component MainWindow inherits Window {
                         vertical-stretch: 1;
                         VerticalLayout {
                             alignment: start; spacing: 8px;
-                            if root.messages.length == 0: Text { text: "Start a local conversation."; color: Palette.muted; }
+                            if root.messages.length == 0: Text { text: "Start a local conversation.\nConnect the local Body, then type a message below."; color: Palette.muted; wrap: word-wrap; }
                             for message in root.messages: MessageBubble { message: message; }
                         }
                     }
@@ -105,11 +113,11 @@ export component MainWindow inherits Window {
                     }
                     if root.page == "Chat": HorizontalLayout {
                         spacing: 8px;
-                        LineEdit { text <=> root.prompt; placeholder-text: "Type a local text request"; }
+                        LineEdit { text <=> root.prompt; placeholder-text: "Type a local text request"; enabled: !root.locked; accepted => { root.submit(); } }
                         Button {
                             text: root.locked ? "Working…" : "Send";
                             enabled: !root.locked && root.prompt != "";
-                            clicked => { root.send(root.prompt); root.prompt = ""; }
+                            clicked => { root.submit(); }
                         }
                     }
                 }
