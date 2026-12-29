@@ -199,6 +199,15 @@ def main(assistant=None, commands=None):
                     from managed_memory import MemoryStore
                     store = MemoryStore()
                     action = command.get("action", "list")
+                    if action == "privacy":
+                        pending_memory.clear()
+                        enabled = command.get("enabled")
+                        if type(enabled) is not bool: raise ValueError("Invalid privacy setting")
+                        emit("memory_privacy", enabled=store.privacy(enabled))
+                        continue
+                    if action == "privacy_status":
+                        emit("memory_privacy", enabled=store.privacy())
+                        continue
                     if action == "cancel":
                         pending_memory.clear()
                         emit("memory_result", rows=store.list())
