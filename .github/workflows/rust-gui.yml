@@ -1,0 +1,24 @@
+name: Rust GUI preview
+on:
+  pull_request:
+    paths:
+      - 'gui/**'
+      - '.github/workflows/rust-gui.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'gui/**'
+      - '.github/workflows/rust-gui.yml'
+permissions:
+  contents: read
+jobs:
+  windows-build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+      - run: cargo build --release
