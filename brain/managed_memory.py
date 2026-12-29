@@ -34,3 +34,10 @@ class MemoryStore:
         text = self.validate(text)
         with self.connect() as db:
             return db.execute("INSERT INTO memories(text) VALUES (?)", (text,)).lastrowid
+
+    def edit(self, memory_id, text):
+        if type(memory_id) is not int or memory_id < 1:
+            raise ValueError("Invalid memory ID")
+        with self.connect() as db:
+            if db.execute("UPDATE memories SET text=? WHERE id=?", (self.validate(text), memory_id)).rowcount != 1:
+                raise LookupError("Memory not found")
