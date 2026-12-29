@@ -12,7 +12,7 @@ use config::Config;
 use logger::Logger;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
-use std::io::{BufRead, Write};
+use std::io::Write;
 
 fn gui_event(kind: &str, text: &str) {
     let mut out = std::io::stdout().lock();
