@@ -238,15 +238,15 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                         alignment: start; spacing: 10px;
                         Text { text: "APPEARANCE / LOCAL PREFERENCES"; color: Palette.accent; font-size: 16px; font-weight: 700; }
-                        Text { text: "These controls apply only to the Rust interface and are saved on this device."; color: Palette.muted; wrap: word-wrap; }
+                        Text { text: "Appearance controls are saved locally. Audio device choices are session-only."; color: Palette.muted; wrap: word-wrap; }
                         Rectangle { height: 1px; background: Palette.border; }
                         HudButton { text: root.reduce-motion ? "Reduced motion: On" : "Reduced motion: Off"; clicked => { root.reduce-motion = !root.reduce-motion; root.save-motion(root.reduce-motion); } }
                         Text { text: "Reduce decorative animation. This setting is saved locally."; color: Palette.muted; wrap: word-wrap; }
                         HudButton { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.compact = !root.compact; root.save-compact(root.compact); } }
                         Rectangle { height: 1px; background: Palette.border; }
                         HudButton { text: "Speech language: " + (root.speech-language == "auto" ? "Automatic" : root.speech-language == "en" ? "English" : root.speech-language == "hi" ? "Hindi" : "Marathi"); enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.set-speech-language(root.speech-language == "auto" ? "en" : root.speech-language == "en" ? "hi" : root.speech-language == "hi" ? "mr" : "auto"); } }
-                        Text { text: "Automatic detects English, Hindi or Marathi; explicit mode fixes Whisper input language for this session."; color: Palette.muted; wrap: word-wrap; }
-                        Text { text: "PERSISTENT MEMORY"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        Text { text: "Automatic detection or explicit language applies to this backend session."; color: Palette.muted; wrap: word-wrap; }
+                        Text { text: "LOCAL AUDIO / MEMORY"; color: Palette.accent; font-size: 14px; font-weight: 700; }
                         Text { text: "Microphone"; color: Palette.muted; }
                         ComboBox { model: root.audio-input-names; current-index <=> root.audio-input-row; }
                         Text { text: "Speaker"; color: Palette.muted; }
@@ -256,7 +256,7 @@ export component MainWindow inherits Window {
                         HudButton { text: "Read local memory"; enabled: root.ready; clicked => { root.refresh-memory(); } }
                         ScrollView { height: 100px; Text { text: root.memory-text == "" ? "Not loaded. Memory stays on this device." : root.memory-text; color: Palette.muted; wrap: word-wrap; } }
                         Text { text: "CAPABILITY BOUNDARIES"; color: Palette.accent; font-size: 14px; font-weight: 700; }
-                        Text { text: "Model, microphone device and voice model settings remain in the existing desktop application."; color: Palette.muted; wrap: word-wrap; }
+                        Text { text: "Model and voice model settings remain in the existing desktop application. Audio device choices apply to the connected backend session."; color: Palette.muted; wrap: word-wrap; }
                         Text { text: "Storage: local settings and plaintext conversation history."; color: Palette.muted; wrap: word-wrap; }
                         }
                     }
