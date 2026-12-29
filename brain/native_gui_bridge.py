@@ -348,25 +348,36 @@ def main(assistant=None, commands=None):
                         recognizer = SpeechRecognizer()
                         with tempfile.TemporaryDirectory() as directory:
                             path = Path(directory) / "command.wav"
+                            failures = 0
                             while not stop.is_set():
-                                emit("status", text="Listening")
-                                path.unlink(missing_ok=True)
-                                if not recorder.record(path, stop_event=stop):
-                                    if stop.wait(0.15):
+                                try:
+                                    emit("status", text="Listening")
+                                    path.unlink(missing_ok=True)
+                                    if not recorder.record(path, stop_event=stop):
+                                        if stop.wait(0.15):
+                                            break
+                                        continue
+                                    if stop.is_set():
                                         break
-                                    continue
-                                if stop.is_set():
-                                    break
-                                emit("status", text="Transcribing")
-                                result = recognizer.transcribe(path)
-                                text = voice_text(result)
-                                if not text or stop.is_set():
-                                    continue
-                                emit("accepted", text=text)
-                                playback_stop.clear()
-                                if stop.is_set():
-                                    break
-                                run(text, auto_speak=True, release=False, playback_stop=playback_stop)
+                                    emit("status", text="Transcribing")
+                                    result = recognizer.transcribe(path)
+                                    text = voice_text(result)
+                                    failures = 0
+                                    if not text or stop.is_set():
+                                        continue
+                                    emit("accepted", text=text)
+                                    playback_stop.clear()
+                                    if stop.is_set():
+                                        break
+                                    run(text, auto_speak=True, release=False, playback_stop=playback_stop)
+                                except Exception as exc:
+                                    if stop.is_set():
+                                        break
+                                    failures += 1
+                                    emit("status", text=f"Voice retry {failures}/3: {exc}")
+                                    if failures >= 3 or stop.wait(0.5 * failures):
+                                        emit("error", text="Continuous voice stopped after repeated failures")
+                                        break
                     except Exception as exc:
                         if not stop.is_set():
                             emit("error", text=str(exc))
