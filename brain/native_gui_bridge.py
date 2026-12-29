@@ -139,7 +139,7 @@ def main(assistant=None, commands=None):
             if kind == "get_settings":
                 from config.settings import Settings
                 emit("settings", supported_languages=["en", "hi", "mr"], speech_language=("auto" if Settings.SPEECH_AUTO_DETECT else Settings.SPEECH_DEFAULT_LANGUAGE),
-                     input_device=Settings.VOICE_INPUT_DEVICE)
+                     input_device=Settings.VOICE_INPUT_DEVICE, output_device=Settings.VOICE_OUTPUT_DEVICE)
                 continue
             if kind == "list_audio_devices":
                 try:
@@ -183,7 +183,7 @@ def main(assistant=None, commands=None):
                 if language != "auto":
                     Settings.SPEECH_DEFAULT_LANGUAGE = language
                 emit("settings", speech_language=language,
-                     input_device=Settings.VOICE_INPUT_DEVICE)
+                     input_device=Settings.VOICE_INPUT_DEVICE, output_device=Settings.VOICE_OUTPUT_DEVICE)
                 continue
             if kind == "shutdown":
                 stop.set()
