@@ -11,7 +11,7 @@ def probe(base_url, health_path="/health", ca_bundle=True, timeout=3):
     if not isinstance(health_path, str) or not health_path.startswith("/") or health_path.startswith("//") or any(c in health_path for c in "?#\\\\\r\n"):
         raise ValueError("Health path must be a safe absolute path without query or fragment")
     session = requests.Session()
-    session.trust_env = False
+    session.trust_env = False  # Never route local traffic through environment proxies
     with session:
         response = session.get(base_url.rstrip("/") + health_path,
                                timeout=timeout, verify=ca_bundle,
