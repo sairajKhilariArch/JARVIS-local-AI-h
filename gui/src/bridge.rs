@@ -1,4 +1,4 @@
-//! Development-only, text-only adapter to the existing NDJSON brain.
+//! Development-only, text-only adapter to the existing NDJSON Body.
 //! It intentionally denies all tool calls: the GUI must not bypass Body policy.
 use serde_json::{json, Value};
 use std::{
@@ -16,10 +16,6 @@ type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
     let _ = tx.send(Event::Status(text.into()));
-}
-fn write_message(writer: &Writer, value: &Value) -> Result<(), String> {
-    let mut out = writer.lock().map_err(|_| "stdin lock poisoned")?;
-    writeln!(out, "{value}").and_then(|_| out.flush()).map_err(|e| e.to_string())
 }
 fn kind(value: &Value) -> &str {
     value.get("type").and_then(Value::as_str).unwrap_or("")
@@ -101,12 +97,12 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                     }
                 }
                 Command::Text(text) => {
-                    if text.trim().is_empty() { continue; }
+                    if text.trim().is_empty() { let _ = event_tx.send(Event::Rejected(text, "Empty message".into())); continue; }
                     if let Some((_, writer, ready, busy)) = session.as_ref() {
-                        if !ready.load(Ordering::SeqCst) { let _ = event_tx.send(Event::Rejected(text, "Connect and wait for the Body first".into())); continue; }
                         if busy.swap(true, Ordering::SeqCst) { let _ = event_tx.send(Event::Rejected(text, "Wait for the current turn".into())); continue; }
                         let msg = json!({"type":"user_text","text":text});
                         let mut out = match writer.lock() { Ok(out) => out, Err(_) => { busy.store(false, Ordering::SeqCst); let _ = event_tx.send(Event::Rejected(text, "Body input lock failed".into())); continue; } };
+                        if !ready.load(Ordering::SeqCst) { busy.store(false, Ordering::SeqCst); let _ = event_tx.send(Event::Rejected(text, "Connect and wait for the Body first".into())); continue; }
                         let result = writeln!(out, "{msg}").and_then(|_| out.flush());
                         if let Err(e) = result {
                             busy.store(false, Ordering::SeqCst);
@@ -117,7 +113,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
             }
         }
         if let Some((mut child, writer, _, _)) = session {
-            let _ = write_message(&writer, &json!({"type":"shutdown"}));
+            if let Ok(mut out) = writer.try_lock() { let _ = writeln!(out, "{}", json!({"type":"shutdown"})).and_then(|_| out.flush()); }
             let deadline = Instant::now() + Duration::from_secs(2);
             loop {
                 match child.try_wait() {
