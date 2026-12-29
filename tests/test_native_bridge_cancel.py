@@ -20,6 +20,46 @@ class Assistant:
 
 
 class BridgeTests(unittest.TestCase):
+    def run_turn(self, assistant):
+        events = []
+        done = threading.Event()
+        def capture(kind, **fields):
+            events.append((kind, fields))
+            if kind == "turn_done":
+                done.set()
+        def commands():
+            yield json.dumps({"type": "user_text", "text": "hello"})
+            if not done.wait(2):
+                raise RuntimeError("turn did not finish")
+            yield json.dumps({"type": "shutdown"})
+        with patch.object(bridge, "emit", side_effect=capture):
+            bridge.main(assistant, commands())
+        return events
+
+    def test_normal_completion_is_not_cancelled(self):
+        class CompletingAssistant:
+            def ask(self, text, on_chunk, should_stop):
+                on_chunk("Hello")
+                on_chunk("Hello")
+                on_chunk("Hello world")
+                return "Hello world"
+        events = self.run_turn(CompletingAssistant())
+        self.assertEqual([fields["text"] for kind, fields in events if kind == "text_delta"],
+                         ["Hello", " world"])
+        self.assertIn(("speak", {"text": "Hello world"}), events)
+        self.assertEqual([fields for kind, fields in events if kind == "turn_done"],
+                         [{"cancelled": False}])
+
+    def test_assistant_error_still_finishes_turn(self):
+        class FailingAssistant:
+            def ask(self, text, on_chunk, should_stop):
+                raise RuntimeError("backend failed")
+        events = self.run_turn(FailingAssistant())
+        self.assertIn(("error", {"text": "backend failed"}), events)
+        self.assertEqual([fields for kind, fields in events if kind == "turn_done"],
+                         [{"cancelled": False}])
+        self.assertFalse(any(kind == "speak" for kind, _ in events))
+
     def test_idle_cancel_does_not_report_cancelling(self):
         events = []
         with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
