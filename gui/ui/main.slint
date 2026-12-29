@@ -14,6 +14,27 @@ component SectionHeading inherits Text {
     font-size: 12px;
     font-weight: 700;
 }
+component NavigationItem inherits Rectangle {
+    in property <string> caption;
+    in property <string> code;
+    in property <bool> selected: false;
+    callback activated();
+    height: 38px;
+    background: root.selected ? Palette.user : Palette.background;
+    border-width: 1px;
+    border-color: root.selected ? Palette.accent : Palette.border;
+    HorizontalLayout {
+        spacing: 6px;
+        Rectangle { width: 2px; background: root.selected ? Palette.accent : Palette.border; }
+        Text { text: root.code; color: root.selected ? Palette.accent : Palette.muted; font-size: 11px; }
+        Text { text: root.caption; color: root.selected ? Palette.text : Palette.muted; font-size: 12px; }
+    }
+    TouchArea {
+        accessible-role: button;
+        accessible-label: root.caption;
+        clicked => { root.activated(); }
+    }
+}
 component MessageBubble inherits Rectangle {
     in property <ChatMessage> message;
     callback copy(string);
@@ -108,13 +129,18 @@ export component MainWindow inherits Window {
         HorizontalLayout {
             spacing: 10px;
             Rectangle {
-                width: 145px; background: Palette.panel; border-radius: 2px; border-width: 1px; border-color: Palette.border;
+                width: 164px; background: Palette.panel; border-radius: 2px; border-width: 1px; border-color: Palette.border;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
-                    for item in ["Chat", "Code", "Activity", "Settings", "Saarthi", "Approvals"]: HudButton {
-                        text: root.page == item ? "• " + item : item; accessible-label: "Open " + item; clicked => { root.page = item; root.confirm-delete = false; root.title-draft = ""; }
-                    }
+                    SectionHeading { text: "WORKSPACES"; }
+                    NavigationItem { code: "01"; caption: "Chat"; selected: root.page == "Chat"; activated => { root.page = "Chat"; root.confirm-delete = false; root.title-draft = ""; } }
+                    NavigationItem { code: "02"; caption: "Code"; selected: root.page == "Code"; activated => { root.page = "Code"; root.confirm-delete = false; root.title-draft = ""; } }
+                    NavigationItem { code: "03"; caption: "Activity"; selected: root.page == "Activity"; activated => { root.page = "Activity"; root.confirm-delete = false; root.title-draft = ""; } }
+                    NavigationItem { code: "04"; caption: "Approvals"; selected: root.page == "Approvals"; activated => { root.page = "Approvals"; root.confirm-delete = false; root.title-draft = ""; } }
                     Rectangle { vertical-stretch: 1; }
+                    SectionHeading { text: "SYSTEM"; }
+                    NavigationItem { code: "05"; caption: "Saarthi"; selected: root.page == "Saarthi"; activated => { root.page = "Saarthi"; root.confirm-delete = false; root.title-draft = ""; } }
+                    NavigationItem { code: "06"; caption: "Settings"; selected: root.page == "Settings"; activated => { root.page = "Settings"; root.confirm-delete = false; root.title-draft = ""; } }
                 }
             }
             if root.page == "Chat": Rectangle {
@@ -122,8 +148,9 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
                     SectionHeading { text: "01 / CONVERSATIONS"; }
+                    Text { text: "LOCAL HISTORY"; color: Palette.muted; font-size: 10px; }
                     HudButton { text: "+ New chat"; accessible-label: "Create conversation"; enabled: !root.locked; clicked => { root.confirm-delete = false; root.new-chat(); } }
-                    LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } }
+                    LineEdit { text <=> root.search-query; placeholder-text: "Search conversations"; edited(value) => { root.search-chats(value); } }
                     ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
@@ -135,6 +162,8 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
+                    Rectangle { height: 1px; background: Palette.border; }
+                    SectionHeading { text: "SESSION ACTIONS"; }
                     HudButton { text: "Copy conversation"; clicked => { root.copy-conversation(); } }
                     LineEdit { text <=> root.title-draft; placeholder-text: "Rename current chat"; }
                     HudButton { text: "Rename"; enabled: !root.locked && root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; } }
