@@ -33,6 +33,7 @@ fn main()->Result<(),slint::PlatformError>{
     let session=Arc::new(Mutex::new(Session::Disconnected));
     let pending=Arc::new(Mutex::new(None::<String>));
     let activity=Arc::new(Mutex::new(activity::Activity::default()));
+    let generation=Arc::new(Mutex::new(0u64));
     log_activity(&ui,&activity,"GUI started");
     let weak=ui.as_weak();let a=activity.clone();ui.on_clear_activity(move||{if let Some(ui)=weak.upgrade(){a.lock().unwrap_or_else(|p|p.into_inner()).clear();ui.set_activity(ModelRc::new(VecModel::from(Vec::<slint::SharedString>::new())));}});
     match settings::load(){Ok(s)=>ui.set_compact(s.compact),Err(e)=>ui.set_status(format!("Settings load failed: {e}").into())};
@@ -67,9 +68,11 @@ fn main()->Result<(),slint::PlatformError>{
     let weak=ui.as_weak();let w=workspace.clone();
     let turn=Arc::new(Mutex::new(turn::Turn::default()));
     std::thread::spawn(move||{while let Ok(event)=events.recv(){
-        let weak=weak.clone();let w=w.clone();let turn=turn.clone();let state=session.clone();let pending=pending.clone();let activity=activity.clone();
+        let weak=weak.clone();let w=w.clone();let turn=turn.clone();let state=session.clone();let pending=pending.clone();let activity=activity.clone();let generation=generation.clone();
         if slint::invoke_from_event_loop(move||{if let Some(ui)=weak.upgrade(){
+            let event=match event{Event::Starting(id)=>{*generation.lock().unwrap_or_else(|p|p.into_inner())=id;return;},Event::Scoped(id,event)=>{if id!=*generation.lock().unwrap_or_else(|p|p.into_inner()){return;}*event},other=>other};
             match event{
+                Event::Starting(_)|Event::Scoped(_,_)=>{},
                 Event::Ready=>{log_activity(&ui,&activity,"Backend ready");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.connected();ui.set_locked(!state.can_submit());},
                 Event::Disconnected=>{log_activity(&ui,&activity,"Backend disconnected; incomplete reply discarded");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.disconnect();turn.lock().unwrap_or_else(|p|p.into_inner()).discard();if let Some(text)=pending.lock().unwrap_or_else(|p|p.into_inner()).take(){if ui.get_prompt().is_empty(){ui.set_prompt(text.into());}}ui.set_streaming_text("".into());ui.set_locked(false);},
                 Event::Status(t)=>ui.set_status(t.into()),
