@@ -92,3 +92,13 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - [ ] Confirm Code, Saarthi and Approvals remain labeled as unsupported.
 
 Do not mark these checks complete without executing them.
+
+## Tactical HUD batch
+
+- Verify the header shows offline, online and processing distinctly.
+- Verify narrow window layout at 720px and standard layout at 1100px.
+- Verify conversation count, search, cancel deletion and copy.
+- Verify activity cards and privacy boundary.
+- Verify Code, Saarthi and Approvals remain explicitly unsupported.
+- Run cargo test and release build; visually inspect on Windows.
+- Immediate merges are not evidence that CI or manual smoke tests passed.
