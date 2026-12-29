@@ -2,7 +2,7 @@
 #[derive(Default)]
 pub struct Turn { committed: Vec<String>, pending: String }
 impl Turn {
-    pub fn delta(&mut self, text: &str) { self.pending.push_str(text); }
+    pub fn delta(&mut self, text: &str) { if !text.is_empty() { self.pending.push_str(text); } }
     pub fn reply(&mut self, text: &str) {
         self.pending.clear();
         if !text.trim().is_empty() { self.committed.push(text.to_owned()); }
@@ -20,6 +20,7 @@ impl Turn {
 }
 #[cfg(test)] mod tests {
     use super::*;
+    #[test] fn empty_delta_is_noop(){let mut t=Turn::default();t.delta("hello");t.delta("");assert_eq!(t.preview(),"hello");}
     #[test] fn multiple_replies(){let mut t=Turn::default();t.reply("one");t.reply("two");assert_eq!(t.finish().as_deref(),Some("one\ntwo"));}
     #[test] fn final_replaces_only_current_delta(){let mut t=Turn::default();t.reply("first");t.delta("hel");t.delta("lo");t.reply("hello");assert_eq!(t.finish().as_deref(),Some("first\nhello"));}
     #[test] fn preview_keeps_committed_and_pending(){let mut t=Turn::default();t.reply("first");t.delta("नमस्ते");assert_eq!(t.preview(),"first\nनमस्ते");}
