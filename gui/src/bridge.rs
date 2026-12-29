@@ -179,6 +179,15 @@ mod tests {
     }
 
     #[test]
+    fn prehandshake_reply_is_ignored() {
+        let data = concat!(r#"{"type":"speak","text":"stale"}"#, "\n", r#"{"type":"ready","protocol_version":1}"#, "\n", r#"{"type":"speak","text":"valid"}"#);
+        let (tx,rx)=mpsc::channel();
+        reader(data.as_bytes(),Arc::new(Mutex::new(Vec::<u8>::new())),tx,Arc::new(AtomicBool::new(false)),Arc::new(AtomicBool::new(false)),8);
+        let events:Vec<_>=rx.try_iter().collect();
+        assert!(!events.iter().any(|e| matches!(e,Event::Scoped(_,inner) if matches!(inner.as_ref(),Event::Reply(t) if t=="stale"))));
+        assert!(events.iter().any(|e| matches!(e,Event::Scoped(_,inner) if matches!(inner.as_ref(),Event::Reply(t) if t=="valid"))));
+    }
+    #[test]
     fn duplicate_ready_emits_once() {
         let line = br#"{"type":"ready","protocol_version":1}"#;
         let data = [line.as_slice(), b"\n", line.as_slice(), b"\n"].concat();
