@@ -61,12 +61,16 @@ pub fn load()->Result<Workspace,String>{
 pub fn save(w:&Workspace)->Result<(),String>{
     let p=path()?; fs::create_dir_all(p.parent().ok_or("Invalid path")?).map_err(|e|e.to_string())?;
     let bytes=encode(w)?;
-    if let Ok(old)=fs::read(&p){decode(&old)?;fs::write(backup(&p),old).map_err(|e|e.to_string())?;}
+    if let Ok(old)=fs::read(&p){
+        if decode(&old).is_ok(){fs::write(backup(&p),old).map_err(|e|e.to_string())?;}
+        else {let saved=fs::read(backup(&p)).map_err(|_|"Corrupt workspace and no backup")?;decode(&saved)?;}
+    }
     fs::write(p,bytes).map_err(|e|e.to_string())
 }
 #[cfg(test)] mod tests{
     use super::*;
     #[test] fn roundtrip(){let mut w=Workspace::default();w.append("YOU","नमस्ते".into());w.new_chat();assert_eq!(decode(&encode(&w).unwrap()).unwrap(),w);}
+    #[test] fn rejects_invalid_role(){assert!(decode(br#"{\"version\":2,\"selected\":0,\"chats\":[{\"title\":\"x\",\"messages\":[{\"role\":\"bad\",\"content\":\"x\"}]}]}"#).is_err());}
     #[test] fn cannot_delete_last(){let mut w=Workspace::default();w.delete();assert_eq!(w.chats.len(),1);}
     #[test] fn invalid_selection(){assert!(decode(br#"{"version":2,"selected":3,"chats":[]}"#).is_err());}
 }
