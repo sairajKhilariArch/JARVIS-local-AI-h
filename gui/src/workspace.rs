@@ -10,7 +10,8 @@ impl Default for Workspace {
     fn default() -> Self { Self { selected: 0, chats: vec![Chat { title: "New chat".into(), messages: vec![] }] } }
 }
 pub fn title_from_text(text: &str, limit: usize) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(limit).collect()
+    let title: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(limit).collect();
+    if title.is_empty() { "New chat".into() } else { title }
 }
 impl Workspace {
     pub fn new_chat(&mut self) { self.chats.push(Chat { title: "New chat".into(), messages: vec![] }); self.selected = self.chats.len()-1; }
@@ -128,6 +129,7 @@ pub fn save(w:&Workspace)->Result<(),String>{save_at(&path()?,w)}
     #[test] fn rejects_invalid_role(){assert!(decode(br#"{"version":2,"selected":0,"chats":[{"title":"x","messages":[{"role":"bad","content":"x"}]}]}"#).is_err());}
     #[test] fn retry_does_not_duplicate_last_user_message(){let mut w=Workspace::default();w.append("YOU","hello".into());w.append_retry("hello".into());assert_eq!(w.chats[0].messages.len(),1);w.append("JARVIS","reply".into());w.append_retry("hello".into());assert_eq!(w.chats[0].messages.len(),3);}
     #[test] fn cannot_delete_last(){let mut w=Workspace::default();w.delete();assert_eq!(w.chats.len(),1);}
+    #[test] fn empty_title_falls_back(){assert_eq!(title_from_text("   ",40),"New chat");assert_eq!(title_from_text("hello",0),"New chat");}
     #[test] fn title_collapses_multiline_whitespace(){assert_eq!(title_from_text("  Hello\n  world  ",40),"Hello world");}
     #[test] fn markdown_source_survives_roundtrip(){
         let mut w=Workspace::default();let source="## Heading\n\n```rust\nfn main() {}\n```";
