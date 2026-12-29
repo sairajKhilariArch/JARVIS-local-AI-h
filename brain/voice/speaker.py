@@ -32,12 +32,13 @@ def detect_text_language(text, fallback="en"):
     return detection.language
 
 
-def play_wav(path, stop_event=None, device=None):
+def play_wav(path, stop_event=None, device=None, volume=1.0):
     """Play one WAV file and wait until it ends."""
 
     audio, sample_rate = sf.read(str(path), dtype="float32")
     if stop_event is not None and stop_event.is_set():
         return
+    audio = audio * max(0.0, min(1.0, float(volume)))
     sd.play(audio, sample_rate, device=device)
     if stop_event is None:
         sd.wait()
@@ -135,7 +136,7 @@ class Speaker:
 
         try:
             if self._player is play_wav:
-                self._player(self.output_path, stop_event=stop_event, device=output_device)
+                self._player(self.output_path, stop_event=stop_event, device=output_device, volume=getattr(Settings, "TTS_VOLUME", 1.0))
             else:
                 self._player(self.output_path)
         except Exception as error:
@@ -220,7 +221,12 @@ class Speaker:
         self.output_path.parent.mkdir(parents=True, exist_ok=True)
 
         with wave.open(str(self.output_path), "wb") as wav_file:
-            voice.synthesize_wav(text, wav_file)
+            speed = max(0.5, min(2.0, float(getattr(Settings, "TTS_SPEED", 1.0))))
+            if speed == 1.0:
+                voice.synthesize_wav(text, wav_file)
+            else:
+                from piper.config import SynthesisConfig
+                voice.synthesize_wav(text, wav_file, syn_config=SynthesisConfig(length_scale=1.0 / speed))
 
 
 def _code(language):
