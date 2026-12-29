@@ -27,8 +27,13 @@ fn spawn_body() -> Result<Child, String> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent()
         .ok_or("repository root unavailable")?.to_path_buf();
     let executable = std::env::var_os("JARVIS_GUI_BODY").map(PathBuf::from).unwrap_or_else(|| {
-        root.join("body").join("target").join("debug")
-            .join(if cfg!(windows) { "jarvis-body.exe" } else { "jarvis-body" })
+        {
+            let name=if cfg!(windows) { "jarvis-body.exe" } else { "jarvis-body" };
+            let target=root.join("body").join("target");
+            let debug=target.join("debug").join(name);
+            let release=target.join("release").join(name);
+            if debug.exists(){debug}else{release}
+        }
     });
     ProcessCommand::new(executable)
         .arg("--gui-stdio").arg("--config").arg(root.join("config.toml"))
@@ -64,10 +69,10 @@ fn reader(
     busy.store(false, Ordering::SeqCst);
     scoped(&tx,generation,Event::Disconnected);
 }
-pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
+pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>, thread::JoinHandle<()>) {
     let (cmd_tx, cmd_rx) = mpsc::channel();
     let (event_tx, event_rx) = mpsc::channel();
-    thread::spawn(move || {
+    let worker=thread::spawn(move || {
         let mut generation=0u64;
         let mut session: Option<(Child, Writer, Arc<AtomicBool>, Arc<AtomicBool>)> = None;
         while let Ok(command) = cmd_rx.recv() {
@@ -132,7 +137,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
             }
         }
     });
-    (cmd_tx, event_rx)
+    (cmd_tx, event_rx, worker)
 }
 
 #[cfg(test)]
