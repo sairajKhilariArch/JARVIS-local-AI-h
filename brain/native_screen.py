@@ -71,6 +71,8 @@ class NativeScreen:
             raise ValueError("Invalid action argument names")
         if sum(len(str(v)) for v in args.values()) > 4000:
             raise ValueError("Action too large")
+        if "button" in args and args["button"] not in {"left", "right", "middle"}:
+            raise ValueError("Invalid mouse button")
         token = secrets.token_urlsafe(24)
         self.pending.clear()
         self.pending[token] = (action, dict(args))
