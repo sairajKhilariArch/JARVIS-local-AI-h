@@ -171,6 +171,7 @@ fn run_body_loop(
         let now = Instant::now();
 
         if supervisor.child_exited() {
+            if gui_mode { gui_event("status", "Brain exited; attempting local restart"); }
             if supervisor.restart().is_ok() {
                 last_pong = Instant::now();
             }
@@ -184,6 +185,7 @@ fn run_body_loop(
 
             if now.duration_since(last_pong) >= heartbeat * (miss_limit as u32) {
                 eprintln!("brain heartbeat missed; restarting");
+                if gui_mode { gui_event("status", "Brain heartbeat missed; attempting local restart"); }
                 if supervisor.restart().is_ok() {
                     last_pong = Instant::now();
                 }
@@ -239,7 +241,7 @@ fn run_body_loop(
                 continue;
             }
 
-            if matches!(text.to_lowercase().as_str(), "quit" | "exit") {
+            if !gui_mode && matches!(text.to_lowercase().as_str(), "quit" | "exit") {
                 supervisor.stop();
                 return;
             }
