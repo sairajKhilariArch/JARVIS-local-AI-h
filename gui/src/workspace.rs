@@ -17,10 +17,11 @@ impl Workspace {
     pub fn select(&mut self, index: usize) { if index < self.chats.len() { self.selected = index; } }
     pub fn delete(&mut self) { if self.chats.len() > 1 { self.chats.remove(self.selected); self.selected = self.selected.min(self.chats.len()-1); } else { *self = Self::default(); } }
     pub fn search(&self, query: &str) -> Vec<usize> {
-        let q = query.trim().to_lowercase();
-        if q.is_empty() { return (0..self.chats.len()).collect(); }
+        let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+        if terms.is_empty() { return (0..self.chats.len()).collect(); }
         self.chats.iter().enumerate().filter(|(_, c)| {
-            c.title.to_lowercase().contains(&q) || c.messages.iter().any(|m| m.content.to_lowercase().contains(&q))
+            let text = format!("{} {}", c.title, c.messages.iter().map(|m| m.content.as_str()).collect::<Vec<_>>().join(" ")).to_lowercase();
+            terms.iter().all(|term| text.contains(term))
         }).map(|(i, _)| i).collect()
     }
     pub fn export_selected(&self) -> String {
@@ -137,6 +138,7 @@ pub fn save(w:&Workspace)->Result<(),String>{save_at(&path()?,w)}
         let mut w=Workspace::default(); w.append("YOU","नमस्ते".into()); w.new_chat();
         assert_eq!(w.search("नमस्ते"),vec![0]); assert_eq!(w.search(""),vec![0,1]);
     }
+    #[test] fn search_requires_all_terms(){let mut w=Workspace::default();w.append("YOU","alpha beta".into());w.new_chat();w.append("YOU","alpha gamma".into());assert_eq!(w.search("alpha beta"),vec![0]);assert_eq!(w.search("beta alpha"),vec![0]);}
     #[test] fn export_preserves_source(){let mut w=Workspace::default();w.append("YOU","a\nb".into());assert!(w.export_selected().contains("a\nb"));}
     #[test] fn invalid_selection(){assert!(decode(br#"{"version":2,"selected":3,"chats":[]}"#).is_err());}
 }
