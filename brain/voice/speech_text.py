@@ -20,6 +20,7 @@ import html
 import re
 import unicodedata
 
+_TILDE_FENCE = re.compile(r"~~~[^\\n]*\\n?.*?(?:~~~|$)", re.DOTALL)
 _FENCE = re.compile(r"```([^\n`]*)\n?(.*?)```", re.DOTALL)
 _FENCE_OPEN = re.compile(r"```([^\n`]*)\n?.*$", re.DOTALL)
 _INLINE_CODE = re.compile(r"`([^`\n]+)`")
@@ -98,6 +99,7 @@ def clean_speech_text(text):
     """
 
     result = str(text if text is not None else "")
+    result = "".join(ch for ch in result if unicodedata.category(ch) != "Cf")
 
     if not result.strip():
         return ""
@@ -107,6 +109,7 @@ def clean_speech_text(text):
     def _fence_speech(match):
         return " " + _code_line(match.group(1)) + " "
 
+    result = _TILDE_FENCE.sub(" I have included a code example on screen. ", result)
     result = _FENCE.sub(_fence_speech, result)
 
     if "```" in result:
