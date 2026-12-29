@@ -91,10 +91,6 @@ impl ChildSession {
         self.rx.recv_timeout(timeout).ok()
     }
 
-    pub fn try_recv(&self) -> Result<Value, mpsc::TryRecvError> {
-        self.rx.try_recv()
-    }
-
     pub fn is_alive(&mut self) -> bool {
         match self.child.try_wait() {
             Ok(None) => true,
@@ -117,21 +113,6 @@ pub fn make_envelope(kind: &str, id: &str, fields: Value) -> Value {
 
 pub fn parse_line(line: &str) -> Result<Value, serde_json::Error> {
     serde_json::from_str(line)
-}
-
-pub fn send_to_stdin(
-    stdin: &Arc<Mutex<ChildStdin>>,
-    kind: &str,
-    id: &str,
-    fields: Value,
-) -> Result<(), String> {
-    let message = make_envelope(kind, id, fields);
-    let line = serde_json::to_string(&message).map_err(|error| error.to_string())?;
-    let mut writer = stdin
-        .lock()
-        .map_err(|_| "stdin lock failed".to_string())?;
-    writeln!(writer, "{}", line).map_err(|error| error.to_string())?;
-    writer.flush().map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
