@@ -51,6 +51,7 @@ export component MainWindow inherits Window {
     in-out property <string> status: "Disconnected — text-only development mode";
     in property <bool> busy: false;
     in-out property <bool> reactor-phase: false;
+    in-out property <bool> archive-open: true;
     in property <[ChatMessage]> messages;
     in property <[string]> activity;
     callback clear-activity();
@@ -90,6 +91,7 @@ export component MainWindow inherits Window {
             }
             Rectangle { horizontal-stretch: 1; }
             Text { text: root.busy ? "LOCAL • PROCESSING" : root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; font-size: 12px; font-weight: 700; }
+            if root.page == "Chat": HudButton { text: root.archive-open ? "Hide archive" : "Show archive"; clicked => { root.archive-open = !root.archive-open; } }
             HudButton { text: root.ready ? "Body online" : "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
@@ -112,11 +114,11 @@ export component MainWindow inherits Window {
                     HudButton { text: root.page == "Settings" ? "• Settings" : "Settings"; clicked => { root.page = "Settings"; root.confirm-delete = false; root.title-draft = ""; } }
                 }
             }
-            if root.page == "Chat": Rectangle {
+            if root.page == "Chat" && root.archive-open: Rectangle {
                 width: root.width < 900px ? 145px : 190px; background: Palette.panel; border-radius: 8px;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
-                    Text { text: "CONVERSATIONS"; color: Palette.accent; font-size: 12px; font-weight: 700; }
+                    Text { text: root.width < 900px ? "ARCHIVE" : "CONVERSATIONS"; color: Palette.accent; font-size: 12px; font-weight: 700; }
                     Text { text: root.chat-titles.length + " local sessions"; color: Palette.muted; font-size: 10px; }
                     HudButton { text: "+ New chat"; accessible-label: "Create conversation"; enabled: !root.locked; clicked => { root.confirm-delete = false; root.new-chat(); } }
                     LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } }
