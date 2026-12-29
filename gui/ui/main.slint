@@ -46,6 +46,8 @@ export component MainWindow inherits Window {
     in-out property <bool> confirm-delete: false;
     in-out property <string> title-draft;
     callback save-compact(bool);
+    in-out property <bool> reduce-motion: false;
+    callback save-motion(bool);
     in-out property <bool> ready: false;
     callback connect();
     callback send(string);
@@ -128,6 +130,8 @@ export component MainWindow inherits Window {
                     if root.page == "Settings": VerticalLayout {
                         alignment: start; spacing: 10px;
                         Text { text: "Appearance"; color: Palette.accent; }
+                        HudButton { text: root.reduce-motion ? "Reduced motion: On" : "Reduced motion: Off"; clicked => { root.reduce-motion = !root.reduce-motion; root.save-motion(root.reduce-motion); } }
+                        Text { text: "Reduce decorative animation. This setting is saved locally."; color: Palette.muted; wrap: word-wrap; }
                         HudButton { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.compact = !root.compact; root.save-compact(root.compact); } }
                         Text { text: "Saved locally for this Rust interface. Voice, model and device settings remain in the existing desktop application."; color: Palette.muted; wrap: word-wrap; }
                     }
