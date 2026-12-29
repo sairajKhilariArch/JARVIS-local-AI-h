@@ -205,7 +205,9 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
-                    if root.page == "Settings": VerticalLayout {
+                    if root.page == "Settings": ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
                         alignment: start; spacing: 10px;
                         Text { text: "APPEARANCE / LOCAL PREFERENCES"; color: Palette.accent; font-size: 16px; font-weight: 700; }
                         Text { text: "These controls apply only to the Rust interface and are saved on this device."; color: Palette.muted; wrap: word-wrap; }
@@ -217,13 +219,14 @@ export component MainWindow inherits Window {
                         Text { text: "CAPABILITY BOUNDARIES"; color: Palette.accent; font-size: 14px; font-weight: 700; }
                         Text { text: "Voice, model, microphone and device settings remain in the existing desktop application. This preview does not expose or modify them."; color: Palette.muted; wrap: word-wrap; }
                         Text { text: "Storage: local settings and plaintext conversation history."; color: Palette.muted; wrap: word-wrap; }
+                        }
                     }
                     if root.page == "Activity": VerticalLayout {
                         alignment: start; spacing: 10px;
                         Text { text: "SYSTEM / BACKEND DIAGNOSTICS"; color: Palette.accent; font-size: 16px; font-weight: 700; }
                         Rectangle { height: 1px; background: Palette.border; }
                         Text { text: root.status; color: Palette.text; wrap: word-wrap; }
-                        Text { text: root.locked ? "TURN / ACTIVE" : root.ready ? "TURN / IDLE" : "TURN / OFFLINE"; color: root.locked ? Palette.warning : Palette.muted; }
+                        Text { text: root.busy ? "TURN / ACTIVE" : root.locked ? "TURN / CONNECTING" : root.ready ? "TURN / IDLE" : "TURN / OFFLINE"; color: root.locked ? Palette.warning : Palette.muted; }
                         HorizontalLayout { HudButton { text: "Connect / reconnect"; enabled: !root.locked && !root.ready; clicked => { root.connect(); } } HudButton { text: "Clear activity"; clicked => { root.clear-activity(); } } }
                         Text { text: "EVENT LOG / " + root.activity.length + " entries"; color: Palette.accent; font-size: 12px; }
                         Text { text: "Lifecycle diagnostics only; prompt and response text are not recorded here."; color: Palette.muted; font-size: 11px; wrap: word-wrap; }
