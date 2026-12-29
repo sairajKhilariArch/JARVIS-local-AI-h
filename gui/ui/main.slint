@@ -92,7 +92,7 @@ export component MainWindow inherits Window {
             Rectangle { horizontal-stretch: 1; }
             Text { text: root.busy ? "LOCAL • PROCESSING" : root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; font-size: 12px; font-weight: 700; }
             if root.page == "Chat": HudButton { text: root.archive-open ? "Hide archive" : "Show archive"; clicked => { root.archive-open = !root.archive-open; } }
-            HudButton { text: root.ready ? "Body online" : "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
+            HudButton { text: root.ready ? "Body online" : root.status == "Connecting…" ? "Connecting…" : "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
         HorizontalLayout {
