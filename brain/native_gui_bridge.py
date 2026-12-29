@@ -100,7 +100,7 @@ def main(assistant=None, commands=None):
             if kind == "cancel":
                 if executor_lock.locked() and operation == "text":
                     stop.set()
-                    emit("status", text="Cancelling")
+                    emit("status", text="Cancelling", operation="text")
                 continue
             if kind == "voice_output":
                 text = command.get("text")
