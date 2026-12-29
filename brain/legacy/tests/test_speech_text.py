@@ -12,6 +12,12 @@ from voice.speech_text import clean_speech_text
 
 class CleanSpeechTextTests(unittest.TestCase):
 
+    def test_tilde_code_and_invisible_controls(self):
+        self.assertEqual(clean_speech_text("Hello\u200b world"), "Hello world")
+        result = clean_speech_text("Before\n~~~python\nprint(1)\n~~~\nAfter")
+        self.assertNotIn("print", result)
+        self.assertIn("After", result)
+
     def test_bold(self):
         self.assertEqual(
             clean_speech_text("**Hello, how are you?**"),
