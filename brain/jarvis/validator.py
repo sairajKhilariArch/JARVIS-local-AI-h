@@ -70,6 +70,11 @@ TOOLS = {
         "Copy text to the clipboard.",
         {"text": "string"},
     ),
+    "get_time": ToolSpec(
+        "get_time",
+        "Get the current date and time.",
+        {},
+    ),
     "wait": ToolSpec(
         "wait",
         "Wait for a whole number of seconds, at most 10.",
@@ -259,6 +264,9 @@ def validate_call(tool, args, config):
 
     if name == "write_clipboard":
         return {"text": _check_string(args.get("text"), "text")}
+
+    if name == "get_time":
+        return {}
 
     if name == "wait":
         seconds = args.get("seconds")

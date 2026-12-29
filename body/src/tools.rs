@@ -103,6 +103,27 @@ fn write_clipboard(text: &str) -> ToolResult {
     }
 }
 
+fn get_time() -> ToolResult {
+    let output = Command::new("powershell")
+        .args(["-NoProfile", "-Command", "Get-Date -Format 'yyyy-MM-dd HH:mm:ss'"])
+        .output();
+    match output {
+        Ok(out) if out.status.success() => {
+            let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            ToolResult::ok(format!("Current time: {}", text))
+        }
+        Ok(out) => {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            ToolResult::err(if err.is_empty() {
+                "Could not get the current time.".to_string()
+            } else {
+                err
+            })
+        }
+        Err(error) => ToolResult::err(format!("Could not get the current time: {error}")),
+    }
+}
+
 fn open_in_brave(config: &Config, url: &str) -> Result<(), String> {
     for candidate in config.app_paths("brave") {
         let exists = Path::new(&candidate).exists();
@@ -307,6 +328,7 @@ where
             Ok(text) => write_clipboard(&text),
             Err(error) => error,
         },
+        "get_time" => get_time(),
         "wait" => {
             let seconds = args
                 .get("seconds")
