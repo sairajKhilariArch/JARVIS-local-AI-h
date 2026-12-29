@@ -52,6 +52,8 @@ class NativeScreen:
 
     def __init__(self):
         self.pending = {}
+        from threading import Lock
+        self._pending_lock = Lock()
 
     def prepare_action(self, action, args):
         import secrets
@@ -86,14 +88,18 @@ class NativeScreen:
         if action == "file_rename" and (args["name"] in {".", ".."} or "/" in args["name"] or chr(92) in args["name"]):
             raise ValueError("Rename target must be a file name")
         token = secrets.token_urlsafe(24)
-        self.pending.clear()
-        self.pending[token] = (action, dict(args))
+        import time
+        with self._pending_lock:
+            self.pending.clear()
+            self.pending[token] = (action, dict(args), time.monotonic() + 120)
         return {"token": token, "action": action, "arguments": dict(args)}
 
     def resolve_action(self, token, approved):
-        item = self.pending.pop(token, None)
-        if item is None:
-            raise ValueError("Unknown confirmation")
+        import time
+        with self._pending_lock:
+            item = self.pending.pop(token, None)
+        if item is None or time.monotonic() > item[2]:
+            raise ValueError("Unknown or expired confirmation")
         if approved is not True:
             return {"cancelled": True}
         action, args = item
