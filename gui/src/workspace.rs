@@ -70,7 +70,7 @@ pub fn save(w:&Workspace)->Result<(),String>{
 #[cfg(test)] mod tests{
     use super::*;
     #[test] fn roundtrip(){let mut w=Workspace::default();w.append("YOU","नमस्ते".into());w.new_chat();assert_eq!(decode(&encode(&w).unwrap()).unwrap(),w);}
-    #[test] fn rejects_invalid_role(){assert!(decode(br#"{\"version\":2,\"selected\":0,\"chats\":[{\"title\":\"x\",\"messages\":[{\"role\":\"bad\",\"content\":\"x\"}]}]}"#).is_err());}
+    #[test] fn rejects_invalid_role(){assert!(decode(br#"{"version":2,"selected":0,"chats":[{"title":"x","messages":[{"role":"bad","content":"x"}]}]}"#).is_err());}
     #[test] fn cannot_delete_last(){let mut w=Workspace::default();w.delete();assert_eq!(w.chats.len(),1);}
     #[test] fn invalid_selection(){assert!(decode(br#"{"version":2,"selected":3,"chats":[]}"#).is_err());}
 }
