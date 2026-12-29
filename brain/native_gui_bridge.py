@@ -9,11 +9,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+
+# Capture the protocol channel before importing legacy code.
+_protocol_stdout = sys.stdout
+sys.stdout = sys.stderr
+if hasattr(_protocol_stdout, "reconfigure"):
+    _protocol_stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+
 from brain.legacy_bootstrap import install
 install()
 
 _lock = threading.Lock()
-_protocol_stdout = sys.stdout
 def emit(kind, **fields):
     with _lock:
         _protocol_stdout.write(json.dumps({"type": kind, **fields}, ensure_ascii=False) + "\n")
@@ -50,12 +56,15 @@ def main():
     for line in sys.stdin:
         try:
             command = json.loads(line)
+            if not isinstance(command, dict):
+                raise ValueError("Command must be a JSON object")
             kind = command.get("type")
             if kind == "shutdown":
                 stop.set()
                 break
             if kind == "cancel":
                 stop.set()
+                emit("status", text="Cancelling")
                 continue
             if kind != "user_text":
                 emit("error", text="Unsupported command")
