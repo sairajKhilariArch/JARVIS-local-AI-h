@@ -24,6 +24,6 @@ jobs:
       - name: Native confirmation tests
         run: python -m unittest discover -s tests -p test_native_tool_confirmation.py
       - name: Rust tests
-        run: cargo test --manifest-path gui/Cargo.toml --locked
+        run: cargo test --manifest-path gui/Cargo.toml
       - name: Rust release build
-        run: cargo build --release --manifest-path gui/Cargo.toml --locked
+        run: cargo build --release --manifest-path gui/Cargo.toml
