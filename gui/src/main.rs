@@ -91,7 +91,17 @@ fn main()->Result<(),slint::PlatformError>{
             }
         }}).is_err(){break;}
     }});
+    // Keep the timer alive for the entire event loop; reduced motion disables pulses.
+    let reactor_timer=slint::Timer::default();
+    let reactor_ui=ui.as_weak();
+    reactor_timer.start(slint::TimerMode::Repeated,std::time::Duration::from_millis(600),move||{
+        if let Some(ui)=reactor_ui.upgrade(){
+            let next=ui.get_busy() && !ui.get_reduce_motion() && !ui.get_reactor_phase();
+            ui.set_reactor_phase(next);
+        }
+    });
     let result=ui.run();
+    reactor_timer.stop();
     let _=commands.send(Command::Shutdown);
     result
 }
