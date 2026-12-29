@@ -130,6 +130,7 @@ export component MainWindow inherits Window {
     callback delete-chat();
     callback rename-chat(string);
     VerticalLayout {
+        x: 0px; y: 0px; width: root.width; height: root.height;
         padding: root.compact ? 8px : 16px; spacing: root.compact ? 6px : 10px;
         HorizontalLayout {
             spacing: 10px;
