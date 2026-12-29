@@ -121,8 +121,7 @@ fn main() {
             let _ = input_tx.send(text.trim().to_string());
         }
     }
-    let _ = input_tx.send("quit".into());
-    if gui_mode { let _ = input_tx.send("\\0shutdown".into()); }
+    let _ = input_tx.send(if gui_mode { "\\0shutdown" } else { "quit" }.into());
     let _ = body_thread.join();
 }
 
