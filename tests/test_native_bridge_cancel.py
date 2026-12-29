@@ -66,6 +66,15 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(languages, ["auto", "hi", "auto"])
         self.assertIn(("error", {"text":"Unsupported speech language"}), events)
 
+    def test_settings_reports_both_audio_devices(self):
+        from config.settings import Settings
+        events = []
+        with patch.object(Settings, "VOICE_INPUT_DEVICE", 2), patch.object(Settings, "VOICE_OUTPUT_DEVICE", 5), patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
+            bridge.main(Assistant(), [json.dumps({"type": "get_settings"})])
+        settings = next(fields for kind, fields in events if kind == "settings")
+        self.assertEqual(settings["input_device"], 2)
+        self.assertEqual(settings["output_device"], 5)
+
     def test_memory_snapshot_is_explicit_and_read_only(self):
         class Memory:
             def __init__(self):
