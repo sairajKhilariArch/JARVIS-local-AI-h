@@ -37,8 +37,8 @@ fn spawn_body() -> Result<Child, String> {
 }
 pub fn current_generation(active:u64,incoming:u64)->bool{active==incoming && incoming!=0}
 fn scoped(tx:&mpsc::Sender<Event>, generation:u64, event:Event){let _=tx.send(Event::Scoped(generation,Box::new(event)));}
-fn reader(
-    stdout: std::process::ChildStdout, writer: Writer, tx: mpsc::Sender<Event>,
+fn reader<R: std::io::Read, W: Write>(
+    stdout: R, writer: Arc<Mutex<W>>, tx: mpsc::Sender<Event>,
     ready: Arc<AtomicBool>, busy: Arc<AtomicBool>, generation:u64,
 ) {
     for line in BufReader::new(stdout).lines() {
@@ -149,6 +149,45 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn protocol_stream_preserves_text_and_terminal_events() {
+        let input = [
+            r#"{"type":"ready"}"#,
+            r#"{"type":"text_delta","text":"Hello"}"#,
+            r#"{"type":"text_replace","text":"Hello world"}"#,
+            r#"{"type":"speak","text":"Hello world"}"#,
+            r#"{"type":"turn_done","cancelled":false}"#,
+        ].join("\n");
+        let (tx, rx) = mpsc::channel();
+        let ready = Arc::new(AtomicBool::new(false));
+        let busy = Arc::new(AtomicBool::new(true));
+        reader(input.as_bytes(), Arc::new(Mutex::new(Vec::<u8>::new())),
+               tx, ready.clone(), busy.clone(), 9);
+        let events: Vec<_> = rx.try_iter().filter_map(|event| match event {
+            Event::Scoped(9, inner) => Some(*inner), _ => None
+        }).collect();
+        assert!(matches!(&events[0], Event::Ready));
+        assert!(events.iter().any(|e| matches!(e, Event::Delta(t) if t == "Hello")));
+        assert!(events.iter().any(|e| matches!(e, Event::Replace(t) if t == "Hello world")));
+        assert!(events.iter().any(|e| matches!(e, Event::Reply(t) if t == "Hello world")));
+        assert!(events.iter().any(|e| matches!(e, Event::Done)));
+        assert!(matches!(events.last(), Some(Event::Disconnected)));
+        assert!(!ready.load(Ordering::SeqCst));
+        assert!(!busy.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn cancelled_stream_does_not_emit_done() {
+        let input = concat!(r#"{"type":"turn_done","cancelled":true}"#, "\n");
+        let (tx, rx) = mpsc::channel();
+        reader(input.as_bytes(), Arc::new(Mutex::new(Vec::<u8>::new())),
+               tx, Arc::new(AtomicBool::new(false)),
+               Arc::new(AtomicBool::new(true)), 4);
+        let events: Vec<_> = rx.try_iter().collect();
+        assert!(events.iter().any(|e| matches!(e, Event::Scoped(4, inner) if matches!(inner.as_ref(), Event::Cancelled))));
+        assert!(!events.iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(inner.as_ref(), Event::Done))));
+    }
+
     #[test]
     fn reads_protocol_fields_without_panicking() {
         let v = json!({"type":"speak","text":"hello"});
