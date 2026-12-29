@@ -74,6 +74,8 @@ def main(assistant=None, commands=None):
             if not isinstance(command, dict):
                 raise ValueError("Command must be a JSON object")
             kind = command.get("type")
+            if not isinstance(kind, str) or not kind:
+                raise ValueError("Command type must be a non-empty string")
             if kind == "reset_conversation":
                 if not executor_lock.acquire(blocking=False):
                     emit("error", text="Assistant busy")
