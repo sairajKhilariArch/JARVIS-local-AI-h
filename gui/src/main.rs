@@ -84,6 +84,7 @@ fn main()->Result<(),slint::PlatformError>{
     let (commands,events)=bridge::start();
     let connect=commands.clone();let state=session.clone();let weak=ui.as_weak();let a=activity.clone();ui.on_connect(move||{if let Some(ui)=weak.upgrade(){let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if *state==Session::Disconnected{*state=state.connect();apply_session(&ui,*state);log_activity(&ui,&a,"Connection requested");ui.set_status("Connecting…".into());if connect.send(Command::Connect).is_err(){*state=state.disconnect();apply_session(&ui,*state);ui.set_status("Connection queue closed".into());}}}});
     let workspace_for_send=workspace.clone();let weak=ui.as_weak();let send=commands.clone();let state=session.clone();let pending_send=pending.clone();let accepted_send=accepted.clone();
+    let speech=commands.clone();ui.on_voice_output(move|text|{if !text.trim().is_empty(){let _=speech.send(Command::VoiceOutput(text.to_string()));}});
     let voice=commands.clone();ui.on_voice_input(move||{let _=voice.send(Command::VoiceInput);});
     let finish=commands.clone();ui.on_microphone_finish(move||{let _=finish.send(Command::MicrophoneFinish);});
     let mic_cancel=commands.clone();ui.on_microphone_cancel(move||{let _=mic_cancel.send(Command::MicrophoneCancel);});
