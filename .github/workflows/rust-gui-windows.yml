@@ -1,0 +1,28 @@
+name: Rust GUI Windows
+on:
+  pull_request:
+    paths:
+      - 'gui/**'
+      - 'body/**'
+      - '.github/workflows/rust-gui-windows.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'gui/**'
+      - 'body/**'
+      - '.github/workflows/rust-gui-windows.yml'
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: GUI tests
+        run: cargo test --manifest-path gui/Cargo.toml
+      - name: GUI release build
+        run: cargo build --release --manifest-path gui/Cargo.toml
+      - name: Body debug build
+        run: cargo build --manifest-path body/Cargo.toml
