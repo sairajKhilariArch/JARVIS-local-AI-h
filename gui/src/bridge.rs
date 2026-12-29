@@ -11,7 +11,7 @@ use std::{
 };
 
 pub enum Command { Connect, Text(String), Shutdown }
-pub enum Event { Status(String), Reply(String), Delta(String), Accepted(String), Rejected(String, String), Done, Disconnected }
+pub enum Event { Status(String), Reply(String), Delta(String), Accepted(String), Rejected(String, String), Done, Disconnected, Ready }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -47,7 +47,7 @@ fn reader(
         // Serialize backend events with submission acknowledgement.
         let _guard = match writer.lock() { Ok(g) => g, Err(_) => break };
         match kind(&value) {
-            "ready" => { ready.store(true, Ordering::SeqCst); emit(&tx, "Body ready — text preview, tools disabled"); }
+            "ready" => { ready.store(true, Ordering::SeqCst); let _ = tx.send(Event::Ready); emit(&tx, "Body ready — text preview, tools disabled"); }
             "status" => emit(&tx, field(&value, "text")),
             "text_delta" => { let _ = tx.send(Event::Delta(field(&value, "text").to_owned())); }
             "speak" => { let _ = tx.send(Event::Reply(field(&value, "text").to_owned())); }
