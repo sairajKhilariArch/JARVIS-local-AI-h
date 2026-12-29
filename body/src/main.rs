@@ -327,13 +327,13 @@ fn handle_brain_message(
     match message_type {
         "speak" => {
             let text = field(message, "text");
-            messages.push_front(&format!("JARVIS: {text}"));
+            messages.push_front(format!("JARVIS: {text}"));
             if gui_mode { gui_event("speak", text); } else { tts::speak(text, config); }
             logger.log(task_id, "speak", json!({"result": text}));
         }
         "status" => {
             let text = field(message, "text");
-            messages.push_front(&format!("[status] {text}"));
+            messages.push_front(format!("[status] {text}"));
             if gui_mode { gui_event("status", text); }
             logger.log(task_id, "status", json!({"result": text}));
         }
@@ -356,7 +356,7 @@ fn handle_brain_message(
             }
             if tool == "close_app" {
                 let name = field(&args, "name").to_string();
-                messages.push_front(&format!("Close {name}? yes/no"));
+                messages.push_front(format!("Close {name}? yes/no"));
                 *pending_confirm = Some((call_id.to_string(), name, task.clone()));
                 return;
             }
