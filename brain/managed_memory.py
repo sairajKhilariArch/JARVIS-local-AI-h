@@ -2,6 +2,7 @@
 import os
 import sqlite3
 from pathlib import Path
+from contextlib import contextmanager
 
 def database_path():
     root = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "state")
@@ -11,12 +12,17 @@ class MemoryStore:
     def __init__(self, path=None):
         self.path = Path(path or database_path())
 
+    @contextmanager
     def connect(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(self.path, timeout=5)
-        db.execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, text TEXT NOT NULL)")
-        db.execute("CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value INTEGER NOT NULL)")
-        return db
+        try:
+            with db:
+                db.execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, text TEXT NOT NULL)")
+                db.execute("CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value INTEGER NOT NULL)")
+                yield db
+        finally:
+            db.close()
 
     def list(self, query=""):
         if not isinstance(query, str) or len(query) > 200:
