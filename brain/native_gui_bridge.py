@@ -191,7 +191,11 @@ def main(assistant=None, commands=None):
             if kind == "list_audio_devices":
                 try:
                     import sounddevice as sd
-                    emit("audio_device_list", devices=enumerate_audio_devices(sd))
+                    devices = enumerate_audio_devices(sd)
+                    input_device, output_device = restore_audio_settings(sd)
+                    Settings.VOICE_INPUT_DEVICE, Settings.VOICE_OUTPUT_DEVICE = input_device, output_device
+                    emit("audio_device_list", devices=devices)
+                    emit("audio_devices", input_device=input_device, output_device=output_device)
                 except Exception:
                     emit("error", text="Audio device enumeration failed")
                 continue
