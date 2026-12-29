@@ -66,3 +66,10 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Diagnostics are bounded to 100 entries and must not contain prompt or assistant text.
 - Disconnect during a response and verify the incomplete assistant reply is discarded and pending input can be retried.
 - Run Rust tests and Windows CI before merging.
+
+## Reconnect isolation
+
+- Connect, terminate the Body during a request, then reconnect immediately.
+- Verify late events from the previous Body cannot clear the new session or commit an old reply.
+- Repeat reconnect several times and verify only the latest process updates the GUI.
+- Automated generation tests cover identity comparison and event envelope; Windows process-race testing remains required.
