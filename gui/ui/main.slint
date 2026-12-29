@@ -1,5 +1,5 @@
 import { Button, LineEdit, ScrollView } from "std-widgets.slint";
-export struct ChatMessage { role: string, content: string }
+export struct ChatMessage { role: string, content: string, display: string }
 
 global Palette {
     out property <color> background: #07121d;
@@ -12,6 +12,7 @@ global Palette {
 }
 component MessageBubble inherits Rectangle {
     in property <ChatMessage> message;
+    callback copy(string);
     background: message.role == "YOU" ? Palette.user : Palette.panel;
     border-radius: 8px;
     border-width: 1px;
@@ -20,7 +21,11 @@ component MessageBubble inherits Rectangle {
         padding: 12px;
         spacing: 6px;
         Text { text: message.role; color: Palette.accent; font-size: 12px; }
-        Text { text: message.content; color: Palette.text; wrap: word-wrap; }
+        Text { text: message.display; color: Palette.text; wrap: word-wrap; }
+        HorizontalLayout {
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: "Copy"; accessible-label: "Copy message"; clicked => { root.copy(root.message.content); } }
+        }
     }
 }
 export component MainWindow inherits Window {
@@ -38,6 +43,7 @@ export component MainWindow inherits Window {
     in-out property <string> title-draft;
     callback connect();
     callback send(string);
+    callback copy-text(string);
     callback new-chat();
     callback select-chat(int);
     callback delete-chat();
@@ -96,7 +102,7 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             alignment: start; spacing: 8px;
                             if root.messages.length == 0: Text { text: "Start a local conversation."; color: Palette.muted; }
-                            for message in root.messages: MessageBubble { message: message; }
+                            for message in root.messages: MessageBubble { message: message; copy(text) => { root.copy-text(text); } }
                         }
                     }
                     if root.page != "Chat": Rectangle {
