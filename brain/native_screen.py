@@ -83,6 +83,8 @@ class NativeScreen:
             raise ValueError("Control characters are not allowed")
         if "amount" in args and not -100 <= args["amount"] <= 100:
             raise ValueError("Scroll amount exceeds limit")
+        if action == "file_rename" and (args["name"] in {".", ".."} or "/" in args["name"] or chr(92) in args["name"]):
+            raise ValueError("Rename target must be a file name")
         token = secrets.token_urlsafe(24)
         self.pending.clear()
         self.pending[token] = (action, dict(args))
