@@ -23,6 +23,18 @@ export component HudButton inherits Rectangle {
     preferred-height: 34px;
     accessible-role: button;
     accessible-label: root.text;
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if root.enabled && (event.text == "\\n" || event.text == " ") {
+                root.clicked();
+                accept
+            } else {
+                reject
+            }
+        }
+    }
     label := Text {
         text: root.text;
         color: root.enabled ? Palette.text : Palette.muted;
