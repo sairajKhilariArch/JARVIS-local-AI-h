@@ -98,7 +98,8 @@ export component MainWindow inherits Window {
                 width: 190px; background: Palette.panel; border-radius: 8px;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
-                    Text { text: "CONVERSATIONS"; color: Palette.muted; font-size: 12px; }
+                    Text { text: "CONVERSATIONS"; color: Palette.accent; font-size: 12px; font-weight: 700; }
+                    Text { text: root.chat-titles.length + " local sessions"; color: Palette.muted; font-size: 10px; }
                     HudButton { text: "+ New chat"; accessible-label: "Create conversation"; enabled: !root.locked; clicked => { root.confirm-delete = false; root.new-chat(); } }
                     LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } }
                     ScrollView {
@@ -112,10 +113,13 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
+                    Rectangle { height: 1px; background: Palette.border; }
+                    Text { text: "SESSION ACTIONS"; color: Palette.muted; font-size: 10px; font-weight: 700; }
                     HudButton { text: "Copy conversation"; clicked => { root.copy-conversation(); } }
                     LineEdit { text <=> root.title-draft; placeholder-text: "Rename current chat"; }
                     HudButton { text: "Rename"; enabled: !root.locked && root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; } }
-                    HudButton { text: root.confirm-delete ? "Confirm delete" : "Delete current"; accessible-label: "Delete selected conversation"; enabled: !root.locked; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; } else { root.confirm-delete = true; } } }
+                    if root.confirm-delete: HudButton { text: "Cancel deletion"; clicked => { root.confirm-delete = false; } }
+                    HudButton { text: root.confirm-delete ? "Confirm permanent delete" : "Delete current"; accessible-label: "Delete selected conversation"; enabled: !root.locked; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; } else { root.confirm-delete = true; } } }
                 }
             }
             Rectangle {
