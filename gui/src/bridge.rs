@@ -212,6 +212,15 @@ mod tests {
         assert!(rx.try_iter().any(|e| matches!(e,Event::Scoped(12,inner) if matches!(inner.as_ref(),Event::VoiceTranscript(t) if t=="नमस्ते"))));
     }
     #[test]
+    fn voice_done_is_distinct_from_text_completion(){
+        let data=concat!(r#"{"type":"ready","protocol_version":1}"#, "\n", r#"{"type":"voice_done","operation":"speech"}"#);
+        let(tx,rx)=mpsc::channel();
+        reader(data.as_bytes(),Arc::new(Mutex::new(Vec::<u8>::new())),tx,Arc::new(AtomicBool::new(false)),Arc::new(AtomicBool::new(false)),13);
+        let events:Vec<_>=rx.try_iter().collect();
+        assert!(events.iter().any(|e|matches!(e,Event::Scoped(_,inner) if matches!(inner.as_ref(),Event::VoiceDone))));
+        assert!(!events.iter().any(|e|matches!(e,Event::Scoped(_,inner) if matches!(inner.as_ref(),Event::Done))));
+    }
+    #[test]
     fn duplicate_ready_emits_once() {
         let line = br#"{"type":"ready","protocol_version":1}"#;
         let data = [line.as_slice(), b"\n", line.as_slice(), b"\n"].concat();
