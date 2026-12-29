@@ -54,6 +54,8 @@ export component HudWindow inherits Window {
     in property <bool> busy;
     in property <bool> phase;
     callback dismiss();
+    callback connect();
+    in property <bool> locked;
     VerticalLayout {
         padding: 12px; spacing: 8px;
         HorizontalLayout {
@@ -64,6 +66,7 @@ export component HudWindow inherits Window {
                 Text { text: root.busy ? "PROCESSING" : root.ready ? "ONLINE" : "OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; }
             }
             Rectangle { horizontal-stretch: 1; }
+            HudButton { text: "Connect"; enabled: !root.locked && !root.ready; clicked => { root.connect(); } }
             HudButton { text: "Hide"; clicked => { root.dismiss(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
