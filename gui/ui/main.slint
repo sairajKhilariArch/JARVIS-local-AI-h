@@ -118,6 +118,7 @@ export component MainWindow inherits Window {
     callback refresh-memory();
     callback manage-memory(string,string,string,int);
     in-out property <string> managed-rows: "";
+    in-out property <bool> memory-enabled: false;
     in-out property <string> memory-token: "";
     in-out property <string> memory-confirmation: "";
     callback refresh-audio-devices();
@@ -267,6 +268,7 @@ export component MainWindow inherits Window {
                         ComboBox { model: root.audio-output-names; current-index <=> root.audio-output-row; }
                         HudButton { text: "Apply audio devices"; enabled: root.ready && root.audio-input-row < root.audio-input-ids.length && root.audio-output-row < root.audio-output-ids.length; clicked => { root.select-audio-devices(root.audio-input-ids[root.audio-input-row],root.audio-output-ids[root.audio-output-row]); } }
                         HudButton { text: root.ready ? "Refresh audio devices (" + root.audio-device-count + ")" : "Refresh audio devices"; enabled: root.ready; clicked => { root.refresh-audio-devices(); } }
+                        HudButton { text: root.memory-enabled ? "Disable managed memory" : "Enable managed memory"; clicked => { root.manage-memory("privacy", "", "", root.memory-enabled ? 0 : 1); } }
                         HorizontalLayout { input := LineEdit { placeholder-text: "Search or memory text"; } id-input := SpinBox { minimum: 0; maximum: 1000000; } }
                         HorizontalLayout {
                             HudButton { text: "Search"; clicked => { root.manage-memory("list", input.text, "", 0); } }
