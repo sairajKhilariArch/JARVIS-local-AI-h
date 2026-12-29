@@ -106,3 +106,12 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Verify empty state, streaming draft, long text wrapping and narrow window layout.
 - Verify multiline input, send button, offline and processing labels.
 - No edit, regenerate, delete-message, feedback or timestamp functionality is added here.
+
+## Workspace navigation
+
+- Verify all six navigation buttons switch to their corresponding pages.
+- Verify selected workspace indicator updates on every switch.
+- Verify switching pages clears pending delete confirmation and rename draft.
+- Verify chat selection, search, rename, copy and delete remain functional.
+- Verify keyboard activation of navigation buttons and layout at minimum width.
+- Code, Saarthi and Approvals remain placeholders; this change only reorganizes navigation.
