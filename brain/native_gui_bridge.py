@@ -67,6 +67,27 @@ def main():
                 stop.set()
                 emit("status", text="Cancelling")
                 continue
+            if kind == "voice_output":
+                text = command.get("text")
+                if not isinstance(text, str) or not text.strip():
+                    emit("error", text="Empty speech text")
+                    continue
+                if not executor_lock.acquire(blocking=False):
+                    emit("error", text="Assistant busy")
+                    continue
+                stop.clear()
+                def speak_text(text=text):
+                    try:
+                        from voice.speaker import Speaker
+                        emit("status", text="Speaking")
+                        Speaker().speak(text)
+                    except Exception as exc:
+                        emit("error", text=str(exc))
+                    finally:
+                        executor_lock.release()
+                worker = threading.Thread(target=speak_text, daemon=True)
+                worker.start()
+                continue
             if kind == "voice_input":
                 if not executor_lock.acquire(blocking=False):
                     emit("error", text="Assistant busy")
