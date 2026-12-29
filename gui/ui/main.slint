@@ -116,6 +116,9 @@ export component MainWindow inherits Window {
     callback continuous-voice-stop();
     in-out property <string> memory-text: "";
     callback refresh-saarthi();
+    callback saarthi-action(string,string,string,string);
+    in-out property <string> saarthi-token: "";
+    in-out property <string> saarthi-preview: "";
     in-out property <string> saarthi-status: "Not checked";
     callback refresh-memory();
     callback manage-memory(string,string,string,int);
@@ -284,6 +287,23 @@ export component MainWindow inherits Window {
                             HudButton { text: "Cancel"; clicked => { root.manage-memory("cancel", "", "", 0); root.memory-token = ""; } }
                         }
                         Text { text: root.managed-rows; wrap: word-wrap; }
+                        HorizontalLayout { sa-id := LineEdit { placeholder-text: "Project / run ID"; } sa-text := LineEdit { placeholder-text: "Project name / coding task"; } }
+                        HorizontalLayout {
+                            HudButton { text: "Projects"; clicked => { root.saarthi-action("projects","","",""); } }
+                            HudButton { text: "Create"; clicked => { root.saarthi-action("create","",sa-text.text,""); } }
+                            HudButton { text: "Activate"; clicked => { root.saarthi-action("activate",sa-id.text,"",""); } }
+                        }
+                        HorizontalLayout {
+                            HudButton { text: "Submit task"; clicked => { root.saarthi-action("submit",sa-id.text,sa-text.text,""); } }
+                            HudButton { text: "Recent runs"; clicked => { root.saarthi-action("runs","","",""); } }
+                            HudButton { text: "Run details"; clicked => { root.saarthi-action("run",sa-id.text,"",""); } }
+                            HudButton { text: "Cancel run"; clicked => { root.saarthi-action("cancel",sa-id.text,"",""); } }
+                        }
+                        if root.saarthi-token != "" : HorizontalLayout {
+                            Text { text: root.saarthi-preview; wrap: word-wrap; }
+                            HudButton { text: "Confirm"; clicked => { root.saarthi-action("confirm","","",root.saarthi-token); root.saarthi-token = ""; } }
+                            HudButton { text: "Reject"; clicked => { root.saarthi-action("reject","","",""); root.saarthi-token = ""; } }
+                        }
                         HudButton { text: "Check Saarthi connection"; clicked => { root.refresh-saarthi(); } }
                         Text { text: root.saarthi-status; wrap: word-wrap; }
                         HudButton { text: "Read local memory"; enabled: root.ready; clicked => { root.refresh-memory(); } }
