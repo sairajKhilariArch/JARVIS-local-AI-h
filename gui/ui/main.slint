@@ -110,6 +110,7 @@ export component MainWindow inherits Window {
     callback cancel();
     in-out property <string> voice-state: "idle";
     in-out property <bool> auto-speak: false;
+    callback save-auto-speak(bool);
     callback voice-input();
     callback voice-output(string);
     callback microphone-finish();
@@ -264,7 +265,7 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 spacing: 8px;
                                 HorizontalLayout {
-                                    HudButton { text: root.auto-speak ? "Auto voice: On" : "Auto voice: Off"; clicked => { root.auto-speak = !root.auto-speak; } }
+                                    HudButton { text: root.auto-speak ? "Auto voice: On" : "Auto voice: Off"; clicked => { root.auto-speak = !root.auto-speak; root.save-auto-speak(root.auto-speak); } }
                                     HudButton { text: "Speak draft"; enabled: root.ready && !root.locked && root.voice-state == "idle" && root.prompt != ""; clicked => { root.voice-output(root.prompt); } }
                                     HudButton { text: root.voice-state == "idle" ? "Mic" : "Mic busy"; enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.voice-input(); } }
                                     HudButton { text: "Stop mic"; enabled: root.voice-state == "listening"; clicked => { root.microphone-finish(); } }
