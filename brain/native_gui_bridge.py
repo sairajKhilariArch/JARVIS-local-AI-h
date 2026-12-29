@@ -283,6 +283,8 @@ def main(assistant=None, commands=None):
     stop.set()
     if worker:
         worker.join(timeout=2)
+        if worker.is_alive():
+            emit("status", text="Backend worker did not stop within shutdown timeout")
 
 if __name__ == "__main__":
     main()
