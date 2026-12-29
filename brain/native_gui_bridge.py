@@ -13,14 +13,16 @@ from brain.legacy_bootstrap import install
 install()
 
 _lock = threading.Lock()
+_protocol_stdout = sys.stdout
 def emit(kind, **fields):
     with _lock:
-        sys.stdout.write(json.dumps({"type": kind, **fields}, ensure_ascii=False) + "\n")
-        sys.stdout.flush()
+        _protocol_stdout.write(json.dumps({"type": kind, **fields}, ensure_ascii=False) + "\n")
+        _protocol_stdout.flush()
 
 def main():
-    from app.assistant import JarvisAssistant
-    assistant = JarvisAssistant()
+    sys.stdout = sys.stderr
+    from app.assistant import JARVIS
+    assistant = JARVIS()
     executor_lock = threading.Lock()
     stop = threading.Event()
     def run(text):
