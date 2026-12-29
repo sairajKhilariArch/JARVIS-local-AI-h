@@ -63,6 +63,7 @@ fn main() {
         Ok(config) => config,
         Err(error) => {
             eprintln!("body: {error}");
+            if gui_mode { gui_event("error", &error.to_string()); }
             return;
         }
     };
@@ -75,6 +76,7 @@ fn main() {
 
     if let Some(error) = start_error {
         eprintln!("body: brain is down: {error}");
+        if gui_mode { gui_event("error", &format!("Brain unavailable: {error}")); }
     } else {
         if gui_mode { gui_event("ready", "Body connected — preview"); } else { println!("JARVIS body ready. Type messages and send via IPC."); }
     }
@@ -109,7 +111,7 @@ fn main() {
         };
         if gui_mode {
             match serde_json::from_str::<Value>(&text) {
-                Ok(v) if v["type"] == "shutdown" => { let _ = input_tx.send("quit".into()); break; }
+                Ok(v) if v["type"] == "shutdown" => { let _ = input_tx.send("\\0shutdown".into()); break; }
                 Ok(v) if v["type"] == "user_text" => {
                     if let Some(t) = v["text"].as_str() { let _ = input_tx.send(t.to_string()); }
                 }
@@ -206,6 +208,7 @@ fn run_body_loop(
         }
 
         while let Ok(line) = input_rx.try_recv() {
+            if line == "\\0shutdown" { supervisor.stop(); return; }
             let text = line.trim().to_string();
             if text.is_empty() {
                 continue;
