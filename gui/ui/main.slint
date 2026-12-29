@@ -115,6 +115,9 @@ export component MainWindow inherits Window {
     callback interrupt-speech();
     callback continuous-voice-stop();
     in-out property <string> memory-text: "";
+    callback computer-action(string,string,string,bool);
+    in-out property <string> computer-token: "";
+    in-out property <string> computer-preview: "";
     callback read-screen();
     callback screen-action(string,string,string);
     in-out property <string> screen-result: "No screen captured";
@@ -194,6 +197,13 @@ export component MainWindow inherits Window {
                         HudButton { text: "Analyze image"; clicked => { root.screen-action("vision_image",image-path.text,image-question.text); } }
                         HudButton { text: "Analyze screen"; clicked => { root.screen-action("vision_screen","",image-question.text); } }
                         HudButton { text: "Installed apps"; clicked => { root.screen-action("list_applications","",""); } }
+                    }
+                    HorizontalLayout { control-op := LineEdit { placeholder-text: "Action: website, window_focus, mouse_move, keyboard_type, file_list..."; } control-args := LineEdit { placeholder-text: "Arguments JSON"; } }
+                    HudButton { text: "Review computer action"; clicked => { root.computer-action("prepare",control-op.text,control-args.text,false); } }
+                    if root.computer-token != "" : HorizontalLayout {
+                        Text { text: root.computer-preview; wrap: word-wrap; }
+                        HudButton { text: "Confirm"; clicked => { root.computer-action("resolve","",root.computer-token,true); root.computer-token = ""; } }
+                        HudButton { text: "Reject"; clicked => { root.computer-action("resolve","",root.computer-token,false); root.computer-token = ""; } }
                     }
                     HudButton { text: "Read current screen (local OCR)"; clicked => { root.read-screen(); } }
                     Text { text: root.screen-result; wrap: word-wrap; }
