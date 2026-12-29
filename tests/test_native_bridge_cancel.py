@@ -68,13 +68,13 @@ class BridgeTests(unittest.TestCase):
 
     def test_memory_preview_sanitizes_and_marks_truncation(self):
         assistant = Assistant()
-        assistant.memory = type("Memory", (), {"list_all": lambda self: "a\\x1b\\x00" + "x" * 17000})()
+        assistant.memory = type("Memory", (), {"list_all": lambda self: "a\x1b\x00" + "x" * 17000})()
         events = []
         with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
             bridge.main(assistant, [json.dumps({"type": "get_memory"})])
         text = next(fields["text"] for kind, fields in events if kind == "memory_snapshot")
-        self.assertNotIn("\\x1b", text)
-        self.assertNotIn("\\x00", text)
+        self.assertNotIn("\x1b", text)
+        self.assertNotIn("\x00", text)
         self.assertTrue(text.endswith("[Preview truncated]"))
         self.assertLessEqual(len(text), 16000)
 
