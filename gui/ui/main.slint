@@ -1,0 +1,58 @@
+import { Button, LineEdit } from "std-widgets.slint";
+
+export component MainWindow inherits Window {
+    title: "J.A.R.V.I.S. | Local AI";
+    width: 1100px;
+    height: 720px;
+    min-width: 720px;
+    min-height: 480px;
+    background: #07121d;
+    in-out property <string> status: "Interface prototype — backend not connected";
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 14px;
+            Rectangle {
+                width: 54px;
+                height: 54px;
+                border-radius: 27px;
+                border-width: 3px;
+                border-color: #36d9ff;
+                background: #0b3445;
+                Text {
+                    text: "J";
+                    color: #75eaff;
+                    font-size: 26px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            VerticalLayout {
+                spacing: 2px;
+                Text { text: "J.A.R.V.I.S."; color: #75eaff; font-size: 25px; }
+                Text { text: "LOCAL AI INTERFACE"; color: #83a9ba; font-size: 13px; }
+            }
+        }
+        Rectangle {
+            background: #0b1d2b;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: #24546a;
+            VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                Text { text: "SYSTEM INITIALIZATION"; color: #75eaff; font-size: 18px; }
+                Text { text: root.status; color: #b8d2df; wrap: word-wrap; }
+                Text {
+                    text: "The existing Python brain and Rust body remain unchanged. Chat, voice, tools, settings and Saarthi integration are not yet connected in this prototype.";
+                    color: #83a9ba;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        Rectangle { vertical-stretch: 1; }
+        Text { text: "DEVELOPMENT BUILD • LOCAL-FIRST"; color: #83a9ba; font-size: 12px; }
+    }
+}
