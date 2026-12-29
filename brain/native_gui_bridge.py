@@ -59,7 +59,7 @@ def main(assistant=None, commands=None):
         finally:
             emit("turn_done", cancelled=stop.is_set())
             executor_lock.release()
-    emit("ready")
+    emit("ready", protocol_version=1)
     worker = None
     for line in commands:
         try:
