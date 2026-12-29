@@ -84,6 +84,7 @@ fn main()->Result<(),slint::PlatformError>{
     ui.on_copy_conversation(move||{if let Some(ui)=weak.upgrade(){let w=w.lock().unwrap_or_else(|p|p.into_inner());match arboard::Clipboard::new().and_then(|mut c|c.set_text(w.export_selected())){Ok(())=>ui.set_status("Conversation Markdown copied".into()),Err(e)=>ui.set_status(format!("Clipboard failed: {e}").into())}}});
     let (commands,events)=bridge::start();
     let privacy_commands=commands.clone();ui.on_refresh_memory(move||{let _=privacy_commands.send(Command::ManageMemory("privacy_status".into(),"".into(),"".into(),0));});
+    let vision_commands=commands.clone();ui.on_screen_action(move|action,path,question|{let _=vision_commands.send(Command::ScreenAction(action.to_string(),path.to_string(),question.to_string()));});
     let screen_commands=commands.clone();ui.on_read_screen(move||{let _=screen_commands.send(Command::ScreenRead);});
     let saarthi_actions=commands.clone();ui.on_saarthi_action(move|action,id,text,token|{let _=saarthi_actions.send(Command::SaarthiAction(action.to_string(),id.to_string(),text.to_string(),token.to_string()));});
     let saarthi_commands=commands.clone();ui.on_refresh_saarthi(move||{let _=saarthi_commands.send(Command::SaarthiStatus);});
