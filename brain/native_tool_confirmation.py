@@ -27,7 +27,7 @@ class ConfirmationBroker:
             call = self._pending.pop(token, None)
         if call is None:
             raise ValueError("Unknown or expired confirmation")
-        if not approved:
+        if approved is not True:
             return None
         return self.executor.execute(*call, confirmed=True)
 
