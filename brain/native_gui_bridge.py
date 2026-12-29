@@ -244,6 +244,12 @@ def main(assistant=None, commands=None):
                     pending_memory.clear()
                     emit("error", text="Managed memory request failed")
                 continue
+            if kind == "saarthi_action":
+                try:
+                    emit("saarthi_result", data=saarthi.execute(command.get("action"), command.get("payload", {})))
+                except Exception:
+                    emit("saarthi_result", data={"error": "Saarthi operation failed; check connection and input"})
+                continue
             if kind == "saarthi_status":
                 try:
                     emit("saarthi_result", data=saarthi.status())
