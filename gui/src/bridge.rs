@@ -12,9 +12,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub enum Command { Connect, GetSettings, GetMemory, SetSpeechLanguage(String), ResolveApproval(String, bool), Text(String),
+pub enum Command { Connect, GetSettings, GetMemory, ListAudioDevices, SetSpeechLanguage(String), ResolveApproval(String, bool), Text(String),
     TextWithSpeech(String), Cancel, VoiceInput, VoiceOutput(String), MicrophoneFinish, MicrophoneCancel, Shutdown }
-pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), VoiceDone, SpeechLanguage(String), Memory(String), Approval(String, String, String), ApprovalCleared, Done, Cancelled, Failed }
+pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), VoiceDone, SpeechLanguage(String), Memory(String), AudioDevices(Vec<(i64,String,bool,bool)>), Approval(String, String, String), ApprovalCleared, Done, Cancelled, Failed }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -62,6 +62,14 @@ fn reader<R: std::io::Read, W: Write>(
             "voice_done" => scoped(&tx,generation,Event::VoiceDone),
             "approval_requested" => scoped(&tx,generation,Event::Approval(field(&value,"token").into(),field(&value,"tool").into(),field(&value,"message").into())),
             "approval_cleared" => scoped(&tx,generation,Event::ApprovalCleared),
+            "audio_device_list" => {
+                let devices=value.get("devices").and_then(Value::as_array).map(|items|items.iter().filter_map(|item|{
+                    let index=item.get("index")?.as_i64()?;
+                    if index<0{return None;}
+                    Some((index,field(item,"name").to_owned(),item.get("input").and_then(Value::as_bool).unwrap_or(false),item.get("output").and_then(Value::as_bool).unwrap_or(false)))
+                }).collect()).unwrap_or_default();
+                scoped(&tx,generation,Event::AudioDevices(devices));
+            },
             "memory_snapshot" => scoped(&tx,generation,Event::Memory(field(&value,"text").into())),
             "settings" => { let language=field(&value,"speech_language"); if matches!(language,"auto"|"en"|"hi"|"mr"){scoped(&tx,generation,Event::SpeechLanguage(language.into()));} },
             "voice_transcript" => scoped(&tx,generation,Event::VoiceTranscript(field(&value,"text").to_owned())),
@@ -90,10 +98,10 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                     } else {emit(&event_tx,"Not connected");}
                 },
                 Command::Shutdown => break,
-                Command::GetSettings | Command::GetMemory | Command::SetSpeechLanguage(_) | Command::ResolveApproval(_,_) => {
+                Command::GetSettings | Command::GetMemory | Command::ListAudioDevices | Command::SetSpeechLanguage(_) | Command::ResolveApproval(_,_) => {
                     if let Some((_,writer,ready,_))=&session {
                         if !ready.load(Ordering::SeqCst){emit(&event_tx,"Connect before changing speech language");continue;}
-                        let msg=match command {Command::GetSettings=>json!({"type":"get_settings"}),Command::GetMemory=>json!({"type":"get_memory"}),Command::ResolveApproval(token,approved)=>json!({"type":"resolve_approval","token":token,"approved":approved}),Command::SetSpeechLanguage(language)=>{if !matches!(language.as_str(),"auto"|"en"|"hi"|"mr"){emit(&event_tx,"Unsupported speech language");continue;}json!({"type":"set_speech_language","language":language})},_=>unreachable!()};
+                        let msg=match command {Command::GetSettings=>json!({"type":"get_settings"}),Command::GetMemory=>json!({"type":"get_memory"}),Command::ListAudioDevices=>json!({"type":"list_audio_devices"}),Command::ResolveApproval(token,approved)=>json!({"type":"resolve_approval","token":token,"approved":approved}),Command::SetSpeechLanguage(language)=>{if !matches!(language.as_str(),"auto"|"en"|"hi"|"mr"){emit(&event_tx,"Unsupported speech language");continue;}json!({"type":"set_speech_language","language":language})},_=>unreachable!()};
                         if let Ok(mut out)=writer.lock(){if let Err(e)=writeln!(out,"{msg}").and_then(|_|out.flush()){emit(&event_tx,format!("Settings send failed: {e}"));}}
                     } else {emit(&event_tx,"Not connected");}
                 },
