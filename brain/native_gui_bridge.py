@@ -47,7 +47,7 @@ def main(assistant=None, commands=None):
                     if full == previous:
                         return
                     if full.startswith(previous):
-                        emit("text_delta", text=full[len(previous):])
+                        emit("text_delta", text=full[len(previous):], offset=len(previous))
                     else:
                         emit("text_replace", text=full)
                     previous = full
