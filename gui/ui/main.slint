@@ -68,7 +68,7 @@ export component MainWindow inherits Window {
             VerticalLayout {
                 spacing: 0px;
                 Text { text: "J.A.R.V.I.S."; color: Palette.text; font-size: 22px; font-weight: 700; }
-                Text { text: "LOCAL COMMAND INTERFACE / RUST PREVIEW"; color: Palette.muted; font-size: 10px; }
+                Text { text: root.width < 900px ? "LOCAL / RUST PREVIEW" : "LOCAL COMMAND INTERFACE / RUST PREVIEW"; color: Palette.muted; font-size: 10px; }
             }
             Rectangle { horizontal-stretch: 1; }
             Text { text: root.busy ? "LOCAL • PROCESSING" : root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; font-size: 12px; font-weight: 700; }
@@ -78,7 +78,7 @@ export component MainWindow inherits Window {
         HorizontalLayout {
             spacing: 10px;
             Rectangle {
-                width: 145px; background: Palette.panel; border-radius: 2px;
+                width: root.width < 900px ? 115px : 145px; background: Palette.panel; border-radius: 2px;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
                     Text { text: "WORKSPACES"; color: Palette.muted; font-size: 10px; font-weight: 700; }
@@ -95,7 +95,7 @@ export component MainWindow inherits Window {
                 }
             }
             if root.page == "Chat": Rectangle {
-                width: 190px; background: Palette.panel; border-radius: 8px;
+                width: root.width < 900px ? 145px : 190px; background: Palette.panel; border-radius: 8px;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
                     Text { text: "CONVERSATIONS"; color: Palette.accent; font-size: 12px; font-weight: 700; }
@@ -125,7 +125,7 @@ export component MainWindow inherits Window {
             Rectangle {
                 background: Palette.panel; border-radius: 8px; border-width: 1px; border-color: Palette.border;
                 VerticalLayout {
-                    padding: 14px; spacing: 10px;
+                    padding: root.compact ? 8px : 14px; spacing: root.compact ? 6px : 10px;
                     Text { text: root.page; color: Palette.accent; font-size: 22px; }
                     if root.page == "Chat": ScrollView {
                         vertical-stretch: 1;
