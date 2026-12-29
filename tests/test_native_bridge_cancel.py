@@ -73,6 +73,16 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(bridge.voice_text({"text": "hello", "confidence": "high"}), "hello")
         self.assertEqual(bridge.voice_text({"text": "namaste"}), "namaste")
 
+    def test_multilingual_transcripts_preserve_original_script(self):
+        samples = {
+            "en": "Open the calculator",
+            "hi": "कैलकुलेटर खोलो",
+            "mr": "कॅल्क्युलेटर उघडा",
+        }
+        for language, text in samples.items():
+            with self.subTest(language=language):
+                self.assertEqual(bridge.voice_text({"text": text, "language": language, "confidence": "high"}), text)
+
     def test_speech_language_modes_roundtrip(self):
         from config.settings import Settings
         events = []
