@@ -3,6 +3,7 @@
 NDJSON is the transport; stdout must contain protocol messages only.
 """
 import json
+import tempfile
 import sys
 import threading
 from pathlib import Path
@@ -65,6 +66,36 @@ def main():
             if kind == "cancel":
                 stop.set()
                 emit("status", text="Cancelling")
+                continue
+            if kind == "voice_input":
+                if not executor_lock.acquire(blocking=False):
+                    emit("error", text="Assistant busy")
+                    continue
+                stop.clear()
+                def listen():
+                    try:
+                        from speech.recorder import VoiceRecorder
+                        from speech.recognizer import SpeechRecognizer
+                        with tempfile.TemporaryDirectory() as directory:
+                            path = Path(directory) / "command.wav"
+                            emit("status", text="Listening")
+                            if not VoiceRecorder().record(path, stop_event=stop):
+                                return
+                            if stop.is_set():
+                                return
+                            emit("status", text="Transcribing")
+                            result = SpeechRecognizer().transcribe(path)
+                            text = str(result.get("text", "") if isinstance(result, dict) else getattr(result, "text", "")).strip()
+                            if text:
+                                emit("voice_transcript", text=text)
+                            else:
+                                emit("error", text="No speech recognized")
+                    except Exception as exc:
+                        emit("error", text=str(exc))
+                    finally:
+                        executor_lock.release()
+                worker = threading.Thread(target=listen, daemon=True)
+                worker.start()
                 continue
             if kind != "user_text":
                 emit("error", text="Unsupported command")
