@@ -240,7 +240,7 @@ export component MainWindow inherits Window {
                         HudButton { text: "Speech language: " + (root.speech-language == "auto" ? "Automatic" : root.speech-language == "en" ? "English" : root.speech-language == "hi" ? "Hindi" : "Marathi"); enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.set-speech-language(root.speech-language == "auto" ? "en" : root.speech-language == "en" ? "hi" : root.speech-language == "hi" ? "mr" : "auto"); } }
                         Text { text: "Automatic detects English, Hindi or Marathi; explicit mode fixes Whisper input language for this session."; color: Palette.muted; wrap: word-wrap; }
                         Text { text: "PERSISTENT MEMORY"; color: Palette.accent; font-size: 14px; font-weight: 700; }
-                        HudButton { text: "Refresh audio devices"; enabled: root.ready; clicked => { root.refresh-audio-devices(); } }
+                        HudButton { text: root.ready ? "Refresh audio devices (" + root.audio-device-count + ")" : "Refresh audio devices"; enabled: root.ready; clicked => { root.refresh-audio-devices(); } }
                         HudButton { text: "Read local memory"; enabled: root.ready; clicked => { root.refresh-memory(); } }
                         ScrollView { height: 100px; Text { text: root.memory-text == "" ? "Not loaded. Memory stays on this device." : root.memory-text; color: Palette.muted; wrap: word-wrap; } }
                         Text { text: "CAPABILITY BOUNDARIES"; color: Palette.accent; font-size: 14px; font-weight: 700; }
