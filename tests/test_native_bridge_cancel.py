@@ -66,6 +66,30 @@ class BridgeTests(unittest.TestCase):
             bridge.main(Assistant(), [json.dumps({"type": "cancel"}), json.dumps({"type": "shutdown"})])
         self.assertFalse(any(fields.get("text") == "Cancelling" for _, fields in events))
 
+    def test_microphone_controls_do_not_cancel_text(self):
+        assistant = Assistant()
+        events = []
+        done = threading.Event()
+        def emit(kind, **fields):
+            events.append((kind, fields))
+            if kind == "turn_done":
+                done.set()
+        def commands():
+            yield json.dumps({"type": "microphone_cancel"})
+            yield json.dumps({"type": "microphone_finish"})
+            yield json.dumps({"type": "user_text", "text": "hello"})
+            self.assertTrue(assistant.started.wait(2))
+            yield json.dumps({"type": "microphone_cancel"})
+            yield json.dumps({"type": "microphone_finish"})
+            self.assertFalse(done.wait(.05))
+            yield json.dumps({"type": "cancel"})
+            self.assertTrue(done.wait(2))
+            yield json.dumps({"type": "shutdown"})
+        with patch.object(bridge, "emit", side_effect=emit):
+            bridge.main(assistant, commands())
+        self.assertNotIn(("status", {"text": "Microphone cancelled"}), events)
+        self.assertIn(("turn_done", {"cancelled": True}), events)
+
     def test_active_cancel_reports_cancelled_turn(self):
         assistant = Assistant()
         events = []
