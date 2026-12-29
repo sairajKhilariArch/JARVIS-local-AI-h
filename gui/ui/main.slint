@@ -107,6 +107,7 @@ export component MainWindow inherits Window {
     callback connect();
     callback open-hud();
     callback send(string);
+    callback cancel();
     callback copy-text(string);
     callback new-chat();
     callback select-chat(int);
@@ -257,9 +258,9 @@ export component MainWindow inherits Window {
                                 spacing: 8px;
                                 TextEdit { text <=> root.prompt; enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; }
                                 HudButton {
-                                    text: root.locked ? "Working…" : "Send"; accessible-label: "Send message";
+                                    text: root.busy ? "Cancel" : root.locked ? "Working…" : "Send"; accessible-label: "Send message";
                                     enabled: root.ready && !root.locked && root.prompt != "" && root.prompt != " ";
-                                    clicked => { root.send(root.prompt); }
+                                    clicked => { if root.busy { root.cancel(); } else { root.send(root.prompt); } }
                                 }
                             }
                             Text { text: root.ready ? "Local text channel • Tools and voice are not enabled here." : "Draft text is available offline. Connect Body to send."; color: Palette.muted; font-size: 10px; }
