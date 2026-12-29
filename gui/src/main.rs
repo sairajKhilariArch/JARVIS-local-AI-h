@@ -46,5 +46,7 @@ fn main()->Result<(),slint::PlatformError>{
             }
         }}).is_err(){break;}
     });
-    ui.run()
+    let result=ui.run();
+    let _=commands.send(Command::Shutdown);
+    result
 }
