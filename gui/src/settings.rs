@@ -69,4 +69,6 @@ pub fn save(s:Settings)->Result<(),String>{save_at(&path()?,s)}
     #[test] fn motion_roundtrip(){let p=temp();let s=Settings{compact:false,reduce_motion:true,auto_speak:false};save_at(&p,s).unwrap();assert_eq!(load_at(&p).unwrap(),s);let _=fs::remove_dir_all(p.parent().unwrap());}
     #[test] fn rejects_invalid_motion_type(){assert!(decode(br#"{"version":1,"compact":true,"reduce_motion":"yes"}"#).is_err());}
     #[test] fn rejects_unknown_version(){assert!(decode(br#"{"version":2,"compact":true}"#).is_err());}
+    #[test] fn auto_voice_roundtrip(){let p=temp();let s=Settings{compact:false,reduce_motion:false,auto_speak:true};save_at(&p,s).unwrap();assert_eq!(load_at(&p).unwrap(),s);let _=fs::remove_dir_all(p.parent().unwrap());}
+    #[test] fn rejects_invalid_auto_voice(){assert!(decode(br#"{"version":1,"compact":true,"auto_speak":"yes"}"#).is_err());}
 }
