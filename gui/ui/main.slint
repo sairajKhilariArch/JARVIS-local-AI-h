@@ -113,8 +113,7 @@ export component MainWindow inherits Window {
                     HudButton { text: root.confirm-delete ? "Confirm delete" : "Delete current"; accessible-label: "Delete selected conversation"; enabled: !root.locked; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; } else { root.confirm-delete = true; } } }
                 }
             }
-            Rectangle {
-                background: Palette.panel; border-radius: 2px; border-width: 1px; border-color: Palette.border;
+            HudPanel {
                 VerticalLayout {
                     padding: 14px; spacing: 10px;
                     HorizontalLayout {
