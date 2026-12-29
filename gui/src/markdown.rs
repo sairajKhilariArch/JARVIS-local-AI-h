@@ -20,7 +20,7 @@ pub fn display(source: &str) -> String {
             Event::End(TagEnd::CodeBlock) => { newline(&mut out); out.push_str("──────────\n"); }
             Event::Start(Tag::List(start)) => lists.push(start),
             Event::End(TagEnd::List(_)) => { lists.pop(); }
-            Event::Start(Tag::Item) => { newline(&mut out); match lists.last_mut() { Some(Some(n)) => { out.push_str(&format!("{n}. ")); *n = n.saturating_add(1); }, _ => out.push_str("• ") } }
+            Event::Start(Tag::Item) => { newline(&mut out); for _ in 1..lists.len() { out.push_str("  "); } match lists.last_mut() { Some(Some(n)) => { out.push_str(&format!("{n}. ")); *n = n.saturating_add(1); }, _ => out.push_str("• ") } }
             Event::End(TagEnd::Paragraph) | Event::End(TagEnd::Heading(_)) => newline(&mut out),
             Event::End(TagEnd::Item) => newline(&mut out),
             Event::Text(text) | Event::Html(text) | Event::InlineHtml(text) => out.push_str(&text),
@@ -52,6 +52,13 @@ mod tests {
         let text = display("- first\n- `second`");
         assert!(text.contains("• first"));
         assert!(text.contains("‘second’"));
+    }
+    #[test]
+    fn nested_lists_are_indented_and_ordered_lists_keep_start(){
+        let text=display("3. outer\n   - inner\n4. next");
+        assert!(text.contains("3. outer"));
+        assert!(text.contains("  • inner"));
+        assert!(text.contains("4. next"));
     }
     #[test]
     fn plain_text_and_empty_input_are_safe() {
