@@ -12,9 +12,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub enum Command { Connect, Text(String),
+pub enum Command { Connect, GetSettings, SetSpeechLanguage(String), Text(String),
     TextWithSpeech(String), Cancel, VoiceInput, VoiceOutput(String), MicrophoneFinish, MicrophoneCancel, Shutdown }
-pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), VoiceDone, Done, Cancelled, Failed }
+pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), VoiceDone, SpeechLanguage(String), Done, Cancelled, Failed }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -60,6 +60,7 @@ fn reader<R: std::io::Read, W: Write>(
             "speak" => { scoped(&tx,generation,Event::Reply(field(&value, "text").to_owned())); }
             "turn_done" => { busy.store(false, Ordering::SeqCst); scoped(&tx,generation,if value.get("cancelled").and_then(|v|v.as_bool()).unwrap_or(false) { Event::Cancelled } else if value.get("failed").and_then(Value::as_bool).unwrap_or(false) { Event::Failed } else { Event::Done }); }
             "voice_done" => scoped(&tx,generation,Event::VoiceDone),
+            "settings" => { let language=field(&value,"speech_language"); if matches!(language,"auto"|"en"|"hi"|"mr"){scoped(&tx,generation,Event::SpeechLanguage(language.into()));} },
             "voice_transcript" => scoped(&tx,generation,Event::VoiceTranscript(field(&value,"text").to_owned())),
             "tool_call" => scoped(&tx,generation,Event::Status("Unexpected direct tool call; ignored".into())),
             _ => {}
@@ -86,6 +87,13 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                     } else {emit(&event_tx,"Not connected");}
                 },
                 Command::Shutdown => break,
+                Command::GetSettings | Command::SetSpeechLanguage(_) => {
+                    if let Some((_,writer,ready,_))=&session {
+                        if !ready.load(Ordering::SeqCst){emit(&event_tx,"Connect before changing speech language");continue;}
+                        let msg=match command {Command::GetSettings=>json!({"type":"get_settings"}),Command::SetSpeechLanguage(language)=>{if !matches!(language.as_str(),"auto"|"en"|"hi"|"mr"){emit(&event_tx,"Unsupported speech language");continue;}json!({"type":"set_speech_language","language":language})},_=>unreachable!()};
+                        if let Ok(mut out)=writer.lock(){if let Err(e)=writeln!(out,"{msg}").and_then(|_|out.flush()){emit(&event_tx,format!("Settings send failed: {e}"));}}
+                    } else {emit(&event_tx,"Not connected");}
+                },
                 Command::Connect => {
                     if let Some((child, _, ready, _)) = session.as_mut() {
                         match child.try_wait() {
