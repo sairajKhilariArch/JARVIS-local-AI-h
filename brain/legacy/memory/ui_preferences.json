@@ -13,7 +13,7 @@
   },
   "wake_word": true,
   "animations": true,
-  "sidebar": true,
+  "sidebar": false,
   "right_panel": true,
   "workspace_mode": "Chat",
   "nav_section": "chat",
@@ -35,7 +35,7 @@
   "hud_shortcut": "Ctrl+Shift+H",
   "hud_launch_on_start": true,
   "hud_position": [
-    10,
+    9,
     523
   ],
   "hud_size": [
