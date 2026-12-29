@@ -65,7 +65,7 @@ fn main()->Result<(),slint::PlatformError>{
         let weak=weak.clone();let w=w.clone();let turn=turn.clone();let state=session.clone();let pending=pending.clone();
         if slint::invoke_from_event_loop(move||{if let Some(ui)=weak.upgrade(){
             match event{
-                Event::Ready=>{let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.connected();ui.set_locked(false);},
+                Event::Ready=>{let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.connected();ui.set_locked(!state.can_submit());},
                 Event::Disconnected=>{let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.disconnect();turn.lock().unwrap_or_else(|p|p.into_inner()).finish();if let Some(text)=pending.lock().unwrap_or_else(|p|p.into_inner()).take(){if ui.get_prompt().is_empty(){ui.set_prompt(text.into());}}ui.set_streaming_text("".into());ui.set_locked(false);},
                 Event::Status(t)=>ui.set_status(t.into()),
                 Event::Accepted(t)=>{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.append("YOU",t);persist(&ui,&w);refresh(&ui,&w);},
