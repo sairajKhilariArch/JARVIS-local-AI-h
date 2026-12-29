@@ -132,6 +132,8 @@ def main(assistant=None, commands=None):
     finish_recording = threading.Event()
     playback_stop = threading.Event()
     pending_memory = {}
+    from native_saarthi import NativeSaarthi
+    saarthi = NativeSaarthi()
     operation = None  # owned by the command loop; only the matching worker uses it
     def run(text, auto_speak=False, approval=None, release=True, playback_stop=None):
         failed = False
@@ -241,6 +243,12 @@ def main(assistant=None, commands=None):
                 except Exception:
                     pending_memory.clear()
                     emit("error", text="Managed memory request failed")
+                continue
+            if kind == "saarthi_status":
+                try:
+                    emit("saarthi_result", data=saarthi.status())
+                except Exception:
+                    emit("saarthi_result", data={"ready": False, "error": "Saarthi unavailable or not configured"})
                 continue
             if kind == "get_memory":
                 if executor_lock.locked():
@@ -517,6 +525,7 @@ def main(assistant=None, commands=None):
             emit("error", text=str(exc))
     stop.set()
     playback_stop.set()
+    saarthi.close()
     if worker:
         worker.join(timeout=2)
         if worker.is_alive():
