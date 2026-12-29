@@ -197,8 +197,7 @@ def main(assistant=None, commands=None):
                 try:
                     from managed_memory import MemoryStore
                     store = MemoryStore()
-                    with store.connect() as db:
-                        emit("memory_result", rows=[{"id": row[0], "text": row[1]} for row in db.execute("SELECT id,text FROM memories ORDER BY id")])
+                    emit("memory_result", rows=store.list(command.get("query", "")))
                 except Exception:
                     emit("error", text="Managed memory unavailable")
                 continue
