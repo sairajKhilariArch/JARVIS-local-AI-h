@@ -41,3 +41,12 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Rename a chat, switch to another chat, and confirm stale rename text clears.
 - Manually verify startup, reconnect, sending, closing during a turn, and long transcript rendering.
 - Known limitation: replacing an existing file on Windows requires a remove/rename window; the backup is the recovery path. No crash/power-loss guarantee is claimed.
+
+## Message rendering and clipboard
+
+- Run `cargo test --manifest-path gui/Cargo.toml` and `cargo build --release --manifest-path gui/Cargo.toml`.
+- Send Markdown with headings, lists, inline code, and fenced code; verify readable text and language labels.
+- Click Copy and paste into an editor; verify the original Markdown is copied exactly.
+- Restart and verify the original Markdown persists. Test Unicode, long messages, and clipboard failure.
+- Send a multiline first message and verify the chat title is one line.
+- The presentation is plain text, not syntax-highlighted rich Markdown. Streaming and auto-scroll are not implemented.

@@ -1,5 +1,6 @@
 mod bridge;
 mod history;
+mod markdown;
 mod workspace;
 
 use bridge::{Command, Event};
@@ -10,7 +11,7 @@ slint::include_modules!();
 
 fn refresh(ui:&MainWindow,w:&Workspace){
     let chat=&w.chats[w.selected];
-    ui.set_messages(ModelRc::new(VecModel::from(chat.messages.iter().map(|m|ChatMessage{role:m.role.clone().into(),content:m.content.clone().into()}).collect::<Vec<_>>())));
+    ui.set_messages(ModelRc::new(VecModel::from(chat.messages.iter().map(|m|ChatMessage{role:m.role.clone().into(),content:m.content.clone().into(),display:markdown::display(&m.content).into()}).collect::<Vec<_>>())));
     ui.set_chat_titles(ModelRc::new(VecModel::from(w.chats.iter().map(|c|slint::SharedString::from(c.title.clone())).collect::<Vec<_>>())));
     ui.set_chat_index(w.selected as i32);
 }
@@ -19,6 +20,15 @@ fn main()->Result<(),slint::PlatformError>{
     let ui=MainWindow::new()?;
     let workspace=Arc::new(Mutex::new(match workspace::load(){Ok(w)=>w,Err(e)=>{ui.set_status(format!("Workspace load failed: {e}").into());Workspace::default()}}));
     refresh(&ui,&workspace.lock().unwrap_or_else(|poisoned|poisoned.into_inner()));
+    let weak=ui.as_weak();
+    ui.on_copy_text(move|text|{
+        if let Some(ui)=weak.upgrade(){
+            match arboard::Clipboard::new().and_then(|mut clipboard|clipboard.set_text(text.to_string())){
+                Ok(())=>ui.set_status("Message copied".into()),
+                Err(e)=>ui.set_status(format!("Clipboard failed: {e}").into()),
+            }
+        }
+    });
     let (commands,events)=bridge::start();
     let connect=commands.clone();ui.on_connect(move||{let _=connect.send(Command::Connect);});
     let weak=ui.as_weak();let send=commands.clone();
@@ -32,7 +42,7 @@ fn main()->Result<(),slint::PlatformError>{
     let weak=ui.as_weak();let w=workspace.clone();
     ui.on_delete_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.delete();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt("".into());}}});
     let weak=ui.as_weak();let w=workspace.clone();
-    ui.on_rename_chat(move|title|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && !title.trim().is_empty(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());let i=w.selected;w.chats[i].title=title.trim().chars().take(80).collect();persist(&ui,&w);refresh(&ui,&w);}}});
+    ui.on_rename_chat(move|title|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && !title.trim().is_empty(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());let i=w.selected;w.chats[i].title=workspace::title_from_text(&title,80);persist(&ui,&w);refresh(&ui,&w);}}});
     let weak=ui.as_weak();let w=workspace.clone();
     std::thread::spawn(move||while let Ok(event)=events.recv(){
         let weak=weak.clone();let w=w.clone();
