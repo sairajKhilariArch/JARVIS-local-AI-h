@@ -165,6 +165,8 @@ def main(assistant=None, commands=None):
                             if stop.is_set():
                                 return
                             text = str(result.get("text", "") if isinstance(result, dict) else getattr(result, "text", "")).strip()
+                            if stop.is_set():
+                                return
                             if text:
                                 emit("voice_transcript", text=text, source="whisper")
                             else:
