@@ -50,7 +50,7 @@ def save_audio_settings(input_device, output_device):
 def restore_audio_settings(sd):
     try:
         data = json.loads(audio_settings_path().read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or data.get("version") != 1:
+        if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
             raise ValueError("Invalid audio settings")
         selected = []
         for key, check in (("input_device", sd.check_input_settings), ("output_device", sd.check_output_settings)):
