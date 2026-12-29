@@ -34,7 +34,7 @@ class NativeScreen:
     def analyse(self, path, question="Describe this image"):
         path = self.validate_image(path)
         from legacy.app.vision import VisionClient, ScreenVisionService
-        model = ScreenVisionService().resolve_model()
+        model, _status = ScreenVisionService().resolve_model()
         if not model: raise RuntimeError("No local vision model available")
         return VisionClient(model=model).analyse(path, question=question)
 
@@ -55,7 +55,7 @@ class NativeScreen:
 
     def prepare_action(self, action, args):
         import secrets
-        if action not in {"website", "window_focus", "window_minimize", "window_maximize", "window_restore", "mouse_move", "mouse_click", "keyboard_type", "file_list", "file_copy", "file_move", "file_rename"}:
+        if action not in {"website", "app_open", "browser_open", "window_focus", "window_minimize", "window_maximize", "window_restore", "mouse_move", "mouse_click", "keyboard_type", "file_list", "file_copy", "file_move", "file_rename"}:
             raise ValueError("Unsupported computer action")
         if not isinstance(args, dict) or any(not isinstance(v, (str, int)) or isinstance(v, bool) for v in args.values()):
             raise ValueError("Invalid action arguments")
@@ -73,6 +73,16 @@ class NativeScreen:
         if approved is not True:
             return {"cancelled": True}
         action, args = item
+        if action == "app_open":
+            from legacy.computer_control.app_launcher import AppLauncher
+            return {"result": str(AppLauncher().open_app(args["name"]))}
+        if action == "browser_open":
+            from urllib.parse import urlsplit
+            parts = urlsplit(args["url"])
+            if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+                raise ValueError("Only HTTP(S) websites allowed")
+            from legacy.computer_control.app_launcher import BrowserLauncher
+            return {"result": str(BrowserLauncher().open(args["url"], browser=args.get("browser")))}
         if action == "website":
             from urllib.parse import urlsplit
             import webbrowser
