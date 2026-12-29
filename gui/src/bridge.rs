@@ -185,6 +185,15 @@ mod tests {
         assert!(!rx.try_iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(*inner, Event::Ready))));
     }
     #[test]
+    fn failed_turn_never_emits_done() {
+        let input = br#"{"type":"turn_done","cancelled":false,"failed":true}"#;
+        let (tx, rx) = mpsc::channel();
+        reader(input.as_slice(), Arc::new(Mutex::new(Vec::<u8>::new())), tx, Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(true)), 5);
+        let events: Vec<_> = rx.try_iter().collect();
+        assert!(events.iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(inner.as_ref(), Event::Failed))));
+        assert!(!events.iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(inner.as_ref(), Event::Done))));
+    }
+    #[test]
     fn cancelled_stream_does_not_emit_done() {
         let input = concat!(r#"{"type":"turn_done","cancelled":true}"#, "\n");
         let (tx, rx) = mpsc::channel();
