@@ -6,6 +6,7 @@ on:
       - 'gui/**'
       - 'brain/**'
       - 'tests/test_native_bridge_cancel.py'
+      - 'tests/test_native_auto_speech.py'
       - 'tests/test_native_saarthi_probe.py'
       - '.github/workflows/native-windows-validation.yml'
   workflow_dispatch:
@@ -25,6 +26,8 @@ jobs:
         run: python -m py_compile brain/native_gui_bridge.py brain/native_tool_confirmation.py brain/native_saarthi_probe.py
       - name: Native bridge cancellation tests
         run: python -m unittest discover -s tests -p test_native_bridge_cancel.py
+      - name: Native automatic speech tests
+        run: python -m unittest discover -s tests -p test_native_auto_speech.py
       - name: Native confirmation tests
         run: python -m unittest discover -s tests -p test_native_tool_confirmation.py
       - name: Rust tests
