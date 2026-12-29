@@ -45,32 +45,86 @@ fn encode(w:&Workspace)->Result<Vec<u8>,String>{
     serde_json::to_vec_pretty(&json!({"version":2,"selected":w.selected,"chats":chats})).map_err(|e|e.to_string())
 }
 fn backup(p:&Path)->PathBuf{p.with_extension("backup")}
-pub fn load()->Result<Workspace,String>{
-    let p=path()?;
-    match fs::read(&p){
-        Ok(b)=>decode(&b).or_else(|e|fs::read(backup(&p)).map_err(|_|e.clone()).and_then(|b|decode(&b))),
+fn read_valid(p:&Path)->Result<Workspace,String>{
+    let bytes=fs::read(p).map_err(|e|e.to_string())?;
+    decode(&bytes)
+}
+fn load_at(p:&Path)->Result<Option<Workspace>,String>{
+    match fs::read(p){
+        Ok(bytes)=>decode(&bytes).or_else(|primary|{
+            read_valid(&backup(p)).map_err(|secondary|format!("Primary: {primary}; backup: {secondary}"))
+        }).map(Some),
         Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{
-            let messages=history::load()?;
-            let mut w=Workspace::default();
-            if !messages.is_empty(){w.chats[0].title="Imported chat".into();w.chats[0].messages=messages;}
-            Ok(w)
+            match fs::read(backup(p)){
+                Ok(bytes)=>decode(&bytes).map(Some),
+                Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(None),
+                Err(e)=>Err(e.to_string())
+            }
         },
         Err(e)=>Err(e.to_string())
     }
 }
-pub fn save(w:&Workspace)->Result<(),String>{
-    let p=path()?; fs::create_dir_all(p.parent().ok_or("Invalid path")?).map_err(|e|e.to_string())?;
-    let bytes=encode(w)?;
-    if let Ok(old)=fs::read(&p){
-        if decode(&old).is_ok(){fs::write(backup(&p),old).map_err(|e|e.to_string())?;}
-        else {let saved=fs::read(backup(&p)).map_err(|_|"Corrupt workspace and no backup")?;decode(&saved)?;}
-    }
-    fs::write(p,bytes).map_err(|e|e.to_string())
+pub fn load()->Result<Workspace,String>{
+    let p=path()?;
+    if let Some(w)=load_at(&p)? { return Ok(w); }
+    let messages=history::load()?;
+    let mut w=Workspace::default();
+    if !messages.is_empty(){w.chats[0].title="Imported chat".into();w.chats[0].messages=messages;}
+    Ok(w)
 }
+fn save_at(p:&Path,w:&Workspace)->Result<(),String>{
+    let bytes=encode(w)?;
+    let parent=p.parent().ok_or("Invalid path")?;
+    fs::create_dir_all(parent).map_err(|e|e.to_string())?;
+    let tmp=p.with_extension("tmp");
+    // A previous interrupted write must not be reused.
+    let mut file=fs::OpenOptions::new().write(true).create(true).truncate(true).open(&tmp).map_err(|e|e.to_string())?;
+    use std::io::Write;
+    file.write_all(&bytes).and_then(|_|file.sync_all()).map_err(|e|e.to_string())?;
+    drop(file);
+    if let Ok(old)=fs::read(p){
+        if decode(&old).is_ok(){
+            let backup_tmp=p.with_extension("backup.tmp");
+            let mut file=fs::File::create(&backup_tmp).map_err(|e|e.to_string())?;
+            file.write_all(&old).and_then(|_|file.sync_all()).map_err(|e|e.to_string())?;
+            drop(file);
+            // Existing backup is removed only after a validated primary exists.
+            if backup(p).exists(){fs::remove_file(backup(p)).map_err(|e|e.to_string())?;}
+            fs::rename(backup_tmp,backup(p)).map_err(|e|e.to_string())?;
+        }else{read_valid(&backup(p)).map_err(|e|format!("Corrupt primary; backup: {e}"))?;}
+        fs::remove_file(p).map_err(|e|e.to_string())?;
+    }
+    // Windows cannot rename over an existing destination. If this step fails,
+    // the validated backup remains available to load.
+    fs::rename(tmp,p).map_err(|e|e.to_string())?;
+    Ok(())
+}
+pub fn save(w:&Workspace)->Result<(),String>{save_at(&path()?,w)}
 #[cfg(test)] mod tests{
     use super::*;
     #[test] fn roundtrip(){let mut w=Workspace::default();w.append("YOU","नमस्ते".into());w.new_chat();assert_eq!(decode(&encode(&w).unwrap()).unwrap(),w);}
     #[test] fn rejects_invalid_role(){assert!(decode(br#"{"version":2,"selected":0,"chats":[{"title":"x","messages":[{"role":"bad","content":"x"}]}]}"#).is_err());}
     #[test] fn cannot_delete_last(){let mut w=Workspace::default();w.delete();assert_eq!(w.chats.len(),1);}
     #[test] fn invalid_selection(){assert!(decode(br#"{"version":2,"selected":3,"chats":[]}"#).is_err());}
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+    fn temp()->PathBuf{
+        let p=std::env::temp_dir().join(format!("jarvis-workspace-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        fs::create_dir_all(&p).unwrap();p.join("workspace.json")
+    }
+    #[test] fn recovers_missing_primary(){
+        let p=temp();let w=Workspace::default();fs::write(backup(&p),encode(&w).unwrap()).unwrap();
+        assert_eq!(load_at(&p).unwrap(),Some(w));let _=fs::remove_dir_all(p.parent().unwrap());
+    }
+    #[test] fn recovers_corrupt_primary(){
+        let p=temp();let w=Workspace::default();fs::write(&p,b"broken").unwrap();fs::write(backup(&p),encode(&w).unwrap()).unwrap();
+        assert_eq!(load_at(&p).unwrap(),Some(w));let _=fs::remove_dir_all(p.parent().unwrap());
+    }
+    #[test] fn saves_and_preserves_previous_version(){
+        let p=temp();let mut w=Workspace::default();save_at(&p,&w).unwrap();let old=w.clone();w.new_chat();save_at(&p,&w).unwrap();
+        assert_eq!(load_at(&p).unwrap(),Some(w));assert_eq!(read_valid(&backup(&p)).unwrap(),old);let _=fs::remove_dir_all(p.parent().unwrap());
+    }
 }

@@ -18,7 +18,7 @@ Manual checks:
 - Test long messages and narrow window.
 - Confirm tools remain disabled in this preview.
 
-History is stored locally in the OS state directory (LOCALAPPDATA on Windows). JARVIS_GUI_HISTORY overrides the path for development. History is plaintext; do not put secrets in it. Persistence errors should not stop chat. This is a single conversation, not a multi-conversation database.
+History is stored locally in the OS state directory (LOCALAPPDATA on Windows). JARVIS_GUI_HISTORY overrides the path for development. History is plaintext; do not put secrets in it. Persistence errors should not stop chat. The workspace supports multiple conversations.
 
 The Python GUI remains the full-featured interface until parity is verified.
 
@@ -31,4 +31,13 @@ The Python GUI remains the full-featured interface until parity is verified.
 - Corrupt the primary workspace with a valid backup and verify recovery.
 - History remains plaintext and local. Do not store secrets.
 
-The workspace uses a versioned JSON file and one backup. It is not encrypted or transactional. Voice, tools, Code Studio and Saarthi remain outside this PR.
+The workspace uses a versioned JSON file and one backup. Writes are staged and synced before replacement; recovery uses one validated backup. It is not encrypted or a fully transactional database. Voice, tools, Code Studio and Saarthi remain outside this PR.
+
+## PR 9 stability verification
+
+- Run the Windows GitHub Actions workflow and confirm GUI tests, release build, and Body debug build.
+- Verify the event worker can capture the thread-safe workspace and the GUI builds.
+- Verify missing/corrupt primary recovery and preservation of the previous version.
+- Rename a chat, switch to another chat, and confirm stale rename text clears.
+- Manually verify startup, reconnect, sending, closing during a turn, and long transcript rendering.
+- Known limitation: replacing an existing file on Windows requires a remove/rename window; the backup is the recovery path. No crash/power-loss guarantee is claimed.
