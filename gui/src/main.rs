@@ -111,6 +111,7 @@ fn main()->Result<(),slint::PlatformError>{
                 Event::Delta(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.delta(&t);ui.set_streaming_text(turn.preview().into());},
                 Event::Replace(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.replace(&t);ui.set_streaming_text(turn.preview().into());},
                 Event::Reply(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.reply(&t);ui.set_streaming_text(turn.preview().into());},
+                Event::Cancelled=>{*retry.lock().unwrap_or_else(|p|p.into_inner())=false;pending.lock().unwrap_or_else(|p|p.into_inner()).take();turn.lock().unwrap_or_else(|p|p.into_inner()).discard();let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.complete();ui.set_streaming_text("".into());log_activity(&ui,&activity,"Request cancelled; partial reply discarded");apply_session(&ui,*state);},
                 Event::Done=>{*retry.lock().unwrap_or_else(|p|p.into_inner())=false;log_activity(&ui,&activity,"Request completed");pending.lock().unwrap_or_else(|p|p.into_inner()).take();let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.complete();let completed=turn.lock().unwrap_or_else(|p|p.into_inner()).finish();if let Some(t)=completed{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.append("JARVIS",t);persist(&ui,&w);refresh(&ui,&w);}ui.set_streaming_text("".into());apply_session(&ui,*state);},
             }
         }}).is_err(){break;}
