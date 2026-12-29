@@ -108,6 +108,7 @@ export component MainWindow inherits Window {
     callback open-hud();
     callback send(string);
     callback cancel();
+    in-out property <string> voice-state: "idle";
     callback voice-input();
     callback voice-output(string);
     callback microphone-finish();
