@@ -16,3 +16,10 @@ class MemoryStore:
         db = sqlite3.connect(self.path, timeout=5)
         db.execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, text TEXT NOT NULL)")
         return db
+
+    def list(self, query=""):
+        if not isinstance(query, str) or len(query) > 200:
+            raise ValueError("Invalid search")
+        with self.connect() as db:
+            rows = db.execute("SELECT id,text FROM memories ORDER BY id DESC LIMIT 500").fetchall()
+        return [{"id": i, "text": t} for i, t in rows if query.casefold() in t.casefold()][:100]
