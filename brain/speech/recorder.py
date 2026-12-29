@@ -125,11 +125,7 @@ class VoiceRecorder:
         while True:
 
             if stop_event is not None and stop_event.is_set():
-                # Cancel: keep no file unless frames were already collected
-                # for a Send request.
-                if frames:
-                    break
-
+                # Cancellation must discard even previously captured frames.
                 _diag(diagnostics, failure="cancelled")
                 return False
 
