@@ -18,6 +18,7 @@ impl Workspace {
     pub fn new_chat(&mut self) { self.chats.push(Chat { title: "New chat".into(), messages: vec![], draft: String::new() }); self.selected = self.chats.len()-1; }
     pub fn select(&mut self, index: usize) { if index < self.chats.len() { self.selected = index; } }
     pub fn draft(&self) -> &str { &self.chats[self.selected].draft }
+    pub fn restore_draft(&mut self, draft: String) -> bool { if !self.draft().is_empty() { return false; } self.set_draft(draft); true }
     pub fn set_draft(&mut self, draft: String) { self.chats[self.selected].draft = draft; }
     pub fn delete(&mut self) { if self.chats.len() > 1 { self.chats.remove(self.selected); self.selected = self.selected.min(self.chats.len()-1); } else { *self = Self::default(); } }
     pub fn search(&self, query: &str) -> Vec<usize> {
@@ -136,6 +137,7 @@ pub fn save(w:&Workspace)->Result<(),String>{save_at(&path()?,w)}
     #[test] fn retry_does_not_duplicate_last_user_message(){let mut w=Workspace::default();w.append("YOU","hello".into());w.append_retry("hello".into());assert_eq!(w.chats[0].messages.len(),1);w.append("JARVIS","reply".into());w.append_retry("hello".into());assert_eq!(w.chats[0].messages.len(),3);}
     #[test] fn whitespace_message_does_not_consume_auto_title(){let mut w=Workspace::default();w.append("YOU","   ".into());w.append("YOU","Actual title".into());assert_eq!(w.chats[0].title,"Actual title");}
     #[test] fn drafts_follow_conversations_and_roundtrip(){let mut w=Workspace::default();w.set_draft("first".into());w.new_chat();w.set_draft("second".into());w.select(0);assert_eq!(w.draft(),"first");let restored=decode(&encode(&w).unwrap()).unwrap();assert_eq!(restored,w);}
+    #[test] fn restored_draft_survives_restart_and_does_not_overwrite_newer_text(){let mut w=Workspace::default();assert!(w.restore_draft("retry me".into()));assert!(!w.restore_draft("older".into()));assert_eq!(decode(&encode(&w).unwrap()).unwrap().draft(),"retry me");w.new_chat();assert!(w.restore_draft("second".into()));w.select(0);assert_eq!(w.draft(),"retry me");}
     #[test] fn legacy_workspace_has_empty_draft(){let w=decode(br#"{"version":2,"selected":0,"chats":[{"title":"x","messages":[]}]}"#).unwrap();assert_eq!(w.draft(),"");}
     #[test] fn invalid_draft_is_rejected(){assert!(decode(br#"{"version":2,"selected":0,"chats":[{"title":"x","messages":[],"draft":42}]}"#).is_err());}
     #[test] fn cannot_delete_last(){let mut w=Workspace::default();w.delete();assert_eq!(w.chats.len(),1);}
