@@ -44,6 +44,7 @@ fn reader(
 ) {
     for line in BufReader::new(stdout).lines() {
         let line = match line { Ok(line) => line, Err(e) => { scoped(&tx,generation,Event::Status(format!("Read error: {e}"))); break; } };
+        if line.trim().is_empty() { continue; }
         let value: Value = match serde_json::from_str(&line) {
             Ok(v) => v, Err(_) => { scoped(&tx,generation,Event::Status("Invalid backend protocol message".into())); continue; }
         };
