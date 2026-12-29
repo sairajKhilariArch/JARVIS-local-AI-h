@@ -32,6 +32,7 @@ def main():
     assistant = JARVIS()
     executor_lock = threading.Lock()
     stop = threading.Event()
+    finish_recording = threading.Event()
     def run(text):
         try:
             previous = ""
@@ -88,11 +89,19 @@ def main():
                 worker = threading.Thread(target=speak_text, daemon=True)
                 worker.start()
                 continue
+            if kind == "microphone_finish":
+                finish_recording.set()
+                continue
+            if kind == "microphone_cancel":
+                stop.set()
+                emit("status", text="Microphone cancelled")
+                continue
             if kind == "voice_input":
                 if not executor_lock.acquire(blocking=False):
                     emit("error", text="Assistant busy")
                     continue
                 stop.clear()
+                finish_recording.clear()
                 def listen():
                     try:
                         from speech.recorder import VoiceRecorder
@@ -100,7 +109,7 @@ def main():
                         with tempfile.TemporaryDirectory() as directory:
                             path = Path(directory) / "command.wav"
                             emit("status", text="Listening")
-                            if not VoiceRecorder().record(path, stop_event=stop):
+                            if not VoiceRecorder().record(path, stop_event=stop, finish_event=finish_recording):
                                 return
                             if stop.is_set():
                                 return
