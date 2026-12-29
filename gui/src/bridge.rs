@@ -76,7 +76,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                     if let Some((child, _, ready, _)) = session.as_mut() {
                         match child.try_wait() {
                             Ok(None) => { emit(&event_tx, if ready.load(Ordering::SeqCst) { "Already connected" } else { "Brain starting" }); continue; }
-                            Ok(Some(_)) => {}
+                            Ok(Some(status)) => { emit(&event_tx, format!("Previous Body exited: {status}")); }
                             Err(e) => { emit(&event_tx, format!("Process status error: {e}")); continue; }
                         }
                     }
