@@ -83,7 +83,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                             Err(e) => { emit(&event_tx, format!("Process status error: {e}")); continue; }
                         }
                     }
-                    session = None;
+                    if let Some((mut child, _, _, _)) = session.take() { let _ = child.wait(); }
                     generation=generation.saturating_add(1);
                     let _=event_tx.send(Event::Starting(generation));
                     scoped(&event_tx, generation, Event::Status("Starting Rust Body…".into()));
