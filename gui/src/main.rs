@@ -6,6 +6,7 @@ mod session;
 mod settings;
 mod turn;
 mod workspace;
+// Conversation storage is owned by the Rust workspace.
 
 use bridge::{Command, Event};
 use session::Session;
