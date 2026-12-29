@@ -90,3 +90,11 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Verify lifecycle events do not leave the orb stale after disconnect.
 - Voice amplitude is not connected in this increment; speaking uses the default level.
 - Motion preference is session-only until settings persistence is extended.
+
+## HUD shell
+
+- Check sidebar, workspace and footer at minimum window size and default size.
+- Check online, offline and processing labels against backend lifecycle.
+- Check long backend status wraps without obscuring footer.
+- Verify keyboard navigation after custom button migration.
+- Windows CI must pass before merging; Body compiler fixes included from failed ancestor checks.
