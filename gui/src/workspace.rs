@@ -29,6 +29,11 @@ impl Workspace {
         for m in &c.messages { out.push_str(&format!("\n## {}\n\n{}\n", m.role, m.content)); }
         out
     }
+    pub fn append_retry(&mut self, content: String) {
+        let last=self.chats[self.selected].messages.last();
+        if last.is_some_and(|m|m.role=="YOU" && m.content==content){return;}
+        self.append("YOU",content);
+    }
     pub fn append(&mut self, role: &str, content: String) {
         let chat = &mut self.chats[self.selected];
         if role == "YOU" && chat.title == "New chat" { chat.title = title_from_text(&content,40); }
@@ -120,6 +125,7 @@ pub fn save(w:&Workspace)->Result<(),String>{save_at(&path()?,w)}
     use super::*;
     #[test] fn roundtrip(){let mut w=Workspace::default();w.append("YOU","नमस्ते".into());w.new_chat();assert_eq!(decode(&encode(&w).unwrap()).unwrap(),w);}
     #[test] fn rejects_invalid_role(){assert!(decode(br#"{"version":2,"selected":0,"chats":[{"title":"x","messages":[{"role":"bad","content":"x"}]}]}"#).is_err());}
+    #[test] fn retry_does_not_duplicate_last_user_message(){let mut w=Workspace::default();w.append("YOU","hello".into());w.append_retry("hello".into());assert_eq!(w.chats[0].messages.len(),1);w.append("JARVIS","reply".into());w.append_retry("hello".into());assert_eq!(w.chats[0].messages.len(),3);}
     #[test] fn cannot_delete_last(){let mut w=Workspace::default();w.delete();assert_eq!(w.chats.len(),1);}
     #[test] fn title_collapses_multiline_whitespace(){assert_eq!(title_from_text("  Hello\n  world  ",40),"Hello world");}
     #[test] fn markdown_source_survives_roundtrip(){
