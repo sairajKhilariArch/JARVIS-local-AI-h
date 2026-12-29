@@ -101,6 +101,13 @@ class BridgeTests(unittest.TestCase):
                 return ""
         self.assertIn(("speak", {"text":"hello"}), self.run_turn(StreamOnly()))
 
+    def test_whitespace_final_uses_streamed_answer(self):
+        class StreamOnly:
+            def ask(self, text, on_chunk, should_stop):
+                on_chunk("नमस्ते")
+                return "   "
+        self.assertIn(("speak", {"text":"नमस्ते"}), self.run_turn(StreamOnly()))
+
     def test_idle_cancel_does_not_report_cancelling(self):
         events = []
         with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
