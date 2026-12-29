@@ -79,6 +79,13 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual([fields["text"] for kind, fields in events if kind == "error"],
                          ["Command type must be a non-empty string"] * 4)
 
+    def test_non_object_json_commands_are_rejected(self):
+        events = []
+        with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
+            bridge.main(Assistant(), ["[]", "null", '"text"'])
+        self.assertEqual([fields["text"] for kind, fields in events if kind == "error"],
+                         ["Command must be a JSON object"] * 3)
+
     def test_idle_cancel_does_not_report_cancelling(self):
         events = []
         with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
