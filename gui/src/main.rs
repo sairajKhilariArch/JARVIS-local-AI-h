@@ -15,7 +15,7 @@ use workspace::Workspace;
 slint::include_modules!();
 
 fn apply_session(ui:&MainWindow, state:Session){
-    ui.set_locked(state == Session::Busy);
+    ui.set_locked(state == Session::Busy || state == Session::Connecting);
     ui.set_busy(state == Session::Busy);
     ui.set_ready(state == Session::Ready || state == Session::Busy);
 }
