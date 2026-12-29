@@ -116,6 +116,7 @@ export component MainWindow inherits Window {
     callback continuous-voice-stop();
     in-out property <string> memory-text: "";
     callback computer-action(string,string,string,bool);
+    callback quick-control(string,string);
     in-out property <string> computer-token: "";
     in-out property <string> computer-preview: "";
     callback read-screen();
@@ -207,11 +208,11 @@ export component MainWindow inherits Window {
                     HorizontalLayout { control-op := LineEdit { placeholder-text: "Action: website, window_focus, mouse_move, keyboard_type, file_list..."; } control-args := LineEdit { placeholder-text: "Arguments JSON"; } }
                     control-target := LineEdit { placeholder-text: "Window title, app name, URL, or text"; }
                     HorizontalLayout {
-                        HudButton { text: "Open app"; clicked => { root.computer-action("prepare","app_open","{\"name\":\"" + control-target.text + "\"}",false); } }
-                        HudButton { text: "Open website"; clicked => { root.computer-action("prepare","website","{\"url\":\"" + control-target.text + "\"}",false); } }
-                        HudButton { text: "Focus window"; clicked => { root.computer-action("prepare","window_focus","{\"title\":\"" + control-target.text + "\"}",false); } }
-                        HudButton { text: "Minimize"; clicked => { root.computer-action("prepare","window_minimize","{\"title\":\"" + control-target.text + "\"}",false); } }
-                        HudButton { text: "Maximize"; clicked => { root.computer-action("prepare","window_maximize","{\"title\":\"" + control-target.text + "\"}",false); } }
+                        HudButton { text: "Open app"; clicked => { root.quick-control("app_open",control-target.text); } }
+                        HudButton { text: "Open website"; clicked => { root.quick-control("website",control-target.text); } }
+                        HudButton { text: "Focus window"; clicked => { root.quick-control("window_focus",control-target.text); } }
+                        HudButton { text: "Minimize"; clicked => { root.quick-control("window_minimize",control-target.text); } }
+                        HudButton { text: "Maximize"; clicked => { root.quick-control("window_maximize",control-target.text); } }
                     }
                     HudButton { text: "Review computer action"; clicked => { root.computer-action("prepare",control-op.text,control-args.text,false); } }
                     if root.computer-token != "" : HorizontalLayout {
