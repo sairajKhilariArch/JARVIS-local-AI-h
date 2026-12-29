@@ -83,7 +83,7 @@ class Speaker:
         except Exception:
             pass
 
-    def speak(self, text, language=None):
+    def speak(self, text, language=None, stop_event=None):
         """
         Speak one reply and return True when audio was played.
 
@@ -91,7 +91,9 @@ class Speaker:
         the language is read from the text.
         """
 
-        self._stop_event.clear()
+        if stop_event is None:
+            self._stop_event.clear()
+            stop_event = self._stop_event
         text = clean_speech_text(text)
 
         if not text:
@@ -136,7 +138,7 @@ class Speaker:
             print(f"\nI could not play the speech: {error}")
             return False
 
-        if self._stop_event.is_set():
+        if stop_event.is_set():
             return False
         self.last_language = code
 
