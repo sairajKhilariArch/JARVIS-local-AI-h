@@ -1,5 +1,6 @@
 """Regression tests for native bridge command handling."""
 import json
+import types
 import subprocess
 import sys
 import threading
@@ -37,6 +38,20 @@ class BridgeTests(unittest.TestCase):
         with patch.object(bridge, "emit", side_effect=capture):
             bridge.main(assistant, commands())
         return events
+
+    def test_audio_enumeration_preserves_indices_and_capabilities(self):
+        sd = types.SimpleNamespace(query_devices=lambda: [
+            {"name": "Mic", "max_input_channels": 1, "max_output_channels": 0},
+            {"name": "Unused", "max_input_channels": 0, "max_output_channels": 0},
+            {"name": "Speakers", "max_input_channels": 0, "max_output_channels": 2},
+        ])
+        with patch.dict(sys.modules, {"sounddevice": sd}):
+            devices = bridge.enumerate_audio_devices(sd)
+        self.assertEqual(devices, [
+            {"index": 0, "name": "Mic", "input": True, "output": False},
+            {"index": 2, "name": "Speakers", "input": False, "output": True},
+        ])
+        self.assertEqual(bridge.enumerate_audio_devices(types.SimpleNamespace(query_devices=lambda: [])), [])
 
     def test_speech_language_modes_roundtrip(self):
         from config.settings import Settings
