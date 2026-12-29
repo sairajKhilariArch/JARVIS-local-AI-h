@@ -320,7 +320,10 @@ def main(assistant=None, commands=None):
                             path = Path(directory) / "command.wav"
                             while not stop.is_set():
                                 emit("status", text="Listening")
+                                path.unlink(missing_ok=True)
                                 if not recorder.record(path, stop_event=stop):
+                                    if stop.wait(0.15):
+                                        break
                                     continue
                                 if stop.is_set():
                                     break
