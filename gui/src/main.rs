@@ -10,12 +10,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let (commands, events) = bridge::start();
     let connect = commands.clone();
     ui.on_connect(move || { let _ = connect.send(Command::Connect); });
-    let send_ui = ui.as_weak();
     ui.on_send(move |text| {
-        if let Some(ui) = send_ui.upgrade() {
-            let old = ui.get_transcript();
-            ui.set_transcript(format!("{old}\nYOU: {text}\n").into());
-        }
         let _ = commands.send(Command::Text(text.to_string()));
     });
     let weak = ui.as_weak();
@@ -26,6 +21,14 @@ fn main() -> Result<(), slint::PlatformError> {
                 if let Some(ui) = weak.upgrade() {
                     match event {
                         Event::Status(text) => ui.set_status(text.into()),
+                        Event::Accepted(text) => {
+                            let old = ui.get_transcript();
+                            ui.set_transcript(format!("{old}\nYOU: {text}\n").into());
+                        }
+                        Event::Rejected(text, reason) => {
+                            ui.set_prompt(text.into());
+                            ui.set_status(reason.into());
+                        }
                         Event::Reply(text) => {
                             let old = ui.get_transcript();
                             ui.set_transcript(format!("{old}\nJARVIS: {text}\n").into());
