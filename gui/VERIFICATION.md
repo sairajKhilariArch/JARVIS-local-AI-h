@@ -98,3 +98,11 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Check long backend status wraps without obscuring footer.
 - Verify keyboard navigation after custom button migration.
 - Windows CI must pass before merging; Body compiler fixes included from failed ancestor checks.
+
+## HUD chat timeline
+
+- Verify user and assistant messages use distinct role labels and rails.
+- Copy must preserve original message content, not display formatting.
+- Verify empty state, streaming draft, long text wrapping and narrow window layout.
+- Verify multiline input, send button, offline and processing labels.
+- No edit, regenerate, delete-message, feedback or timestamp functionality is added here.
