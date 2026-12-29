@@ -263,6 +263,7 @@ def main(assistant=None, commands=None):
                 continue
             if kind == "shutdown":
                 stop.set()
+                playback_stop.set()
                 break
             if kind == "cancel":
                 if executor_lock.locked() and operation in ("text", "speech"):
@@ -432,6 +433,7 @@ def main(assistant=None, commands=None):
         except (ValueError, TypeError) as exc:
             emit("error", text=str(exc))
     stop.set()
+    playback_stop.set()
     if worker:
         worker.join(timeout=2)
         if worker.is_alive():
