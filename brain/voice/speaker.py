@@ -32,12 +32,22 @@ def detect_text_language(text, fallback="en"):
     return detection.language
 
 
-def play_wav(path):
+def play_wav(path, stop_event=None, device=None):
     """Play one WAV file and wait until it ends."""
 
     audio, sample_rate = sf.read(str(path), dtype="float32")
-    sd.play(audio, sample_rate)
-    sd.wait()
+    if stop_event is not None and stop_event.is_set():
+        return
+    sd.play(audio, sample_rate, device=device)
+    if stop_event is None:
+        sd.wait()
+        return
+    try:
+        while sd.get_stream().active:
+            if stop_event.wait(0.05):
+                break
+    finally:
+        sd.stop()
 
 
 class Speaker:
@@ -73,7 +83,7 @@ class Speaker:
         except Exception:
             pass
 
-    def speak(self, text, language=None):
+    def speak(self, text, language=None, stop_event=None, output_device=None):
         """
         Speak one reply and return True when audio was played.
 
@@ -81,6 +91,8 @@ class Speaker:
         the language is read from the text.
         """
 
+        if stop_event is not None and stop_event.is_set():
+            return False
         text = clean_speech_text(text)
 
         if not text:
@@ -115,12 +127,17 @@ class Speaker:
 
         try:
             self._synthesise(voice, str(text))
+            if stop_event is not None and stop_event.is_set():
+                return False
         except Exception as error:
             print(f"\nI could not make the speech: {error}")
             return False
 
         try:
-            self._player(self.output_path)
+            if self._player is play_wav:
+                self._player(self.output_path, stop_event=stop_event, device=output_device)
+            else:
+                self._player(self.output_path)
         except Exception as error:
             print(f"\nI could not play the speech: {error}")
             return False
