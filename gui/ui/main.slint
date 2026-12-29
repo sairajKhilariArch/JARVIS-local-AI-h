@@ -40,6 +40,7 @@ export component MainWindow inherits Window {
     in-out property <string> prompt;
     in-out property <string> page: "Chat";
     in-out property <bool> locked: false;
+    in-out property <bool> connected: false;
     in-out property <bool> confirm-delete: false;
     in-out property <string> title-draft;
     callback connect();
@@ -55,8 +56,8 @@ export component MainWindow inherits Window {
             spacing: 10px;
             Text { text: "◉  J.A.R.V.I.S."; color: Palette.accent; font-size: 24px; }
             Rectangle { horizontal-stretch: 1; }
-            Text { text: "LOCAL • TEXT PREVIEW"; color: Palette.muted; font-size: 12px; }
-            Button { text: "Connect Body"; clicked => { root.connect(); } }
+            Text { text: root.connected ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: Palette.muted; font-size: 12px; }
+            Button { text: root.connected ? "Body connected" : "Connect Body"; enabled: !root.connected; clicked => { root.connect(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
         HorizontalLayout {
@@ -110,7 +111,19 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
-                    if root.page != "Chat": Rectangle {
+                    if root.page == "Activity": Rectangle {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            alignment: start; spacing: 12px;
+                            Text { text: "SESSION DIAGNOSTICS"; color: Palette.accent; font-size: 16px; }
+                            Text { text: root.connected ? "Backend: Connected" : "Backend: Offline"; color: Palette.text; }
+                            Text { text: root.locked ? "Turn: Processing" : "Turn: Idle"; color: Palette.text; }
+                            Text { text: "Latest event: " + root.status; color: Palette.muted; wrap: word-wrap; }
+                            Text { text: "Tool execution: Disabled in this preview"; color: Palette.muted; }
+                            Button { text: "Reconnect backend"; enabled: !root.connected; clicked => { root.connect(); } }
+                        }
+                    }
+                    if root.page != "Chat" && root.page != "Activity": Rectangle {
                         vertical-stretch: 1;
                         Text { text: "Not connected in this migration preview. Use the existing desktop application for full functionality."; color: Palette.muted; wrap: word-wrap; vertical-alignment: center; }
                     }
@@ -119,7 +132,7 @@ export component MainWindow inherits Window {
                         LineEdit { text <=> root.prompt; placeholder-text: "Type a local text request"; }
                         Button {
                             text: root.locked ? "Working…" : "Send";
-                            enabled: !root.locked && root.prompt != "";
+                            enabled: root.connected && !root.locked && root.prompt != "";
                             clicked => { root.send(root.prompt); root.prompt = ""; }
                         }
                     }
