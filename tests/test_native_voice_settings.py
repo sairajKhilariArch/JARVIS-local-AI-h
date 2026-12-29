@@ -24,6 +24,8 @@ class VoiceSettingsTests(unittest.TestCase):
                 for speed, volume in [(True, 1), (3, 1), (1, -1), (float("nan"), 1)]:
                     path.write_text(json.dumps({"version": 1, "speed": speed, "volume": volume}))
                     self.assertEqual(bridge.restore_voice_parameters(), (1.0, 1.0))
+                path.write_text(json.dumps({"version": True, "speed": 1, "volume": 1}))
+                self.assertEqual(bridge.restore_voice_parameters(), (1.0, 1.0))
                 path.write_text("{")
                 self.assertEqual(bridge.restore_voice_parameters(), (1.0, 1.0))
 
