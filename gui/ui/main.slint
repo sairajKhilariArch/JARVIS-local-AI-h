@@ -232,6 +232,16 @@ export component MainWindow inherits Window {
             }
         }
         Rectangle { height: 1px; background: Palette.border; }
-        Text { text: root.status; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
+        Rectangle {
+            background: Palette.background; border-width: 1px; border-color: Palette.border;
+            HorizontalLayout {
+                padding: 6px; spacing: 10px;
+                Rectangle { width: 3px; background: root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; }
+                Text { text: root.status; color: Palette.text; font-size: 12px; wrap: word-wrap; }
+                Rectangle { horizontal-stretch: 1; }
+                Text { text: root.reduce-motion ? "MOTION OFF" : "MOTION ON"; color: Palette.muted; font-size: 10px; }
+                Text { text: "TEXT ONLY"; color: Palette.muted; font-size: 10px; }
+            }
+        }
     }
 }
