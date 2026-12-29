@@ -71,7 +71,7 @@ export component MainWindow inherits Window {
                 Text { text: "LOCAL COMMAND INTERFACE / RUST PREVIEW"; color: Palette.muted; font-size: 10px; }
             }
             Rectangle { horizontal-stretch: 1; }
-            Text { text: root.locked ? "LOCAL • PROCESSING" : root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: root.locked ? Palette.warning : root.ready ? Palette.accent : Palette.muted; font-size: 12px; font-weight: 700; }
+            Text { text: root.busy ? "LOCAL • PROCESSING" : root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; font-size: 12px; font-weight: 700; }
             HudButton { text: root.ready ? "Body online" : "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
@@ -194,7 +194,7 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 Text { text: "OPERATOR INPUT"; color: Palette.accent; font-size: 10px; font-weight: 700; }
                                 Rectangle { horizontal-stretch: 1; }
-                                Text { text: root.locked ? "REQUEST ACTIVE" : root.ready ? "TEXT CHANNEL READY" : "OFFLINE / DRAFT AVAILABLE"; color: root.locked ? Palette.warning : Palette.muted; font-size: 10px; }
+                                Text { text: root.busy ? "REQUEST ACTIVE" : root.ready ? "TEXT CHANNEL READY" : "OFFLINE / DRAFT AVAILABLE"; color: root.locked ? Palette.warning : Palette.muted; font-size: 10px; }
                             }
                             HorizontalLayout {
                                 spacing: 8px;
