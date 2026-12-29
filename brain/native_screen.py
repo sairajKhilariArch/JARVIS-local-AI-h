@@ -79,6 +79,8 @@ class NativeScreen:
             raise ValueError("Mouse click requires both coordinates or neither")
         if any(not isinstance(value, str) or not value.strip() for key, value in args.items() if key not in {"x", "y", "amount", "button"}):
             raise ValueError("Text arguments must be non-empty strings")
+        if any(any(ord(char) < 32 for char in value) for value in args.values() if isinstance(value, str)):
+            raise ValueError("Control characters are not allowed")
         token = secrets.token_urlsafe(24)
         self.pending.clear()
         self.pending[token] = (action, dict(args))
