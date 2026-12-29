@@ -33,8 +33,10 @@ class NativeScreen:
 
     def analyse(self, path, question="Describe this image"):
         path = self.validate_image(path)
-        from legacy.app.vision import VisionClient
-        return VisionClient().analyse(path, question=question)
+        from legacy.app.vision import VisionClient, ModelVisionStatus, pick_vision_model
+        model = pick_vision_model(ModelVisionStatus())
+        if not model: raise RuntimeError("No local vision model available")
+        return VisionClient(model=model).analyse(path, question=question)
 
     def analyse_screen(self, question="Describe this screen"):
         capture = self.capture()
@@ -46,7 +48,7 @@ class NativeScreen:
     @staticmethod
     def applications():
         from legacy.computer_control.app_directory import scan_installed_applications
-        return [str(item) for item in scan_installed_applications()]
+        return scan_installed_applications()
 
     def __init__(self):
         self.pending = {}
