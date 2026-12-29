@@ -41,3 +41,13 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Rename a chat, switch to another chat, and confirm stale rename text clears.
 - Manually verify startup, reconnect, sending, closing during a turn, and long transcript rendering.
 - Known limitation: replacing an existing file on Windows requires a remove/rename window; the backup is the recovery path. No crash/power-loss guarantee is claimed.
+
+## Chat interaction and shutdown follow-up
+
+- Connect Body and submit a prompt with Enter; confirm exactly one request.
+- Submit using Send; confirm the same behavior and that empty input is ignored.
+- Verify the input disables while a turn is pending and rejected input is restored.
+- Close the GUI during an idle and active session; confirm the Body exits within the shutdown timeout.
+- Start Body with both `--gui-stdio --config config.toml` and `--config config.toml --gui-stdio`.
+- Verify GUI protocol events arrive without buffering delay.
+- Streaming, Markdown, clipboard actions and auto-scroll are not implemented by this follow-up.
