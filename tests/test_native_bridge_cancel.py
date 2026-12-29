@@ -83,6 +83,34 @@ class BridgeTests(unittest.TestCase):
             with self.subTest(language=language):
                 self.assertEqual(bridge.voice_text({"text": text, "language": language, "confidence": "high"}), text)
 
+    def test_continuous_voice_retries_and_exits_cleanly(self):
+        events = []
+        done = threading.Event()
+        class Recorder:
+            def record(self, *args, **kwargs):
+                raise RuntimeError("fake microphone failure")
+        class Recognizer:
+            def transcribe(self, path):
+                raise AssertionError("must not transcribe")
+        recorder = types.ModuleType("speech.recorder")
+        recorder.VoiceRecorder = Recorder
+        recognizer = types.ModuleType("speech.recognizer")
+        recognizer.SpeechRecognizer = Recognizer
+        def capture(kind, **fields):
+            events.append((kind, fields))
+            if kind == "voice_done":
+                done.set()
+        def commands():
+            yield json.dumps({"type": "continuous_start"})
+            if not done.wait(5):
+                raise RuntimeError("continuous worker timeout")
+            yield json.dumps({"type": "shutdown"})
+        with patch.dict(sys.modules, {"speech.recorder": recorder, "speech.recognizer": recognizer}), patch.object(bridge, "emit", side_effect=capture):
+            bridge.main(Assistant(), commands())
+        self.assertEqual(sum(kind == "status" and fields.get("text", "").startswith("Voice retry") for kind, fields in events), 3)
+        self.assertEqual(sum(kind == "voice_done" for kind, _ in events), 1)
+        self.assertIn(("status", {"text": "Continuous voice stopped"}), events)
+
     def test_speech_language_modes_roundtrip(self):
         from config.settings import Settings
         events = []
