@@ -167,12 +167,21 @@ export component MainWindow inherits Window {
                     }
                     if root.page == "Activity": VerticalLayout {
                         alignment: start; spacing: 10px;
-                        Text { text: "Backend status"; color: Palette.accent; }
+                        Text { text: "SYSTEM / BACKEND DIAGNOSTICS"; color: Palette.accent; font-size: 16px; font-weight: 700; }
+                        Rectangle { height: 1px; background: Palette.border; }
                         Text { text: root.status; color: Palette.text; wrap: word-wrap; }
-                        Text { text: root.locked ? "Request in progress" : "No request in progress"; color: Palette.muted; }
+                        Text { text: root.locked ? "TURN / ACTIVE" : root.ready ? "TURN / IDLE" : "TURN / OFFLINE"; color: root.locked ? Palette.warning : Palette.muted; }
                         HorizontalLayout { HudButton { text: "Connect / reconnect"; enabled: !root.locked && !root.ready; clicked => { root.connect(); } } HudButton { text: "Clear activity"; clicked => { root.clear-activity(); } } }
-                        Text { text: "Latest events (local session only)"; color: Palette.accent; }
-                        ScrollView { vertical-stretch: 1; VerticalLayout { alignment: start; spacing: 6px; if root.activity.length == 0: Text { text: "No activity recorded."; color: Palette.muted; } for entry in root.activity: Text { text: entry; color: Palette.text; wrap: word-wrap; } } }
+                        Text { text: "EVENT LOG / " + root.activity.length + " entries"; color: Palette.accent; font-size: 12px; }
+                        Text { text: "Lifecycle diagnostics only; prompt and response text are not recorded here."; color: Palette.muted; font-size: 11px; wrap: word-wrap; }
+                        ScrollView { vertical-stretch: 1; VerticalLayout { alignment: start; spacing: 6px; if root.activity.length == 0: Text { text: "No activity recorded."; color: Palette.muted; } for entry in root.activity: Rectangle {
+                            background: Palette.background; border-width: 1px; border-color: Palette.border;
+                            HorizontalLayout {
+                                padding: 8px; spacing: 8px;
+                                Rectangle { width: 3px; background: Palette.accent; }
+                                Text { text: entry; color: Palette.text; wrap: word-wrap; }
+                            }
+                        } } }
                     }
                     if root.page != "Chat" && root.page != "Settings" && root.page != "Activity": Rectangle {
                         vertical-stretch: 1;
