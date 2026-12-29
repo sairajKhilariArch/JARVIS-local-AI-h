@@ -108,6 +108,9 @@ def main(assistant=None, commands=None):
                     executor_lock.release()
                 continue
             if kind == "get_memory":
+                if executor_lock.locked():
+                    emit("error", text="Assistant busy; memory was not read")
+                    continue
                 memory = getattr(assistant, "memory", None)
                 if memory is None or not callable(getattr(memory, "list_all", None)):
                     emit("memory_snapshot", text="Persistent memory is disabled or unavailable.")
