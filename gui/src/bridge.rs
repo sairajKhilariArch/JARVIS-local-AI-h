@@ -1,5 +1,6 @@
-//! Development-only, text-only adapter to the existing NDJSON Body.
-//! It intentionally denies all tool calls: the GUI must not bypass Body policy.
+//! Text transport to the legacy Python JARVIS backend.
+//! The Python assistant owns its existing tool policy; this transport does
+//! not independently authorize, intercept, or deny backend-side actions.
 use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, Write},
@@ -55,7 +56,7 @@ fn reader(
             "text_replace" => { scoped(&tx,generation,Event::Replace(field(&value, "text").to_owned())); }
             "speak" => { scoped(&tx,generation,Event::Reply(field(&value, "text").to_owned())); }
             "turn_done" => { busy.store(false, Ordering::SeqCst); scoped(&tx,generation,Event::Done); scoped(&tx,generation,Event::Status("Python JARVIS ready".into())); }
-            "tool_call" => scoped(&tx,generation,Event::Status("Unexpected direct tool call; ignored".into())),
+            "tool_call" => scoped(&tx,generation,Event::Status("Unexpected transport tool request; ignored".into())),
             _ => {}
         }
     }
