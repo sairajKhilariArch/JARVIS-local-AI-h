@@ -85,6 +85,7 @@ fn main()->Result<(),slint::PlatformError>{
     let (commands,events)=bridge::start();
     let memory_commands=commands.clone();ui.on_refresh_memory(move||{let _=memory_commands.send(Command::GetMemory);});
     let approval_commands=commands.clone();let approval_ui=ui.as_weak();ui.on_resolve_approval(move|approved|{if let Some(ui)=approval_ui.upgrade(){let token=ui.get_approval_token().to_string();if !token.is_empty(){let _=approval_commands.send(Command::ResolveApproval(token,approved));}}});
+    let audio_select=commands.clone();ui.on_select_audio_devices(move|input,output|{let _=audio_select.send(Command::SetAudioDevices(if input<0{None}else{Some(input as i64)},if output<0{None}else{Some(output as i64)}));});
     let audio_commands=commands.clone();ui.on_refresh_audio_devices(move||{let _=audio_commands.send(Command::ListAudioDevices);});
     let language_commands=commands.clone();ui.on_set_speech_language(move|language|{let _=language_commands.send(Command::SetSpeechLanguage(language.to_string()));});
     let settings_commands=commands.clone();
@@ -121,6 +122,7 @@ fn main()->Result<(),slint::PlatformError>{
                 Event::ApprovalCleared=>{ui.set_approval_token("".into());ui.set_approval_tool("".into());ui.set_approval_message("".into());},
                 Event::SpeechLanguage(language)=>ui.set_speech_language(language.into()),
                 Event::Memory(text)=>ui.set_memory_text(text.into()),
+                Event::AudioSelection(input,output)=>ui.set_status(format!("Audio selection applied: input {}, output {}",input.map_or("default".to_string(),|i|i.to_string()),output.map_or("default".to_string(),|i|i.to_string())).into()),
                 Event::AudioDevices(devices)=>{ui.set_audio_device_count(devices.len() as i32);ui.set_status(if devices.is_empty(){"No audio devices available".into()}else{format!("Audio devices available: {}",devices.len()).into()});},
                 Event::VoiceTranscript(t)=>{ui.set_voice_state("idle".into());if !t.trim().is_empty(){let existing=ui.get_prompt().to_string();let combined=if existing.trim().is_empty(){t}else{format!("{} {}",existing.trim_end(),t)};ui.set_prompt(combined.clone().into());let mut workspace=w.lock().unwrap_or_else(|p|p.into_inner());workspace.set_draft(combined);persist(&ui,&workspace);}},
                 Event::Status(t)=>{match t.as_str(){"Listening"=>ui.set_voice_state("listening".into()),"Transcribing"=>ui.set_voice_state("transcribing".into()),"Speaking"=>ui.set_voice_state("speaking".into()),"Microphone cancelled"|"No speech recognized"=>ui.set_voice_state("idle".into()),_=>{}} ui.set_status(t.into());},
