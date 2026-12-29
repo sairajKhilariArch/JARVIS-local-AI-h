@@ -29,7 +29,10 @@ pub fn save(messages: &[Message]) -> Result<(), String> {
     fs::create_dir_all(p.parent().ok_or("Invalid history path")?).map_err(|e| e.to_string())?;
     let entries: Vec<Value> = messages.iter().map(|m| json!({"role":m.role,"content":m.content})).collect();
     let bytes = serde_json::to_vec_pretty(&json!({"version":1,"messages":entries})).map_err(|e| e.to_string())?;
-    fs::write(p, bytes).map_err(|e| e.to_string())
+    let tmp=p.with_extension("tmp");
+    fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+    if p.exists(){fs::remove_file(&p).map_err(|e|e.to_string())?;}
+    fs::rename(tmp,p).map_err(|e|e.to_string())
 }
 #[cfg(test)]
 mod tests {
