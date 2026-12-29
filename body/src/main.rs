@@ -12,10 +12,12 @@ use config::Config;
 use logger::Logger;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
-use std::io::BufRead;
+use std::io::{BufRead, Write};
 
 fn gui_event(kind: &str, text: &str) {
-    println!("{}", json!({"type": kind, "text": text}));
+    let mut stdout = std::io::stdout().lock();
+    let _ = writeln!(stdout, "{}", json!({"type": kind, "text": text}));
+    let _ = stdout.flush();
 }
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -53,11 +55,10 @@ fn main() {
     utf8_console();
     let args: Vec<String> = std::env::args().collect();
     let gui_mode = args.iter().any(|arg| arg == "--gui-stdio");
-    let config_path = if args.len() > 2 && args[1] == "--config" {
-        PathBuf::from(&args[2])
-    } else {
-        PathBuf::from("config.toml")
-    };
+    let config_path = args.iter().position(|arg| arg == "--config")
+        .and_then(|index| args.get(index + 1))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("config.toml"));
 
     let config = match Config::load(&config_path) {
         Ok(config) => config,
