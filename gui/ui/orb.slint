@@ -1,0 +1,39 @@
+import { Palette } from "theme.slint";
+export component ReactorOrb inherits Rectangle {
+    in property <string> state: "idle";
+    in property <bool> reduce-motion: false;
+    in property <float> level: 0.0;
+    private property <float> phase: 0.0;
+    private property <color> ring-color: root.state == "error" ? Palette.warning : root.state == "offline" ? Palette.border : Palette.accent;
+    width: 64px; height: 64px; background: transparent;
+    accessible-label: "JARVIS reactor " + root.state;
+    Timer {
+        interval: 33ms;
+        running: !root.reduce-motion && root.state != "offline";
+        triggered => {
+            root.phase += 1.0;
+            if root.phase >= 60.0 { root.phase = 0.0; }
+        }
+    }
+    Rectangle {
+        x: 2px; y: 2px; width: 60px; height: 60px;
+        border-radius: 30px; border-width: 1px; border-color: root.ring-color;
+        background: transparent;
+        opacity: root.state == "listening" ? 0.55 + root.phase / 150.0 : 0.65;
+    }
+    Rectangle {
+        x: 8px; y: 8px; width: 48px; height: 48px;
+        border-radius: 24px; border-width: root.state == "thinking" ? 2px : 1px;
+        border-color: root.ring-color; background: transparent;
+        opacity: root.state == "thinking" ? 0.4 + root.phase / 100.0 : 0.8;
+    }
+    Rectangle {
+        width: root.state == "speaking" ? 24px + root.level * 8px : root.reduce-motion ? 22px : 20px + root.phase / 30.0;
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: root.ring-color;
+        opacity: root.state == "offline" ? 0.3 : 0.8;
+    }
+}
