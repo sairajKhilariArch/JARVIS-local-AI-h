@@ -155,7 +155,7 @@ def main(assistant=None, commands=None):
                             result = SpeechRecognizer().transcribe(path)
                             text = str(result.get("text", "") if isinstance(result, dict) else getattr(result, "text", "")).strip()
                             if text:
-                                emit("voice_transcript", text=text)
+                                emit("voice_transcript", text=text, source="whisper")
                             else:
                                 emit("error", text="No speech recognized")
                     except Exception as exc:
