@@ -14,7 +14,7 @@ fn path()->Result<PathBuf,String>{
 fn decode(bytes:&[u8])->Result<Settings,String>{
     let v:serde_json::Value=serde_json::from_slice(bytes).map_err(|e|e.to_string())?;
     if v["version"].as_u64()!=Some(1){return Err("Unsupported settings version".into());}
-    Ok(Settings{compact:v["compact"].as_bool().ok_or("Missing compact setting")?,reduce_motion:v["reduce_motion"].as_bool().unwrap_or(false)})
+    Ok(Settings{compact:v["compact"].as_bool().ok_or("Missing compact setting")?,reduce_motion:match v.get("reduce_motion"){None=>false,Some(value)=>value.as_bool().ok_or("Invalid reduce_motion setting")?}})
 }
 fn backup(p:&Path)->PathBuf{p.with_extension("backup")}
 fn load_at(p:&Path)->Result<Settings,String>{
@@ -66,5 +66,6 @@ pub fn save(s:Settings)->Result<(),String>{save_at(&path()?,s)}
     #[test] fn refuses_to_overwrite_two_corrupt_copies(){let p=temp();fs::write(&p,b"bad").unwrap();fs::write(backup(&p),b"also bad").unwrap();assert!(save_at(&p,Settings{compact:true,reduce_motion:false}).is_err());assert_eq!(fs::read(&p).unwrap(),b"bad");let _=fs::remove_dir_all(p.parent().unwrap());}
     #[test] fn reads_legacy_settings(){let s=decode(br#"{"version":1,"compact":true}"#).unwrap();assert!(s.compact);assert!(!s.reduce_motion);}
     #[test] fn motion_roundtrip(){let p=temp();let s=Settings{compact:false,reduce_motion:true};save_at(&p,s).unwrap();assert_eq!(load_at(&p).unwrap(),s);let _=fs::remove_dir_all(p.parent().unwrap());}
+    #[test] fn rejects_invalid_motion_type(){assert!(decode(br#"{"version":1,"compact":true,"reduce_motion":"yes"}"#).is_err());}
     #[test] fn rejects_unknown_version(){assert!(decode(br#"{"version":2,"compact":true}"#).is_err());}
 }
