@@ -104,9 +104,10 @@ class NativeScreen:
             if action == "mouse_drag": return {"result": str(mouse.drag(args["x"], args["y"], button=args.get("button", "left")))}
             if action == "mouse_scroll": return {"result": str(mouse.scroll(args["amount"]))}
             if action == "mouse_double": return {"result": str(mouse.double_click(button=args.get("button", "left")))}
-            return {"result": str(mouse.click(button=args.get("button", "left")))}
+            return {"result": str(mouse.click(args.get("x"), args.get("y"), button=args.get("button", "left")))}
         if action == "file_delete":
-            raise ValueError("Deletion disabled: no safe delete backend configured")
+            from legacy.computer_control.files import FileManager
+            return {"result": str(FileManager().recycle(args["path"]))}
         if action == "keyboard_shortcut":
             from legacy.computer_control.keyboard import KeyboardControl
             keys = args["keys"].split("+")
@@ -128,7 +129,7 @@ class NativeScreen:
         import re
         text = str(text).strip()
         if len(text) > 500: return None
-        patterns = ((r"open app (.+)", "app_open", "name"), (r"open (https?://\\S+)", "website", "url"), (r"focus window (.+)", "window_focus", "title"), (r"minimize window (.+)", "window_minimize", "title"), (r"maximize window (.+)", "window_maximize", "title"), (r"type text (.+)", "keyboard_type", "text"))
+        patterns = ((r"open app (.+)", "app_open", "name"), (r"open (https?://\S+)", "website", "url"), (r"focus window (.+)", "window_focus", "title"), (r"minimize window (.+)", "window_minimize", "title"), (r"maximize window (.+)", "window_maximize", "title"), (r"type text (.+)", "keyboard_type", "text"))
         for pattern, action, key in patterns:
             match = re.fullmatch(pattern, text, re.I)
             if match: return self.prepare_action(action, {key: match.group(1)})

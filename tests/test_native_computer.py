@@ -38,6 +38,6 @@ class NativeComputerTests(unittest.TestCase):
         with tempfile.NamedTemporaryFile(suffix=".png") as f:
             path = Path(f.name)
             with patch.object(screen, "validate_image", return_value=path), patch("legacy.app.vision.ScreenVisionService") as service, patch("legacy.app.vision.VisionClient") as client:
-                service.return_value.resolve_model.return_value = "local-model"
+                service.return_value.resolve_model.return_value = ("local-model", {})
                 screen.analyse(path, "question")
                 client.return_value.analyse.assert_called_once_with(path, question="question")
