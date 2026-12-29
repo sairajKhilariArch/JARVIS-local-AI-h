@@ -39,6 +39,7 @@ export component MainWindow inherits Window {
     in property <int> chat-index;
     in-out property <string> prompt;
     in-out property <string> page: "Chat";
+    in-out property <bool> compact: false;
     in-out property <bool> locked: false;
     in-out property <bool> confirm-delete: false;
     in-out property <string> title-draft;
@@ -50,7 +51,7 @@ export component MainWindow inherits Window {
     callback delete-chat();
     callback rename-chat(string);
     VerticalLayout {
-        padding: 16px; spacing: 10px;
+        padding: root.compact ? 8px : 16px; spacing: root.compact ? 6px : 10px;
         HorizontalLayout {
             spacing: 10px;
             Text { text: "◉  J.A.R.V.I.S."; color: Palette.accent; font-size: 24px; }
@@ -66,7 +67,7 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
                     for item in ["Chat", "Code", "Activity", "Settings", "Saarthi", "Approvals"]: Button {
-                        text: item; clicked => { root.page = item; }
+                        text: root.page == item ? "• " + item : item; accessible-label: "Open " + item; clicked => { root.page = item; root.confirm-delete = false; }
                     }
                     Rectangle { vertical-stretch: 1; }
                 }
@@ -76,7 +77,7 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
                     Text { text: "CONVERSATIONS"; color: Palette.muted; font-size: 12px; }
-                    Button { text: "+ New chat"; enabled: !root.locked; clicked => { root.confirm-delete = false; root.new-chat(); } }
+                    Button { text: "+ New chat"; accessible-label: "Create conversation"; enabled: !root.locked; clicked => { root.confirm-delete = false; root.new-chat(); } }
                     ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
@@ -90,7 +91,7 @@ export component MainWindow inherits Window {
                     }
                     LineEdit { text <=> root.title-draft; placeholder-text: "Rename current chat"; }
                     Button { text: "Rename"; enabled: !root.locked && root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; } }
-                    Button { text: root.confirm-delete ? "Confirm delete" : "Delete current"; enabled: !root.locked; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; } else { root.confirm-delete = true; } } }
+                    Button { text: root.confirm-delete ? "Confirm delete" : "Delete current"; accessible-label: "Delete selected conversation"; enabled: !root.locked; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; } else { root.confirm-delete = true; } } }
                 }
             }
             Rectangle {
@@ -102,7 +103,7 @@ export component MainWindow inherits Window {
                         vertical-stretch: 1;
                         VerticalLayout {
                             alignment: start; spacing: 8px;
-                            if root.messages.length == 0: Text { text: "Start a local conversation."; color: Palette.muted; }
+                            if root.messages.length == 0: Text { text: "Start a local conversation. Connect Body to send messages."; color: Palette.muted; }
                             for message in root.messages: MessageBubble { message: message; copy(text) => { root.copy-text(text); } }
                             if root.streaming-text != "": MessageBubble {
                                 message: { role: "JARVIS", content: root.streaming-text, display: root.streaming-text };
@@ -110,15 +111,28 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
-                    if root.page != "Chat": Rectangle {
+                    if root.page == "Settings": VerticalLayout {
+                        alignment: start; spacing: 10px;
+                        Text { text: "Appearance"; color: Palette.accent; }
+                        Button { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.compact = !root.compact; } }
+                        Text { text: "Session-only preview setting. Voice, model and device settings remain in the existing desktop application."; color: Palette.muted; wrap: word-wrap; }
+                    }
+                    if root.page == "Activity": VerticalLayout {
+                        alignment: start; spacing: 10px;
+                        Text { text: "Backend status"; color: Palette.accent; }
+                        Text { text: root.status; color: Palette.text; wrap: word-wrap; }
+                        Text { text: root.locked ? "Request in progress" : "No request in progress"; color: Palette.muted; }
+                        Button { text: "Connect / reconnect"; enabled: !root.locked; clicked => { root.connect(); } }
+                    }
+                    if root.page != "Chat" && root.page != "Settings" && root.page != "Activity": Rectangle {
                         vertical-stretch: 1;
                         Text { text: "Not connected in this migration preview. Use the existing desktop application for full functionality."; color: Palette.muted; wrap: word-wrap; vertical-alignment: center; }
                     }
                     if root.page == "Chat": HorizontalLayout {
                         spacing: 8px;
-                        LineEdit { text <=> root.prompt; placeholder-text: "Type a local text request"; }
+                        LineEdit { text <=> root.prompt; placeholder-text: "Type a local text request"; accessible-label: "Message input"; accepted => { if !root.locked && root.prompt != "" { root.send(root.prompt); root.prompt = ""; } } }
                         Button {
-                            text: root.locked ? "Working…" : "Send";
+                            text: root.locked ? "Working…" : "Send"; accessible-label: "Send message";
                             enabled: !root.locked && root.prompt != "";
                             clicked => { root.send(root.prompt); root.prompt = ""; }
                         }
