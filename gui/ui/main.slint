@@ -33,6 +33,7 @@ export component MainWindow inherits Window {
     preferred-width: 1100px; preferred-height: 720px; min-width: 720px; min-height: 480px;
     background: Palette.background;
     in-out property <string> status: "Disconnected — text-only development mode";
+    in property <bool> busy: false;
     in property <[ChatMessage]> messages;
     in property <[string]> activity;
     callback clear-activity();
@@ -50,6 +51,7 @@ export component MainWindow inherits Window {
     in-out property <bool> confirm-delete: false;
     in-out property <string> title-draft;
     callback save-compact(bool);
+    in-out property <bool> ready: false;
     callback connect();
     callback send(string);
     callback copy-text(string);
@@ -63,8 +65,8 @@ export component MainWindow inherits Window {
             spacing: 10px;
             Text { text: "◉  J.A.R.V.I.S."; color: Palette.accent; font-size: 24px; }
             Rectangle { horizontal-stretch: 1; }
-            Text { text: "LOCAL • TEXT PREVIEW"; color: Palette.muted; font-size: 12px; }
-            Button { text: "Connect Body"; enabled: !root.locked; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
+            Text { text: root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: Palette.muted; font-size: 12px; }
+            Button { text: "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
         HorizontalLayout {
@@ -112,7 +114,7 @@ export component MainWindow inherits Window {
                         vertical-stretch: 1;
                         VerticalLayout {
                             alignment: start; spacing: 8px;
-                            if root.messages.length == 0: Text { text: "Start a local conversation. Connect Body to send messages."; color: Palette.muted; }
+                            if root.messages.length == 0: Text { text: root.ready ? "Start a local conversation." : "Start a local conversation. Connect Body to send messages."; color: Palette.muted; }
                             for message in root.messages: MessageBubble { message: message; copy(text) => { root.copy-text(text); } }
                             if root.streaming-text != "": MessageBubble {
                                 message: { role: "JARVIS", content: root.streaming-text, display: root.streaming-text };
@@ -131,7 +133,7 @@ export component MainWindow inherits Window {
                         Text { text: "Backend status"; color: Palette.accent; }
                         Text { text: root.status; color: Palette.text; wrap: word-wrap; }
                         Text { text: root.locked ? "Request in progress" : "No request in progress"; color: Palette.muted; }
-                        HorizontalLayout { Button { text: "Connect / reconnect"; enabled: !root.locked; clicked => { root.connect(); } } Button { text: "Clear activity"; clicked => { root.clear-activity(); } } }
+                        HorizontalLayout { Button { text: "Connect / reconnect"; enabled: !root.locked && !root.ready; clicked => { root.connect(); } } Button { text: "Clear activity"; clicked => { root.clear-activity(); } } }
                         Text { text: "Latest events (local session only)"; color: Palette.accent; }
                         ScrollView { vertical-stretch: 1; VerticalLayout { alignment: start; spacing: 6px; if root.activity.length == 0: Text { text: "No activity recorded."; color: Palette.muted; } for entry in root.activity: Text { text: entry; color: Palette.text; wrap: word-wrap; } } }
                     }
@@ -141,10 +143,10 @@ export component MainWindow inherits Window {
                     }
                     if root.page == "Chat": HorizontalLayout {
                         spacing: 8px;
-                        TextEdit { text <=> root.prompt; placeholder-text: "Type a local text request (multiple lines supported)"; enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; }
+                        TextEdit { text <=> root.prompt;  enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; }
                         Button {
                             text: root.locked ? "Working…" : "Send"; accessible-label: "Send message";
-                            enabled: !root.locked && root.prompt != "";
+                            enabled: root.ready && !root.locked && root.prompt != "";
                             clicked => { root.send(root.prompt); }
                         }
                     }
