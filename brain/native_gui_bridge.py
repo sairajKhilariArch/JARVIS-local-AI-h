@@ -69,6 +69,37 @@ def restore_audio_settings(sd):
     except (OSError, ValueError, TypeError):
         return None, None
 
+def voice_settings_path():
+    return audio_settings_path().with_name("native-voice-v1.json")
+
+def save_voice_parameters(speed, volume):
+    path = voice_settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump({"version": 1, "speed": speed, "volume": volume}, stream, allow_nan=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+def restore_voice_parameters():
+    import math
+    try:
+        data = json.loads(voice_settings_path().read_text(encoding="utf-8"))
+        speed, volume = data["speed"], data["volume"]
+        if data.get("version") != 1 or type(speed) not in (int, float) or type(volume) not in (int, float):
+            raise ValueError("Invalid voice settings")
+        if not math.isfinite(speed) or not math.isfinite(volume) or not (0.5 <= speed <= 2 and 0 <= volume <= 1):
+            raise ValueError("Invalid voice settings")
+        return float(speed), float(volume)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return 1.0, 1.0
+
 def enumerate_audio_devices(sd):
     """Return JSON-safe PortAudio device descriptors."""
     devices = []
@@ -115,6 +146,7 @@ def main(assistant=None, commands=None):
     if assistant is None:
         from app.assistant import JARVIS
         assistant = JARVIS()
+    Settings.TTS_SPEED, Settings.TTS_VOLUME = restore_voice_parameters()
     if commands is None:
         if hasattr(sys.stdin, "reconfigure"):
             sys.stdin.reconfigure(encoding="utf-8", errors="strict")
@@ -312,11 +344,11 @@ def main(assistant=None, commands=None):
                 if executor_lock.locked():
                     emit("error", text="Assistant busy")
                     continue
+                save_voice_parameters(float(speed), float(volume))
                 Settings.TTS_SPEED, Settings.TTS_VOLUME = float(speed), float(volume)
                 emit("voice_parameters", speed=Settings.TTS_SPEED, volume=Settings.TTS_VOLUME)
                 continue
             if kind == "get_settings":
-                from config.settings import Settings
                 try:
                     import sounddevice as sd
                     Settings.VOICE_INPUT_DEVICE, Settings.VOICE_OUTPUT_DEVICE = restore_audio_settings(sd)
