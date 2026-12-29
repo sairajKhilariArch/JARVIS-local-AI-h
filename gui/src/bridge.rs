@@ -178,7 +178,7 @@ mod tests {
 
     #[test]
     fn cancelled_stream_does_not_emit_done() {
-        let input = "{\\"type\\":\\"turn_done\\",\\"cancelled\\":true}\n";
+        let input = concat!(r#"{"type":"turn_done","cancelled":true}"#, "\n");
         let (tx, rx) = mpsc::channel();
         reader(input.as_bytes(), Arc::new(Mutex::new(Vec::<u8>::new())),
                tx, Arc::new(AtomicBool::new(false)),
