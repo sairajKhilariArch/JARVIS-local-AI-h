@@ -167,7 +167,8 @@ def main(assistant=None, commands=None):
                             else:
                                 emit("error", text="No speech recognized")
                     except Exception as exc:
-                        emit("error", text=str(exc))
+                        if not stop.is_set():
+                            emit("error", text=str(exc))
                     finally:
                         executor_lock.release()
                 worker = threading.Thread(target=listen, daemon=True)
