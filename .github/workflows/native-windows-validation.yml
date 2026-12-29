@@ -22,6 +22,12 @@ jobs:
         with:
           python-version: '3.12'
       - uses: dtolnay/rust-toolchain@stable
+      - name: Install Python dependencies
+        run: python -m pip install -r brain/requirements.txt
+      - name: Full Python regression suite
+        run: python -m unittest discover -s tests
+      - name: Rust compile and Slint generation
+        run: cargo check --locked --manifest-path gui/Cargo.toml
       - name: Python bridge syntax
         run: python -m py_compile brain/native_gui_bridge.py brain/native_tool_confirmation.py brain/native_saarthi_probe.py
       - name: Native bridge cancellation tests
