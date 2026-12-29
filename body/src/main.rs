@@ -145,14 +145,16 @@ fn run_body_loop(
     }
 
     let (hotkey_tx, hotkey_rx) = mpsc::channel::<()>();
-    let _hotkey_manager = if gui_mode { None } else { match hotkey::start(&config.hotkey.toggle, hotkey_tx) {
+    let _hotkey_manager = if gui_mode {
+        None
+    } else {
+        match hotkey::start(&config.hotkey.toggle, hotkey_tx) {
         Ok(manager) => Some(manager),
         Err(error) => {
             eprintln!("body: hotkey unavailable: {error}");
             None
         }
-    };
-
+        }
     };
 
     let heartbeat = Duration::from_secs(config.ipc.heartbeat_s.max(1));
@@ -292,7 +294,7 @@ fn run_body_loop(
         }
 
         while let Ok(result) = tool_rx.try_recv() {
-            if let (Some(_call_id), Some(_ok), Some(_output), Some(_error), Some(_task_id)) = (
+            if let (Some(call_id), Some(ok), Some(output), Some(error), Some(_task_id)) = (
                 result.get("call_id").and_then(Value::as_str),
                 result.get("ok").and_then(Value::as_bool),
                 result.get("output").and_then(Value::as_str),
