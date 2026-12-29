@@ -15,9 +15,9 @@ Qt feature inventory and the production UI adapter are still outstanding.
 ## Current draft implementation
 
 - Separate Slint shell with sidebar and placeholder views.
-- Explicit text-only connection to the existing Python brain.
+- Experimental text-only connection through Rust Body using opt-in NDJSON stdio.
 - Worker thread for process and protocol I/O; UI updates on the event loop.
-- All tool calls denied, one text turn at a time; no automatic execution.
+- Body denies all tools in GUI preview mode; one text turn at a time.
 - Windows CI build/test workflow, not yet confirmed passing.
 - No launcher switch and no modification to existing backend.
 
@@ -38,11 +38,16 @@ Qt feature inventory and the production UI adapter are still outstanding.
 
 ## Known limitations
 
-- Preview connects directly to the Python brain and is deliberately not a
-  production replacement. All tools are denied; no voice or history.
+- Preview launches Rust Body with `--gui-stdio`. Body still supervises the Python brain.
+  All tools and audio are disabled in preview mode; no voice or history.
 - Navigation views other than Chat are placeholders.
 - No native blur, custom window chrome, animation or performance measurements.
 - No dependency lockfile; compilation and Windows runtime not verified here.
+- Build Body with `cargo build --manifest-path body/Cargo.toml`, then GUI with
+  `cargo run --manifest-path gui/Cargo.toml`. Set `JARVIS_GUI_BODY` to override
+  the debug Body executable path. The existing config and Python environment must work.
+- This is not yet a full production IPC adapter: approval UI, tool policy parity,
+  audio, structured errors and reconnect tests remain outstanding.
 - The existing desktop launcher remains the safe fallback.
 
 ## Safety and rollback

@@ -29,15 +29,12 @@ fn field<'a>(value: &'a Value, name: &str) -> &'a str {
 fn spawn_brain() -> Result<Child, String> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent()
         .ok_or("repository root unavailable")?.to_path_buf();
-    let default_python = if cfg!(windows) {
-        root.join(".venv/Scripts/python.exe")
-    } else {
-        root.join(".venv/bin/python")
-    };
-    let python = std::env::var_os("JARVIS_GUI_PYTHON")
-        .map(PathBuf::from).unwrap_or(default_python);
-    ProcessCommand::new(python)
-        .arg("-u").arg(root.join("brain/main.py")).arg(root.join("config.toml"))
+    let executable = std::env::var_os("JARVIS_GUI_BODY").map(PathBuf::from).unwrap_or_else(|| {
+        root.join("body").join("target").join("debug")
+            .join(if cfg!(windows) { "body.exe" } else { "body" })
+    });
+    ProcessCommand::new(executable)
+        .arg("--gui-stdio").arg("--config").arg(root.join("config.toml"))
         .current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped())
         .stderr(Stdio::inherit()).spawn().map_err(|e| e.to_string())
 }
@@ -51,23 +48,17 @@ fn reader(
             Ok(v) => v, Err(_) => { emit(&tx, "Invalid backend protocol message"); continue; }
         };
         match kind(&value) {
-            "ready" => { ready.store(true, Ordering::SeqCst); emit(&tx, "Brain ready — text preview, tools disabled"); }
+            "ready" => { ready.store(true, Ordering::SeqCst); emit(&tx, "Body ready — text preview, tools disabled"); }
             "status" => emit(&tx, field(&value, "text")),
             "speak" => { let _ = tx.send(Event::Reply(field(&value, "text").to_owned())); }
             "turn_done" => { busy.store(false, Ordering::SeqCst); emit(&tx, "Brain ready — text preview, tools disabled"); }
-            "tool_call" => {
-                // Never execute or approve a tool from this experimental adapter.
-                let result = json!({"type":"tool_result","call_id":field(&value,"call_id"),
-                    "ok":false,"output":"","error":"Tool execution disabled in GUI preview"});
-                if let Err(e) = write_message(&writer, &result) { emit(&tx, format!("Tool denial failed: {e}")); }
-                emit(&tx, "Tool request denied — use the existing desktop application for tools");
-            }
+            "tool_call" => emit(&tx, "Unexpected direct tool call; ignored"),
             _ => {}
         }
     }
     ready.store(false, Ordering::SeqCst);
     busy.store(false, Ordering::SeqCst);
-    emit(&tx, "Brain disconnected");
+    emit(&tx, "Body disconnected");
 }
 pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
     let (cmd_tx, cmd_rx) = mpsc::channel();
@@ -85,7 +76,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                         }
                     }
                     session = None;
-                    emit(&event_tx, "Starting configured brain…");
+                    emit(&event_tx, "Starting Rust Body…");
                     match spawn_brain() {
                         Ok(mut child) => {
                             let stdin = child.stdin.take();
@@ -102,13 +93,13 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                                 _ => { let _ = child.kill(); let _ = child.wait(); emit(&event_tx, "Could not open brain pipes"); }
                             }
                         }
-                        Err(e) => emit(&event_tx, format!("Cannot start brain: {e}")),
+                        Err(e) => emit(&event_tx, format!("Cannot start Body: {e}")),
                     }
                 }
                 Command::Text(text) => {
                     if text.trim().is_empty() { continue; }
                     if let Some((_, writer, ready, busy)) = session.as_ref() {
-                        if !ready.load(Ordering::SeqCst) { emit(&event_tx, "Connect and wait for the brain first"); continue; }
+                        if !ready.load(Ordering::SeqCst) { emit(&event_tx, "Connect and wait for the Body first"); continue; }
                         if busy.swap(true, Ordering::SeqCst) { emit(&event_tx, "Wait for the current turn"); continue; }
                         let msg = json!({"type":"user_text","text":text});
                         if let Err(e) = write_message(writer, &msg) {
