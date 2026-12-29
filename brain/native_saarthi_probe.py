@@ -3,6 +3,8 @@ from urllib.parse import urlsplit
 import requests
 
 def probe(base_url, health_path="/health", ca_bundle=True, timeout=3):
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 30:
+        raise ValueError("Timeout must be between 0 and 30 seconds")
     url = urlsplit(base_url)
     if url.scheme != "https" or url.hostname not in ("127.0.0.1", "localhost", "::1"):
         raise ValueError("Saarthi endpoint must be loopback HTTPS")
