@@ -248,9 +248,9 @@ export component MainWindow inherits Window {
                         Text { text: "Automatic detects English, Hindi or Marathi; explicit mode fixes Whisper input language for this session."; color: Palette.muted; wrap: word-wrap; }
                         Text { text: "PERSISTENT MEMORY"; color: Palette.accent; font-size: 14px; font-weight: 700; }
                         Text { text: "Microphone"; color: Palette.muted; }
-                        ComboBox { model: root.audio-input-names; selected(current-value) => { root.audio-input-row = self.current-index; } }
+                        ComboBox { model: root.audio-input-names; current-index <=> root.audio-input-row; }
                         Text { text: "Speaker"; color: Palette.muted; }
-                        ComboBox { model: root.audio-output-names; selected(current-value) => { root.audio-output-row = self.current-index; } }
+                        ComboBox { model: root.audio-output-names; current-index <=> root.audio-output-row; }
                         HudButton { text: "Apply audio devices"; enabled: root.ready && root.audio-input-row < root.audio-input-ids.length && root.audio-output-row < root.audio-output-ids.length; clicked => { root.select-audio-devices(root.audio-input-ids[root.audio-input-row],root.audio-output-ids[root.audio-output-row]); } }
                         HudButton { text: root.ready ? "Refresh audio devices (" + root.audio-device-count + ")" : "Refresh audio devices"; enabled: root.ready; clicked => { root.refresh-audio-devices(); } }
                         HudButton { text: "Read local memory"; enabled: root.ready; clicked => { root.refresh-memory(); } }
