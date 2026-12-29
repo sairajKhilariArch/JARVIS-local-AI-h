@@ -73,3 +73,12 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Verify late events from the previous Body cannot clear the new session or commit an old reply.
 - Repeat reconnect several times and verify only the latest process updates the GUI.
 - Automated generation tests cover identity comparison and event envelope; Windows process-race testing remains required.
+
+## PR 28 reconnect and compiler regression
+
+- Windows preview CI reported five Body compile errors: four incorrectly underscored tool-result bindings and one malformed hotkey initialization expression. Correct those before GUI checks can run.
+- Connect, wait for Ready, terminate Body while idle, and verify Connect becomes enabled and the header reports offline.
+- Repeat while processing, verify incomplete response is discarded and input restored.
+- Reconnect, send successfully, verify Connect remains disabled after completion.
+- Trigger a rejected request and verify readiness reflects the session state.
+- Run both Windows workflows; this document is not evidence of a successful build.
