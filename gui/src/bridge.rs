@@ -177,6 +177,14 @@ mod tests {
     }
 
     #[test]
+    fn incompatible_protocol_never_becomes_ready() {
+        let (tx, rx) = mpsc::channel();
+        let ready = Arc::new(AtomicBool::new(false));
+        reader(br#"{"type":"ready","protocol_version":2}"#.as_slice(), Arc::new(Mutex::new(Vec::<u8>::new())), tx, ready.clone(), Arc::new(AtomicBool::new(false)), 3);
+        assert!(!ready.load(Ordering::SeqCst));
+        assert!(!rx.try_iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(*inner, Event::Ready))));
+    }
+    #[test]
     fn cancelled_stream_does_not_emit_done() {
         let input = concat!(r#"{"type":"turn_done","cancelled":true}"#, "\n");
         let (tx, rx) = mpsc::channel();
