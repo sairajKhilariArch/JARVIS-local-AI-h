@@ -177,7 +177,7 @@ export component MainWindow inherits Window {
             VerticalLayout {
                 spacing: 0px;
                 Text { text: "J.A.R.V.I.S."; color: Palette.text; font-size: 22px; font-weight: 700; }
-                Text { text: root.width < 900px ? "LOCAL / RUST PREVIEW" : "LOCAL COMMAND INTERFACE / RUST PREVIEW"; color: Palette.muted; font-size: 10px; }
+                Text { text: root.compact ? "LOCAL / RUST PREVIEW" : "LOCAL COMMAND INTERFACE / RUST PREVIEW"; color: Palette.muted; font-size: 10px; }
             }
             Rectangle { horizontal-stretch: 1; }
             Text { text: root.busy ? "LOCAL • PROCESSING" : root.ready ? "LOCAL • CONNECTED" : root.locked ? "LOCAL • CONNECTING" : "LOCAL • OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : root.locked ? Palette.warning : Palette.muted; font-size: 12px; font-weight: 700; }
@@ -189,7 +189,7 @@ export component MainWindow inherits Window {
         HorizontalLayout {
             spacing: 10px;
             Rectangle {
-                width: root.width < 900px ? 115px : 145px; background: Palette.panel; border-radius: 2px;
+                width: root.compact ? 115px : 145px; background: Palette.panel; border-radius: 2px;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
                     Text { text: "WORKSPACES"; color: Palette.muted; font-size: 10px; font-weight: 700; }
@@ -230,10 +230,10 @@ export component MainWindow inherits Window {
                 }
             }
             if root.page == "Chat" && root.archive-open: Rectangle {
-                width: root.width < 900px ? 145px : 190px; background: Palette.panel; border-radius: 8px;
+                width: root.compact ? 145px : 190px; background: Palette.panel; border-radius: 8px;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
-                    Text { text: root.width < 900px ? "ARCHIVE" : "CONVERSATIONS"; color: Palette.accent; font-size: 12px; font-weight: 700; }
+                    Text { text: root.compact ? "ARCHIVE" : "CONVERSATIONS"; color: Palette.accent; font-size: 12px; font-weight: 700; }
                     Text { text: root.chat-titles.length + " local sessions"; color: Palette.muted; font-size: 10px; }
                     HudButton { text: "+ New chat"; accessible-label: "Create conversation"; enabled: !root.locked; clicked => { root.confirm-delete = false; root.new-chat(); } }
                     LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } }
