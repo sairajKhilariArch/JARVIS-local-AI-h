@@ -24,26 +24,38 @@ jobs:
           python-version: '3.12'
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Python dependencies
+        id: python_deps
         run: python -m pip install -r brain/requirements.txt
       - name: Full Python regression suite (unittest)
+        if: ${{ !cancelled() && steps.python_deps.outcome == 'success' }}
         run: python -m unittest discover -s tests
       - name: Full Python regression suite (pytest)
+        if: ${{ !cancelled() && steps.python_deps.outcome == 'success' }}
         run: python -m pytest -q tests
       - name: Rust Body compile (launcher warnings are errors)
+        if: ${{ !cancelled() }}
         run: cargo rustc --locked --manifest-path body/Cargo.toml -- -D warnings
       - name: Rust Body regression tests
+        if: ${{ !cancelled() }}
         run: cargo test --locked --manifest-path body/Cargo.toml
       - name: Rust compile and Slint generation
+        if: ${{ !cancelled() }}
         run: cargo check --locked --manifest-path gui/Cargo.toml
       - name: Python bridge syntax
+        if: ${{ !cancelled() && steps.python_deps.outcome == 'success' }}
         run: python -m py_compile brain/native_gui_bridge.py brain/native_tool_confirmation.py brain/native_saarthi_probe.py
       - name: Native bridge cancellation tests
+        if: ${{ !cancelled() && steps.python_deps.outcome == 'success' }}
         run: python -m unittest discover -s tests -p test_native_bridge_cancel.py
       - name: Native automatic speech tests
+        if: ${{ !cancelled() && steps.python_deps.outcome == 'success' }}
         run: python -m unittest discover -s tests -p test_native_auto_speech.py
       - name: Native confirmation tests
+        if: ${{ !cancelled() && steps.python_deps.outcome == 'success' }}
         run: python -m unittest discover -s tests -p test_native_tool_confirmation.py
       - name: Rust tests
+        if: ${{ !cancelled() }}
         run: cargo test --locked --manifest-path gui/Cargo.toml
       - name: Rust release build
+        if: ${{ !cancelled() }}
         run: cargo build --release --locked --manifest-path gui/Cargo.toml
