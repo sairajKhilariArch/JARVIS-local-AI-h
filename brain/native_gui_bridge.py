@@ -56,7 +56,7 @@ def main(assistant=None, commands=None):
                     previous = full
             result = assistant.ask(text, on_chunk=chunk, should_stop=stop.is_set)
             if not stop.is_set():
-                emit("speak", text=str(result or ""))
+                emit("speak", text=str(result) if result is not None else previous)
         except Exception as exc:
             failed = True
             if not stop.is_set():
