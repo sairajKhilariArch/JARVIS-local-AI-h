@@ -38,7 +38,7 @@ fn main()->Result<(),slint::PlatformError>{
     let main_weak=ui.as_weak();hud.on_connect(move||{if let Some(ui)=main_weak.upgrade(){ui.invoke_connect();}});
     let hud_weak=hud.as_weak();hud.on_dismiss(move||{if let Some(hud)=hud_weak.upgrade(){let _=hud.hide();}});
     let workspace=Arc::new(Mutex::new(match workspace::load(){Ok(w)=>w,Err(e)=>{ui.set_status(format!("Workspace load failed: {e}").into());Workspace::default()}}));
-    refresh(&ui,&workspace.lock().unwrap_or_else(|poisoned|poisoned.into_inner()));
+    { let w=workspace.lock().unwrap_or_else(|poisoned|poisoned.into_inner()); refresh(&ui,&w); ui.set_prompt(w.draft().into()); }
     let session=Arc::new(Mutex::new(Session::Disconnected));
     let pending=Arc::new(Mutex::new(None::<String>));
     let activity=Arc::new(Mutex::new(activity::Activity::default()));
@@ -70,11 +70,11 @@ fn main()->Result<(),slint::PlatformError>{
         if text.trim().is_empty(){return;} let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if !state.can_submit(){return;}*state=state.submit();*pending_send.lock().unwrap_or_else(|p|p.into_inner())=Some(text.to_string());*accepted_send.lock().unwrap_or_else(|p|p.into_inner())=false;if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);ui.set_prompt("".into());}if send.send(Command::Text(text.to_string())).is_err(){*state=state.disconnect();pending_send.lock().unwrap_or_else(|p|p.into_inner()).take();if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);ui.set_prompt(text);ui.set_status("Backend command queue closed".into());}}
     });
     let weak=ui.as_weak();let w=workspace.clone();
-    ui.on_new_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.new_chat();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt("".into());ui.set_title_draft("".into());}}});
+    ui.on_new_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.set_draft(ui.get_prompt().to_string());w.new_chat();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt(w.draft().into());ui.set_title_draft("".into());}}});
     let weak=ui.as_weak();let w=workspace.clone();
-    ui.on_select_chat(move|i|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && i>=0{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.select(i as usize);persist(&ui,&w);refresh(&ui,&w);ui.set_prompt("".into());}}});
+    ui.on_select_chat(move|i|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && i>=0{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.set_draft(ui.get_prompt().to_string());w.select(i as usize);persist(&ui,&w);refresh(&ui,&w);ui.set_prompt(w.draft().into());}}});
     let weak=ui.as_weak();let w=workspace.clone();
-    ui.on_delete_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.delete();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt("".into());}}});
+    ui.on_delete_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.delete();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt(w.draft().into());}}});
     let weak=ui.as_weak();let w=workspace.clone();
     ui.on_rename_chat(move|title|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && !title.trim().is_empty(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());let i=w.selected;w.chats[i].title=workspace::title_from_text(&title,80);persist(&ui,&w);refresh(&ui,&w);}}});
     let weak=ui.as_weak();let w=workspace.clone();
