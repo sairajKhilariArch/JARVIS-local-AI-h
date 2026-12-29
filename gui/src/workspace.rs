@@ -53,7 +53,7 @@ fn path() -> Result<PathBuf,String> {
 fn decode(bytes:&[u8])->Result<Workspace,String>{
     let v:Value=serde_json::from_slice(bytes).map_err(|e|e.to_string())?;
     if v["version"].as_u64()!=Some(2){return Err("Unsupported workspace version".into());}
-    let selected=v["selected"].as_u64().ok_or("Missing selection")? as usize;
+    let selected=usize::try_from(v["selected"].as_u64().ok_or("Missing selection")?).map_err(|_|"Selection out of range")?;
     let chats=v["chats"].as_array().ok_or("Missing chats")?.iter().map(|c|{
         let title=c["title"].as_str().ok_or("Missing title")?.to_string();
         let messages=c["messages"].as_array().ok_or("Missing messages")?.iter().map(|m|{
