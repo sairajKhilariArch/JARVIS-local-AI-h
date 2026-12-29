@@ -2,6 +2,7 @@ import { LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
 export struct ChatMessage { role: string, content: string, display: string }
 
 import { Palette, HudButton } from "theme.slint";
+import { ReactorOrb } from "orb.slint";
 component MessageBubble inherits Rectangle {
     in property <ChatMessage> message;
     callback copy(string);
@@ -26,6 +27,9 @@ export component MainWindow inherits Window {
     background: Palette.background;
     in-out property <string> status: "Disconnected — text-only development mode";
     in property <bool> busy: false;
+    in-out property <bool> reduce-motion: false;
+    in-out property <string> orb-state: "offline";
+    in-out property <float> voice-level: 0.0;
     in property <[ChatMessage]> messages;
     in property <[string]> activity;
     callback clear-activity();
@@ -55,7 +59,8 @@ export component MainWindow inherits Window {
         padding: root.compact ? 8px : 16px; spacing: root.compact ? 6px : 10px;
         HorizontalLayout {
             spacing: 10px;
-            Text { text: "◉  J.A.R.V.I.S."; color: Palette.accent; font-size: 24px; font-weight: 700; }
+            ReactorOrb { state: root.orb-state; reduce-motion: root.reduce-motion; level: root.voice-level; }
+            Text { text: "J.A.R.V.I.S."; color: Palette.accent; font-size: 24px; font-weight: 700; }
             Rectangle { horizontal-stretch: 1; }
             Text { text: root.ready ? "LOCAL • CONNECTED" : "LOCAL • OFFLINE"; color: Palette.muted; font-size: 12px; }
             HudButton { text: "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
@@ -117,6 +122,7 @@ export component MainWindow inherits Window {
                     if root.page == "Settings": VerticalLayout {
                         alignment: start; spacing: 10px;
                         Text { text: "Appearance"; color: Palette.accent; }
+                        HudButton { text: root.reduce-motion ? "Reduce motion: On" : "Reduce motion: Off"; clicked => { root.reduce-motion = !root.reduce-motion; } }
                         HudButton { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.compact = !root.compact; root.save-compact(root.compact); } }
                         Text { text: "Saved locally for this Rust interface. Voice, model and device settings remain in the existing desktop application."; color: Palette.muted; wrap: word-wrap; }
                     }
