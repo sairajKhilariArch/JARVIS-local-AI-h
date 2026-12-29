@@ -13,6 +13,12 @@ pub fn title_from_text(text: &str, limit: usize) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(limit).collect()
 }
 impl Workspace {
+    pub fn transcript(&self) -> String {
+        let chat = &self.chats[self.selected];
+        let mut out = format!("# {}\n", chat.title);
+        for m in &chat.messages { out.push_str(&format!("\n## {}\n\n{}\n", m.role, m.content)); }
+        out
+    }
     pub fn new_chat(&mut self) { self.chats.push(Chat { title: "New chat".into(), messages: vec![] }); self.selected = self.chats.len()-1; }
     pub fn select(&mut self, index: usize) { if index < self.chats.len() { self.selected = index; } }
     pub fn delete(&mut self) { if self.chats.len() > 1 { self.chats.remove(self.selected); self.selected = self.selected.min(self.chats.len()-1); } else { *self = Self::default(); } }
@@ -113,6 +119,10 @@ pub fn save(w:&Workspace)->Result<(),String>{save_at(&path()?,w)}
         let mut w=Workspace::default();let source="## Heading\n\n```rust\nfn main() {}\n```";
         w.append("JARVIS",source.into());
         assert_eq!(decode(&encode(&w).unwrap()).unwrap().chats[0].messages[0].content,source);
+    }
+    #[test] fn transcript_preserves_raw_markdown_and_unicode(){
+        let mut w=Workspace::default();w.append("YOU","नमस्ते".into());w.append("JARVIS","```rust\nfn main() {}\n```".into());
+        let text=w.transcript();assert!(text.contains("नमस्ते"));assert!(text.contains("```rust"));
     }
     #[test] fn invalid_selection(){assert!(decode(br#"{"version":2,"selected":3,"chats":[]}"#).is_err());}
 }
