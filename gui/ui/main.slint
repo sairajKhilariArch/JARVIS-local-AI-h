@@ -47,6 +47,7 @@ export component MainWindow inherits Window {
     in-out property <bool> locked: false;
     in-out property <bool> confirm-delete: false;
     in-out property <string> title-draft;
+    callback save-compact(bool);
     callback connect();
     callback send(string);
     callback copy-text(string);
@@ -120,8 +121,8 @@ export component MainWindow inherits Window {
                     if root.page == "Settings": VerticalLayout {
                         alignment: start; spacing: 10px;
                         Text { text: "Appearance"; color: Palette.accent; }
-                        Button { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.compact = !root.compact; } }
-                        Text { text: "Session-only preview setting. Voice, model and device settings remain in the existing desktop application."; color: Palette.muted; wrap: word-wrap; }
+                        Button { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.compact = !root.compact; root.save-compact(root.compact); } }
+                        Text { text: "Saved locally for this Rust interface. Voice, model and device settings remain in the existing desktop application."; color: Palette.muted; wrap: word-wrap; }
                     }
                     if root.page == "Activity": VerticalLayout {
                         alignment: start; spacing: 10px;
@@ -140,7 +141,7 @@ export component MainWindow inherits Window {
                         Button {
                             text: root.locked ? "Working…" : "Send"; accessible-label: "Send message";
                             enabled: !root.locked && root.prompt != "";
-                            clicked => { root.send(root.prompt); root.prompt = ""; }
+                            clicked => { root.send(root.prompt); }
                         }
                     }
                 }

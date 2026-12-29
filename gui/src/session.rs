@@ -3,7 +3,7 @@
 pub enum Session { Disconnected, Connecting, Ready, Busy }
 impl Session {
     pub fn connect(self) -> Self { match self { Self::Disconnected => Self::Connecting, other => other } }
-    pub fn connected(self) -> Self { Self::Ready }
+    pub fn connected(self) -> Self { match self { Self::Connecting => Self::Ready, other => other } }
     pub fn submit(self) -> Self { match self { Self::Ready => Self::Busy, other => other } }
     pub fn complete(self) -> Self { match self { Self::Busy => Self::Ready, other => other } }
     pub fn disconnect(self) -> Self { Self::Disconnected }
@@ -22,6 +22,7 @@ mod tests {
         assert_eq!(Session::Disconnected.submit(), Session::Disconnected);
         assert_eq!(Session::Connecting.submit(), Session::Connecting);
     }
+    #[test] fn duplicate_ready_does_not_unlock_busy_turn() { assert_eq!(Session::Busy.connected(), Session::Busy); assert_eq!(Session::Disconnected.connected(), Session::Disconnected); }
     #[test] fn disconnect_during_turn() {
         assert_eq!(Session::Busy.disconnect(), Session::Disconnected);
     }
