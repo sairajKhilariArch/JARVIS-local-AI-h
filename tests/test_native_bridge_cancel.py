@@ -265,6 +265,30 @@ bridge.main(Fake(), commands())
         self.assertFalse(any(kind == "error" for kind, _ in events))
         self.assertTrue(any(kind == "turn_done" and fields["cancelled"] for kind, fields in events))
 
+    def test_microphone_open_failure_finishes_operation(self):
+        events = []
+        done = threading.Event()
+        class Recorder:
+            def record(self, *args, **kwargs):
+                raise RuntimeError("fake microphone disconnected")
+        recorder = types.ModuleType("speech.recorder")
+        recorder.VoiceRecorder = Recorder
+        recognizer = types.ModuleType("speech.recognizer")
+        recognizer.SpeechRecognizer = object
+        def capture(kind, **fields):
+            events.append((kind, fields))
+            if kind == "voice_done":
+                done.set()
+        def commands():
+            yield json.dumps({"type": "voice_input"})
+            if not done.wait(2):
+                raise RuntimeError("voice operation timeout")
+            yield json.dumps({"type": "shutdown"})
+        with patch.dict(sys.modules, {"speech.recorder": recorder, "speech.recognizer": recognizer}), patch.object(bridge, "emit", side_effect=capture):
+            bridge.main(Assistant(), commands())
+        self.assertTrue(any(kind == "error" for kind, _ in events))
+        self.assertEqual(sum(kind == "voice_done" for kind, _ in events), 1)
+
     def test_shutdown_stops_active_worker(self):
         assistant = Assistant()
         events = []
