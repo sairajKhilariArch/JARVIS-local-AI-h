@@ -159,6 +159,8 @@ def main(assistant=None, commands=None):
                                 return
                             emit("status", text="Transcribing")
                             result = SpeechRecognizer().transcribe(path)
+                            if stop.is_set():
+                                return
                             text = str(result.get("text", "") if isinstance(result, dict) else getattr(result, "text", "")).strip()
                             if text:
                                 emit("voice_transcript", text=text, source="whisper")
