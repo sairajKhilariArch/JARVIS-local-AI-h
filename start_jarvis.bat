@@ -39,7 +39,7 @@ if errorlevel 1 goto restart_required
 
 :setup_rust
 echo [SETUP] Preparing the stable Rust toolchain...
-rustup default stable
+call rustup default stable
 if errorlevel 1 goto rust_install_failed
 set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
 where cargo >nul 2>&1
