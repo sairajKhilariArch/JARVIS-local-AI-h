@@ -10,7 +10,7 @@ use std::{
 };
 
 pub enum Command { Connect, Text(String) }
-pub enum Event { Status(String), Reply(String) }
+pub enum Event { Status(String), Reply(String), Accepted(String), Rejected(String, String) }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -99,14 +99,14 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                 Command::Text(text) => {
                     if text.trim().is_empty() { continue; }
                     if let Some((_, writer, ready, busy)) = session.as_ref() {
-                        if !ready.load(Ordering::SeqCst) { emit(&event_tx, "Connect and wait for the Body first"); continue; }
-                        if busy.swap(true, Ordering::SeqCst) { emit(&event_tx, "Wait for the current turn"); continue; }
+                        if !ready.load(Ordering::SeqCst) { let _ = event_tx.send(Event::Rejected(text, "Connect and wait for the Body first".into())); continue; }
+                        if busy.swap(true, Ordering::SeqCst) { let _ = event_tx.send(Event::Rejected(text, "Wait for the current turn".into())); continue; }
                         let msg = json!({"type":"user_text","text":text});
                         if let Err(e) = write_message(writer, &msg) {
                             busy.store(false, Ordering::SeqCst);
-                            emit(&event_tx, format!("Send failed: {e}"));
-                        } else { emit(&event_tx, "Processing text…"); }
-                    } else { emit(&event_tx, "Not connected"); }
+                            let _ = event_tx.send(Event::Rejected(text, format!("Send failed: {e}")));
+                        } else { let _ = event_tx.send(Event::Accepted(text)); emit(&event_tx, "Processing text…"); }
+                    } else { let _ = event_tx.send(Event::Rejected(text, "Not connected".into())); }
                 }
             }
         }
