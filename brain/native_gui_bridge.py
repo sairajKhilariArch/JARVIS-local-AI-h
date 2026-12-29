@@ -118,8 +118,9 @@ def main(assistant=None, commands=None):
     executor_lock = threading.Lock()
     stop = threading.Event()
     finish_recording = threading.Event()
+    playback_stop = threading.Event()
     operation = None  # owned by the command loop; only the matching worker uses it
-    def run(text, auto_speak=False, approval=None, release=True):
+    def run(text, auto_speak=False, approval=None, release=True, playback_stop=None):
         failed = False
         try:
             previous = ""
@@ -145,7 +146,7 @@ def main(assistant=None, commands=None):
                     try:
                         from voice.speaker import Speaker
                         emit("status", text="Speaking", output="piper")
-                        Speaker().speak(reply, stop_event=stop, output_device=getattr(Settings, "VOICE_OUTPUT_DEVICE", None))
+                        Speaker().speak(reply, stop_event=playback_stop if playback_stop is not None else stop, output_device=getattr(Settings, "VOICE_OUTPUT_DEVICE", None))
                     except Exception as exc:
                         emit("status", text=f"Speech playback failed: {exc}")
         except Exception as exc:
@@ -295,9 +296,14 @@ def main(assistant=None, commands=None):
                 worker = threading.Thread(target=speak_text, daemon=True)
                 worker.start()
                 continue
+            if kind == "interrupt_speech":
+                if operation == "continuous":
+                    playback_stop.set()
+                continue
             if kind == "continuous_stop":
                 if operation == "continuous":
                     stop.set()
+                    playback_stop.set()
                 continue
             if kind in ("continuous_start", "wake_start"):
                 if not executor_lock.acquire(blocking=False):
@@ -333,7 +339,10 @@ def main(assistant=None, commands=None):
                                 if not text or stop.is_set():
                                     continue
                                 emit("accepted", text=text)
-                                run(text, auto_speak=True, release=False)
+                                playback_stop.clear()
+                                if stop.is_set():
+                                    break
+                                run(text, auto_speak=True, release=False, playback_stop=playback_stop)
                     except Exception as exc:
                         if not stop.is_set():
                             emit("error", text=str(exc))
