@@ -31,6 +31,14 @@ fn search(ui:&MainWindow,w:&Workspace,q:&str){
 }
 fn log_activity(ui:&MainWindow,a:&Arc<Mutex<activity::Activity>>,message:&str){let mut a=a.lock().unwrap_or_else(|p|p.into_inner());a.push(message);ui.set_activity(ModelRc::new(VecModel::from(a.snapshot().into_iter().map(slint::SharedString::from).collect::<Vec<_>>())));}
 fn persist(ui:&MainWindow,w:&Workspace){if let Err(e)=workspace::save(w){ui.set_status(format!("Workspace save failed: {e}").into());}}
+fn restore_draft(ui:&MainWindow,w:&Arc<Mutex<Workspace>>,text:String)->bool{
+    if !ui.get_prompt().is_empty(){return false;}
+    let mut w=w.lock().unwrap_or_else(|p|p.into_inner());
+    if !w.restore_draft(text){return false;}
+    ui.set_prompt(w.draft().into());
+    persist(ui,&w);
+    true
+}
 fn main()->Result<(),slint::PlatformError>{
     let ui=MainWindow::new()?;
     let hud=HudWindow::new()?;
@@ -39,6 +47,15 @@ fn main()->Result<(),slint::PlatformError>{
     let hud_weak=hud.as_weak();hud.on_dismiss(move||{if let Some(hud)=hud_weak.upgrade(){let _=hud.hide();}});
     let workspace=Arc::new(Mutex::new(match workspace::load(){Ok(w)=>w,Err(e)=>{ui.set_status(format!("Workspace load failed: {e}").into());Workspace::default()}}));
     { let w=workspace.lock().unwrap_or_else(|poisoned|poisoned.into_inner()); refresh(&ui,&w); ui.set_prompt(w.draft().into()); }
+    let draft_timer=std::rc::Rc::new(slint::Timer::default());
+    let weak=ui.as_weak();let w=workspace.clone();let timer=draft_timer.clone();
+    ui.on_edit_draft(move|text|{
+        {let mut w=w.lock().unwrap_or_else(|p|p.into_inner());w.set_draft(text.to_string());}
+        let weak=weak.clone();let w=w.clone();
+        timer.start(slint::TimerMode::SingleShot,std::time::Duration::from_millis(800),move||{
+            if let Some(ui)=weak.upgrade(){let w=w.lock().unwrap_or_else(|p|p.into_inner());persist(&ui,&w);}
+        });
+    });
     let session=Arc::new(Mutex::new(Session::Disconnected));
     let pending=Arc::new(Mutex::new(None::<String>));
     let activity=Arc::new(Mutex::new(activity::Activity::default()));
@@ -65,9 +82,9 @@ fn main()->Result<(),slint::PlatformError>{
     ui.on_copy_conversation(move||{if let Some(ui)=weak.upgrade(){let w=w.lock().unwrap_or_else(|p|p.into_inner());match arboard::Clipboard::new().and_then(|mut c|c.set_text(w.export_selected())){Ok(())=>ui.set_status("Conversation Markdown copied".into()),Err(e)=>ui.set_status(format!("Clipboard failed: {e}").into())}}});
     let (commands,events)=bridge::start();
     let connect=commands.clone();let state=session.clone();let weak=ui.as_weak();let a=activity.clone();ui.on_connect(move||{if let Some(ui)=weak.upgrade(){let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if *state==Session::Disconnected{*state=state.connect();apply_session(&ui,*state);log_activity(&ui,&a,"Connection requested");ui.set_status("Connecting…".into());if connect.send(Command::Connect).is_err(){*state=state.disconnect();apply_session(&ui,*state);ui.set_status("Connection queue closed".into());}}}});
-    let weak=ui.as_weak();let send=commands.clone();let state=session.clone();let pending_send=pending.clone();let accepted_send=accepted.clone();
+    let workspace_for_send=workspace.clone();let weak=ui.as_weak();let send=commands.clone();let state=session.clone();let pending_send=pending.clone();let accepted_send=accepted.clone();let state=session.clone();let pending_send=pending.clone();let accepted_send=accepted.clone();
     ui.on_send(move|text|{
-        if text.trim().is_empty(){return;} let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if !state.can_submit(){return;}*state=state.submit();*pending_send.lock().unwrap_or_else(|p|p.into_inner())=Some(text.to_string());*accepted_send.lock().unwrap_or_else(|p|p.into_inner())=false;if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);ui.set_prompt("".into());}if send.send(Command::Text(text.to_string())).is_err(){*state=state.disconnect();pending_send.lock().unwrap_or_else(|p|p.into_inner()).take();if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);ui.set_prompt(text);ui.set_status("Backend command queue closed".into());}}
+        if text.trim().is_empty(){return;} let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if !state.can_submit(){return;}*state=state.submit();*pending_send.lock().unwrap_or_else(|p|p.into_inner())=Some(text.to_string());*accepted_send.lock().unwrap_or_else(|p|p.into_inner())=false;if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);ui.set_prompt("".into());}if send.send(Command::Text(text.to_string())).is_err(){*state=state.disconnect();pending_send.lock().unwrap_or_else(|p|p.into_inner()).take();if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);restore_draft(&ui,&workspace_for_send,text.to_string());ui.set_status("Backend command queue closed".into());}}
     });
     let weak=ui.as_weak();let w=workspace.clone();
     ui.on_new_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.set_draft(ui.get_prompt().to_string());w.new_chat();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt(w.draft().into());ui.set_title_draft("".into());}}});
@@ -86,10 +103,10 @@ fn main()->Result<(),slint::PlatformError>{
             match event{
                 Event::Starting(_)|Event::Scoped(_,_)=>{},
                 Event::Ready=>{log_activity(&ui,&activity,"Backend ready");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.connected();apply_session(&ui,*state);},
-                Event::Disconnected=>{*retry.lock().unwrap_or_else(|p|p.into_inner())=false;log_activity(&ui,&activity,"Backend disconnected; incomplete reply discarded");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.disconnect();turn.lock().unwrap_or_else(|p|p.into_inner()).discard();if let Some(text)=pending.lock().unwrap_or_else(|p|p.into_inner()).take(){if ui.get_prompt().is_empty(){ui.set_prompt(text.into());*retry.lock().unwrap_or_else(|p|p.into_inner())=*accepted.lock().unwrap_or_else(|p|p.into_inner());}}ui.set_streaming_text("".into());apply_session(&ui,*state);},
+                Event::Disconnected=>{*retry.lock().unwrap_or_else(|p|p.into_inner())=false;log_activity(&ui,&activity,"Backend disconnected; incomplete reply discarded");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.disconnect();turn.lock().unwrap_or_else(|p|p.into_inner()).discard();if let Some(text)=pending.lock().unwrap_or_else(|p|p.into_inner()).take(){if restore_draft(&ui,&w,text){*retry.lock().unwrap_or_else(|p|p.into_inner())=*accepted.lock().unwrap_or_else(|p|p.into_inner());}}ui.set_streaming_text("".into());apply_session(&ui,*state);},
                 Event::Status(t)=>ui.set_status(t.into()),
-                Event::Accepted(t)=>{*accepted.lock().unwrap_or_else(|p|p.into_inner())=true;turn.lock().unwrap_or_else(|p|p.into_inner()).discard();ui.set_streaming_text("".into());log_activity(&ui,&activity,"Request accepted");let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());if *retry.lock().unwrap_or_else(|p|p.into_inner()){w.append_retry(t);}else{w.append("YOU",t);}persist(&ui,&w);refresh(&ui,&w);},
-                Event::Rejected(t,r)=>{*retry.lock().unwrap_or_else(|p|p.into_inner())=false;log_activity(&ui,&activity,"Request rejected");pending.lock().unwrap_or_else(|p|p.into_inner()).take();let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.complete();apply_session(&ui,*state);if ui.get_prompt().is_empty(){ui.set_prompt(t.into());}ui.set_status(r.into());},
+                Event::Accepted(t)=>{*accepted.lock().unwrap_or_else(|p|p.into_inner())=true;turn.lock().unwrap_or_else(|p|p.into_inner()).discard();ui.set_streaming_text("".into());log_activity(&ui,&activity,"Request accepted");let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.set_draft(String::new());if *retry.lock().unwrap_or_else(|p|p.into_inner()){w.append_retry(t);}else{w.append("YOU",t);}persist(&ui,&w);refresh(&ui,&w);},
+                Event::Rejected(t,r)=>{*retry.lock().unwrap_or_else(|p|p.into_inner())=false;log_activity(&ui,&activity,"Request rejected");pending.lock().unwrap_or_else(|p|p.into_inner()).take();let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.complete();apply_session(&ui,*state);restore_draft(&ui,&w,t);ui.set_status(r.into());},
                 Event::Delta(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.delta(&t);ui.set_streaming_text(turn.preview().into());},
                 Event::Reply(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.reply(&t);ui.set_streaming_text(turn.preview().into());},
                 Event::Done=>{*retry.lock().unwrap_or_else(|p|p.into_inner())=false;log_activity(&ui,&activity,"Request completed");pending.lock().unwrap_or_else(|p|p.into_inner()).take();let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.complete();let completed=turn.lock().unwrap_or_else(|p|p.into_inner()).finish();if let Some(t)=completed{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.append("JARVIS",t);persist(&ui,&w);refresh(&ui,&w);}ui.set_streaming_text("".into());apply_session(&ui,*state);},
