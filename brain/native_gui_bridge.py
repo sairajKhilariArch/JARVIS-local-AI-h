@@ -115,7 +115,7 @@ def main(assistant=None, commands=None):
                 def speak_text(text=text):
                     try:
                         from voice.speaker import Speaker
-                        emit("status", text="Speaking")
+                        emit("status", text="Speaking", output="piper")
                         Speaker().speak(text)
                     except Exception as exc:
                         emit("error", text=str(exc))
