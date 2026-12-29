@@ -169,13 +169,25 @@ export component MainWindow inherits Window {
                         vertical-stretch: 1;
                         Text { text: root.page == "Code" ? "CODE STUDIO / NOT CONNECTED\nFile browsing and editing are not available in this Rust preview. Use the existing desktop application." : root.page == "Saarthi" ? "SAARTHI / NOT CONNECTED\nNo Saarthi integration is wired into this Rust preview." : "APPROVALS / NOT CONNECTED\nNo tool approval queue is wired into this Rust preview."; color: Palette.muted; wrap: word-wrap; vertical-alignment: center; }
                     }
-                    if root.page == "Chat": HorizontalLayout {
-                        spacing: 8px;
-                        TextEdit { text <=> root.prompt;  enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; }
-                        HudButton {
-                            text: root.locked ? "Working…" : "Send"; accessible-label: "Send message";
-                            enabled: root.ready && !root.locked && root.prompt != "";
-                            clicked => { root.send(root.prompt); }
+                    if root.page == "Chat": Rectangle {
+                        background: Palette.background; border-width: 1px; border-color: root.ready ? Palette.accent : Palette.border; border-radius: 4px;
+                        VerticalLayout {
+                            padding: 8px; spacing: 6px;
+                            HorizontalLayout {
+                                Text { text: "OPERATOR INPUT"; color: Palette.accent; font-size: 10px; font-weight: 700; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: root.locked ? "REQUEST ACTIVE" : root.ready ? "TEXT CHANNEL READY" : "OFFLINE / DRAFT AVAILABLE"; color: root.locked ? Palette.warning : Palette.muted; font-size: 10px; }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                TextEdit { text <=> root.prompt; enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; }
+                                HudButton {
+                                    text: root.locked ? "Working…" : "Send"; accessible-label: "Send message";
+                                    enabled: root.ready && !root.locked && root.prompt != "";
+                                    clicked => { root.send(root.prompt); }
+                                }
+                            }
+                            Text { text: root.ready ? "Local text channel • Tools and voice are not enabled here." : "Draft text is available offline. Connect Body to send."; color: Palette.muted; font-size: 10px; }
                         }
                     }
                 }
