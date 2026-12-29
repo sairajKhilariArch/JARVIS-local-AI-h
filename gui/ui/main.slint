@@ -67,7 +67,7 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
                     for item in ["Chat", "Code", "Activity", "Settings", "Saarthi", "Approvals"]: Button {
-                        text: root.page == item ? "• " + item : item; accessible-label: "Open " + item; clicked => { root.page = item; root.confirm-delete = false; }
+                        text: root.page == item ? "• " + item : item; accessible-label: "Open " + item; clicked => { root.page = item; root.confirm-delete = false; root.title-draft = ""; }
                     }
                     Rectangle { vertical-stretch: 1; }
                 }
@@ -85,7 +85,7 @@ export component MainWindow inherits Window {
                             for title[index] in root.chat-titles: Button {
                                 text: index == root.chat-index ? "• " + title : title;
                                 enabled: !root.locked;
-                                clicked => { root.confirm-delete = false; root.select-chat(index); }
+                                clicked => { root.confirm-delete = false; root.select-chat(index); root.title-draft = ""; }
                             }
                         }
                     }
@@ -130,7 +130,7 @@ export component MainWindow inherits Window {
                     }
                     if root.page == "Chat": HorizontalLayout {
                         spacing: 8px;
-                        LineEdit { text <=> root.prompt; placeholder-text: "Type a local text request"; accessible-label: "Message input"; accepted => { if !root.locked && root.prompt != "" { root.send(root.prompt); root.prompt = ""; } } }
+                        LineEdit { text <=> root.prompt; placeholder-text: "Type a local text request"; accessible-label: "Message input"; accepted => { if !root.locked && root.prompt != "" { root.send(root.prompt); } } }
                         Button {
                             text: root.locked ? "Working…" : "Send"; accessible-label: "Send message";
                             enabled: !root.locked && root.prompt != "";
