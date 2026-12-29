@@ -62,7 +62,7 @@ fn reader<R: std::io::Read, W: Write>(
             "voice_done" => scoped(&tx,generation,Event::VoiceDone),
             "approval_requested" => scoped(&tx,generation,Event::Approval(field(&value,"token").into(),field(&value,"tool").into(),field(&value,"message").into())),
             "approval_cleared" => scoped(&tx,generation,Event::ApprovalCleared),
-            "audio_devices" => { let input=v.get("input_device").and_then(Value::as_i64); let output=v.get("output_device").and_then(Value::as_i64); scoped(&tx,generation,Event::AudioSelection(input,output)); },
+            "audio_devices" => { let input=value.get("input_device").and_then(Value::as_i64); let output=value.get("output_device").and_then(Value::as_i64); scoped(&tx,generation,Event::AudioSelection(input,output)); },
             "audio_device_list" => {
                 let devices=value.get("devices").and_then(Value::as_array).map(|items|items.iter().filter_map(|item|{
                     let index=item.get("index")?.as_i64()?;
