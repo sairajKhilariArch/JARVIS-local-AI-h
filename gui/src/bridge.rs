@@ -12,9 +12,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub enum Command { Connect, GetSettings, GetMemory, ManageMemory(String,String,String,i32), ListAudioDevices, SetAudioDevices(Option<i64>,Option<i64>), SetSpeechLanguage(String), SetVoiceParameters(i32,i32), ResolveApproval(String, bool), Text(String),
+pub enum Command { Connect, GetSettings, SaarthiStatus, GetMemory, ManageMemory(String,String,String,i32), ListAudioDevices, SetAudioDevices(Option<i64>,Option<i64>), SetSpeechLanguage(String), SetVoiceParameters(i32,i32), ResolveApproval(String, bool), Text(String),
     TextWithSpeech(String), Cancel, VoiceInput, VoiceOutput(String), MicrophoneFinish, MicrophoneCancel, ContinuousStart, WakeStart, ContinuousStop, InterruptSpeech, Shutdown }
-pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), VoiceDone, SpeechLanguage(String), Memory(String), ManagedMemory(String), MemoryPrivacy(bool), MemoryConfirmation(String,String), AudioDevices(Vec<(i64,String,bool,bool)>), AudioSelection(Option<i64>,Option<i64>), Approval(String, String, String), ApprovalCleared, Done, Cancelled, Failed }
+pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), VoiceDone, SpeechLanguage(String), SaarthiResult(String), Memory(String), ManagedMemory(String), MemoryPrivacy(bool), MemoryConfirmation(String,String), AudioDevices(Vec<(i64,String,bool,bool)>), AudioSelection(Option<i64>,Option<i64>), Approval(String, String, String), ApprovalCleared, Done, Cancelled, Failed }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -74,6 +74,7 @@ fn reader<R: std::io::Read, W: Write>(
             "memory_privacy" => scoped(&tx,generation,Event::MemoryPrivacy(value["enabled"].as_bool().unwrap_or(false))),
             "memory_result" => scoped(&tx,generation,Event::ManagedMemory(value["rows"].to_string())),
             "memory_confirmation" => scoped(&tx,generation,Event::MemoryConfirmation(field(&value,"token").into(),format!("{}: {} {}",field(&value,"operation"),field(&value,"id"),field(&value,"text")))),
+            "saarthi_result" => scoped(&tx,generation,Event::SaarthiResult(value["data"].to_string())),
             "memory_snapshot" => scoped(&tx,generation,Event::Memory(field(&value,"text").into())),
             "settings" => { let language=field(&value,"speech_language"); if matches!(language,"auto"|"en"|"hi"|"mr"){scoped(&tx,generation,Event::SpeechLanguage(language.into()));} },
             "voice_transcript" => scoped(&tx,generation,Event::VoiceTranscript(field(&value,"text").to_owned())),
@@ -102,10 +103,10 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                     } else {emit(&event_tx,"Not connected");}
                 },
                 Command::Shutdown => break,
-                Command::GetSettings | Command::GetMemory | Command::ManageMemory(_,_,_,_) | Command::ListAudioDevices | Command::SetAudioDevices(_,_) | Command::SetSpeechLanguage(_) | Command::SetVoiceParameters(_,_) | Command::ResolveApproval(_,_) => {
+                Command::GetSettings | Command::SaarthiStatus | Command::GetMemory | Command::ManageMemory(_,_,_,_) | Command::ListAudioDevices | Command::SetAudioDevices(_,_) | Command::SetSpeechLanguage(_) | Command::SetVoiceParameters(_,_) | Command::ResolveApproval(_,_) => {
                     if let Some((_,writer,ready,_))=&session {
                         if !ready.load(Ordering::SeqCst){emit(&event_tx,"Connect before using settings");continue;}
-                        let msg=match command {Command::GetSettings=>json!({"type":"get_settings"}),Command::GetMemory=>json!({"type":"get_memory"}),Command::ManageMemory(action,text,token,id)=>{if action=="privacy"{json!({"type":"memory_manage","action":action,"enabled":id==1})}else if action=="prepare"{let operation=token.clone();json!({"type":"memory_manage","action":action,"operation":operation,"text":text,"id":id})}else{json!({"type":"memory_manage","action":action,"query":text,"token":token})}},Command::ListAudioDevices=>json!({"type":"list_audio_devices"}),Command::SetAudioDevices(input,output)=>json!({"type":"set_audio_devices","input_device":input,"output_device":output}),Command::SetVoiceParameters(speed,volume)=>json!({"type":"set_voice_parameters","speed":speed as f64/100.0,"volume":volume as f64/100.0}),Command::ResolveApproval(token,approved)=>json!({"type":"resolve_approval","token":token,"approved":approved}),Command::SetSpeechLanguage(language)=>{if !matches!(language.as_str(),"auto"|"en"|"hi"|"mr"){emit(&event_tx,"Unsupported speech language");continue;}json!({"type":"set_speech_language","language":language})},_=>unreachable!()};
+                        let msg=match command {Command::GetSettings=>json!({"type":"get_settings"}),Command::SaarthiStatus=>json!({"type":"saarthi_status"}),Command::GetMemory=>json!({"type":"get_memory"}),Command::ManageMemory(action,text,token,id)=>{if action=="privacy"{json!({"type":"memory_manage","action":action,"enabled":id==1})}else if action=="prepare"{let operation=token.clone();json!({"type":"memory_manage","action":action,"operation":operation,"text":text,"id":id})}else{json!({"type":"memory_manage","action":action,"query":text,"token":token})}},Command::ListAudioDevices=>json!({"type":"list_audio_devices"}),Command::SetAudioDevices(input,output)=>json!({"type":"set_audio_devices","input_device":input,"output_device":output}),Command::SetVoiceParameters(speed,volume)=>json!({"type":"set_voice_parameters","speed":speed as f64/100.0,"volume":volume as f64/100.0}),Command::ResolveApproval(token,approved)=>json!({"type":"resolve_approval","token":token,"approved":approved}),Command::SetSpeechLanguage(language)=>{if !matches!(language.as_str(),"auto"|"en"|"hi"|"mr"){emit(&event_tx,"Unsupported speech language");continue;}json!({"type":"set_speech_language","language":language})},_=>unreachable!()};
                         if let Ok(mut out)=writer.lock(){if let Err(e)=writeln!(out,"{msg}").and_then(|_|out.flush()){emit(&event_tx,format!("Settings send failed: {e}"));}}
                     } else {emit(&event_tx,"Not connected");}
                 },
