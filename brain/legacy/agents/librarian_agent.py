@@ -15,8 +15,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from agents.base import Agent
-from config.settings import Settings
+from brain.legacy.agents.base import Agent
+from brain.legacy.config.settings import Settings
 
 GITHUB_URL_RE = re.compile(
     r"(https?://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:\.git)?|"

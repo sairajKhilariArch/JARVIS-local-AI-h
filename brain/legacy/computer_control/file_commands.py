@@ -8,7 +8,7 @@ FileManager, which refuses paths outside the allowed folders.
 import re
 from pathlib import Path
 
-from computer_control.files import FileAccessError, FileManager, known_folder
+from brain.legacy.computer_control.files import FileAccessError, FileManager, known_folder
 
 
 AFFIRMATIVE = frozenset((
@@ -930,7 +930,7 @@ class FileController:
     def make_job(self, text):
         """Build a background job for a file request, or None."""
 
-        from computer_control.shell_commands import parse_shell_command
+        from brain.legacy.computer_control.shell_commands import parse_shell_command
 
         job = parse_shell_command(text)
 

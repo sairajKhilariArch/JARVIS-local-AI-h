@@ -5,7 +5,7 @@ action: open an allowlisted application, or open one safe http(s) address
 in the default browser or an allowlisted browser.
 """
 
-from computer_control.app_launcher import (
+from brain.legacy.computer_control.app_launcher import (
     AppLauncher,
     BrowserLauncher,
     resolve_website,

@@ -7,8 +7,8 @@ installed later is found without editing any list by hand.
 
 import threading
 
-from agents.base import Agent
-from computer_control.app_directory import (
+from brain.legacy.agents.base import Agent
+from brain.legacy.computer_control.app_directory import (
     discovered_applications,
     scan_installed_applications,
 )

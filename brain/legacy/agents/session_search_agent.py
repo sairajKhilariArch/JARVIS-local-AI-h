@@ -11,9 +11,9 @@ conversations and message snippets that match a query.
 import re
 from pathlib import Path
 
-from agents.base import Agent
-from app.ui.store import ConversationStore, DEFAULT_PATH
-from config.settings import Settings
+from brain.legacy.agents.base import Agent
+from brain.legacy.app.ui.store import ConversationStore, DEFAULT_PATH
+from brain.legacy.config.settings import Settings
 
 
 class SessionSearchAgent(Agent):

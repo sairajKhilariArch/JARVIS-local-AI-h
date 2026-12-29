@@ -17,8 +17,8 @@ import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from agents.base import Agent
-from config.settings import Settings
+from brain.legacy.agents.base import Agent
+from brain.legacy.config.settings import Settings
 
 DEFAULT_PATH = Path(getattr(Settings, "PROJECT_ROOT", Path("."))) / "memory" / "scheduled_jobs.json"
 

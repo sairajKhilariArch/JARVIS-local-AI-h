@@ -12,8 +12,8 @@ Safety notes:
 - Nothing here takes an argument from the language model without validation.
 """
 
-from computer_control.control_errors import ControlError, ControlUnavailable
-from config.settings import Settings
+from brain.legacy.computer_control.control_errors import ControlError, ControlUnavailable
+from brain.legacy.config.settings import Settings
 
 
 CLICK_BUTTONS = ("left", "right", "middle")

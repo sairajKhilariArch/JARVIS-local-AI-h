@@ -8,9 +8,9 @@ asks the language model to do anything.
 
 import re
 
-from computer_control.file_commands import AFFIRMATIVE, NEGATIVE
-from computer_control.window_backend import WindowError
-from computer_control.window_manager import WindowManager
+from brain.legacy.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
+from brain.legacy.computer_control.window_backend import WindowError
+from brain.legacy.computer_control.window_manager import WindowManager
 
 
 LIST_COMMANDS = (

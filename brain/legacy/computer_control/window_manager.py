@@ -5,12 +5,12 @@ Matching is deliberately strict: a window action needs exactly one clear
 match, so JARVIS never minimises or closes the wrong application.
 """
 
-from computer_control.window_backend import (
+from brain.legacy.computer_control.window_backend import (
     WindowError,
     WindowInfo,
     create_backend,
 )
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 def _without_exe(name):

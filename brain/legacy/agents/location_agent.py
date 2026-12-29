@@ -18,9 +18,9 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from agents.base import Agent
-from computer_control.folder_access import FolderAccessError
-from config.settings import Settings
+from brain.legacy.agents.base import Agent
+from brain.legacy.computer_control.folder_access import FolderAccessError
+from brain.legacy.config.settings import Settings
 
 
 AFFIRMATIVE = {

@@ -11,7 +11,7 @@ and returning it from create_backend().
 
 import sys
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 # The three things a clipboard can look like to JARVIS.

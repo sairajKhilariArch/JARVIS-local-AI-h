@@ -22,8 +22,8 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from agents.base import Agent
-from config.settings import Settings
+from brain.legacy.agents.base import Agent
+from brain.legacy.config.settings import Settings
 
 
 # Text-like extensions read directly.
@@ -368,7 +368,7 @@ class DocumentAgent(Agent):
         reader = self.ocr
         if reader is None:
             try:
-                from computer_control.ocr import OcrEngine
+                from brain.legacy.computer_control.ocr import OcrEngine
 
                 reader = OcrEngine()
             except Exception:
@@ -443,7 +443,7 @@ class DocumentAgent(Agent):
             reader = self.ocr
             if reader is None:
                 try:
-                    from computer_control.ocr import OcrEngine
+                    from brain.legacy.computer_control.ocr import OcrEngine
 
                     reader = OcrEngine()
                 except Exception:

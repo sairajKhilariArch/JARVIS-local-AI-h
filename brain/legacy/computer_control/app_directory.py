@@ -14,7 +14,7 @@ import os
 import re
 from pathlib import Path
 
-from config.applications import (
+from brain.legacy.config.applications import (
     APPLICATIONS,
     ALLOWED_SUFFIXES,
     Application,
@@ -853,7 +853,7 @@ class ApplicationDirectory:
         # The allowlist plus the user's extra entries from
         # Settings.APPLICATIONS_EXTRA. The installed scan is added on every
         # lookup, so it always matches the machine as it is now.
-        from config.applications import create_registry
+        from brain.legacy.config.applications import create_registry
 
         if applications is None:
             base = ApplicationRegistry(create_registry())
@@ -915,7 +915,7 @@ class ApplicationDirectory:
         if text is None:
             return None
 
-        from config.applications import normalise_name
+        from brain.legacy.config.applications import normalise_name
 
         wanted = normalise_name(text)
 
@@ -976,7 +976,7 @@ def create_directory():
 def create_finder():
     """A registry that also finds apps installed on this device."""
 
-    from config.applications import ApplicationRegistry
+    from brain.legacy.config.applications import ApplicationRegistry
 
     class Finder(ApplicationRegistry):
         def get(self, text):

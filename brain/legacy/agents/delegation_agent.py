@@ -13,7 +13,7 @@ import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from agents.base import Agent
+from brain.legacy.agents.base import Agent
 
 
 class DelegationAgent(Agent):

@@ -10,12 +10,12 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable
 
-from tools.errors import (
+from brain.legacy.tools.errors import (
     DuplicateTool,
     InvalidToolDefinition,
     UnknownTool,
 )
-from tools.schema import Parameter, check_arguments
+from brain.legacy.tools.schema import Parameter, check_arguments
 
 
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{2,40}$")
@@ -136,7 +136,7 @@ class Tool:
         """Checked arguments, or InvalidArguments."""
 
         if self.input_schema is not None:
-            from tools.schema import check_json_arguments
+            from brain.legacy.tools.schema import check_json_arguments
 
             return check_json_arguments(self.input_schema, arguments)
 

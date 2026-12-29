@@ -9,11 +9,11 @@ reported instead of guessed.
 
 import time
 
-from computer_control.app_launcher import AppLauncher
-from computer_control.window_backend import WindowError
-from computer_control.window_manager import WindowManager
-from config.applications import ApplicationRegistry
-from config.settings import Settings
+from brain.legacy.computer_control.app_launcher import AppLauncher
+from brain.legacy.computer_control.window_backend import WindowError
+from brain.legacy.computer_control.window_manager import WindowManager
+from brain.legacy.config.applications import ApplicationRegistry
+from brain.legacy.config.settings import Settings
 
 
 class ApplicationTargetError(Exception):

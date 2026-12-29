@@ -10,8 +10,8 @@ as "&" and "%", and strips markup, so Piper reads natural sentences.
 
 import re
 
-from agents.base import Agent
-from voice.speech_text import clean_speech_text, _normalize_for_speech
+from brain.legacy.agents.base import Agent
+from brain.legacy.voice.speech_text import clean_speech_text, _normalize_for_speech
 
 
 class TtsTextAgent(Agent):

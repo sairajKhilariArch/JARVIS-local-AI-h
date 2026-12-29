@@ -33,7 +33,7 @@ def create_opener():
     """The opener for the current operating system."""
 
     if platform.system() == "Windows":
-        from computer_control.windows import WindowsOpener
+        from brain.legacy.computer_control.windows import WindowsOpener
 
         return WindowsOpener()
 

@@ -1,6 +1,6 @@
 """Compatibility shim. The implementation lives in agents.document_agent."""
 
-from agents.document_agent import (
+from brain.legacy.agents.document_agent import (
     DocumentAgent,
     FileAnalysisAgent,
     FileReaderAgent,

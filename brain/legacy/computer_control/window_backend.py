@@ -12,7 +12,7 @@ import ctypes
 import os
 import platform
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 # ShowWindow commands.

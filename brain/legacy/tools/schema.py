@@ -11,7 +11,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from tools.errors import InvalidArguments
+from brain.legacy.tools.errors import InvalidArguments
 
 
 KINDS = (

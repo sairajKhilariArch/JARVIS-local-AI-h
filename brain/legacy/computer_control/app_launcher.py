@@ -12,8 +12,8 @@ import webbrowser
 from dataclasses import dataclass
 from urllib.parse import quote_plus, urlparse
 
-from computer_control.window_manager import WindowManager
-from config.applications import (
+from brain.legacy.computer_control.window_manager import WindowManager
+from brain.legacy.config.applications import (
     BROWSER_KEYS,
     ApplicationRegistry,
     create_registry,
@@ -53,7 +53,7 @@ class AppLauncher:
                  windows=None, reuse_running=False):
 
         if registry is None:
-            from computer_control.app_directory import create_finder
+            from brain.legacy.computer_control.app_directory import create_finder
 
             registry = create_finder()
 

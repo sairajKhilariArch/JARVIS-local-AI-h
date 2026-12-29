@@ -15,13 +15,13 @@ Web and search commands are separate from application launches:
 
 import re
 
-from computer_control.app_launcher import (
+from brain.legacy.computer_control.app_launcher import (
     BrowserLauncher,
     WEBSITES,
     normalise_address,
     search_url,
 )
-from computer_control.control_commands import strip_name, strip_polite
+from brain.legacy.computer_control.control_commands import strip_name, strip_polite
 
 
 SEARCH_ON_SITE = re.compile(
@@ -183,7 +183,7 @@ def parse_web_command(text, registry=None, websites=None):
     browser_key = ""
 
     if browser_text and browser_text.lower() not in DEFAULT_BROWSER_WORDS:
-        from config.applications import ApplicationRegistry
+        from brain.legacy.config.applications import ApplicationRegistry
 
         finder = registry if registry is not None else ApplicationRegistry()
         entry = finder.get(browser_text)

@@ -10,8 +10,8 @@ missing, JARVIS says what to install instead of pretending it can see.
 
 from pathlib import Path
 
-from computer_control.control_errors import ControlError, OcrUnavailable
-from config.settings import Settings
+from brain.legacy.computer_control.control_errors import ControlError, OcrUnavailable
+from brain.legacy.config.settings import Settings
 
 
 OCR_UNAVAILABLE = (

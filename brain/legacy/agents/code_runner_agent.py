@@ -15,8 +15,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from agents.base import Agent
-from config.settings import Settings
+from brain.legacy.agents.base import Agent
+from brain.legacy.config.settings import Settings
 
 MAX_OUTPUT_CHARS = 8000
 DEFAULT_TIMEOUT = 15

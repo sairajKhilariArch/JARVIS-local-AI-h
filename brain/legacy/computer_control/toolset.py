@@ -21,10 +21,10 @@ Tools:
 - press_shortcut(keys)
 """
 
-from computer_control.control_errors import ControlError, ControlUnavailable
-from computer_control.keyboard import KeyboardControl
-from computer_control.mouse import MouseControl
-from config.settings import Settings
+from brain.legacy.computer_control.control_errors import ControlError, ControlUnavailable
+from brain.legacy.computer_control.keyboard import KeyboardControl
+from brain.legacy.computer_control.mouse import MouseControl
+from brain.legacy.config.settings import Settings
 from tools.errors import InvalidArguments, ToolFailed
 from tools.registry import Tool, ToolRegistry
 from tools.schema import Parameter

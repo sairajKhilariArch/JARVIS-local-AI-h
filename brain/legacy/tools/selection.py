@@ -15,8 +15,8 @@ answer is refused; it never becomes a call.
 import json
 import re
 
-from config.settings import Settings
-from tools.registry import Tool
+from brain.legacy.config.settings import Settings
+from brain.legacy.tools.registry import Tool
 
 
 NATIVE = "native"

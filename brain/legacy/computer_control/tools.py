@@ -9,11 +9,11 @@ change an argument type or run code. Every call is checked here first.
 from dataclasses import dataclass, field
 from typing import Callable
 
-from computer_control.control_errors import ControlError
-from computer_control.keyboard import KeyboardControl
-from computer_control.mouse import MouseControl, parse_button
-from computer_control.ocr import OcrEngine
-from computer_control.screen import ScreenCapture
+from brain.legacy.computer_control.control_errors import ControlError
+from brain.legacy.computer_control.keyboard import KeyboardControl
+from brain.legacy.computer_control.mouse import MouseControl, parse_button
+from brain.legacy.computer_control.ocr import OcrEngine
+from brain.legacy.computer_control.screen import ScreenCapture
 
 
 class ToolError(Exception):

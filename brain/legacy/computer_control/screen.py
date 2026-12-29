@@ -12,8 +12,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from computer_control.control_errors import ControlError, ControlUnavailable
-from config.settings import Settings
+from brain.legacy.computer_control.control_errors import ControlError, ControlUnavailable
+from brain.legacy.config.settings import Settings
 
 
 CAPTURE_FAILED = (

@@ -12,15 +12,15 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from computer_control.clipboard import (
+from brain.legacy.computer_control.clipboard import (
     TEXT,
     UNSUPPORTED,
     ClipboardError,
     ClipboardManager,
 )
-from computer_control.file_commands import AFFIRMATIVE, NEGATIVE
-from computer_control.files import FileAccessError, FileManager
-from config.settings import Settings
+from brain.legacy.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
+from brain.legacy.computer_control.files import FileAccessError, FileManager
+from brain.legacy.config.settings import Settings
 
 
 COPY_TO_CLIPBOARD = re.compile(

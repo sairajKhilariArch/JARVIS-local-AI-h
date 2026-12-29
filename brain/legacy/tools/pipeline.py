@@ -18,13 +18,13 @@ and the normal assistant answer runs as before.
 import json
 import time
 
-from computer_control.file_commands import AFFIRMATIVE, NEGATIVE
-from config.settings import Settings
-from tools.audit import ToolAuditLog
-from tools.executor import ToolExecutor
-from tools.permissions import PermissionPolicy
-from tools.registry import ToolRegistry
-from tools.selection import ToolSelector
+from brain.legacy.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
+from brain.legacy.config.settings import Settings
+from brain.legacy.tools.audit import ToolAuditLog
+from brain.legacy.tools.executor import ToolExecutor
+from brain.legacy.tools.permissions import PermissionPolicy
+from brain.legacy.tools.registry import ToolRegistry
+from brain.legacy.tools.selection import ToolSelector
 
 
 CANCELLED = "Okay, I cancelled that."
@@ -200,7 +200,7 @@ class ToolPipeline:
     def _cancelled_execution(self, pending):
         """A cancelled execution record for a dropped confirmation."""
 
-        from tools.lifecycle import CANCELLED as CANCELLED_STATUS, ExecutionResult
+        from brain.legacy.tools.lifecycle import CANCELLED as CANCELLED_STATUS, ExecutionResult
 
         request = pending.get("request") if isinstance(pending, dict) else None
         name = str(getattr(request, "name", "") or "")

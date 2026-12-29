@@ -20,8 +20,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from .base import Agent
-from computer_control.file_commands import FileController
-from computer_control.files import FileAccessError, FileManager
+from brain.legacy.computer_control.file_commands import FileController
+from brain.legacy.computer_control.files import FileAccessError, FileManager
 
 
 OK = "ok"

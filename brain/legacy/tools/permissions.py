@@ -9,8 +9,8 @@ is always refused.
 
 from dataclasses import dataclass
 
-from tools.errors import PermissionDenied
-from tools.registry import Tool
+from brain.legacy.tools.errors import PermissionDenied
+from brain.legacy.tools.registry import Tool
 
 
 @dataclass(frozen=True)

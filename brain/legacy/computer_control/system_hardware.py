@@ -13,7 +13,7 @@ with a validated number, never text produced by the language model.
 import platform
 import subprocess
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 NOT_SUPPORTED_BRIGHTNESS = (

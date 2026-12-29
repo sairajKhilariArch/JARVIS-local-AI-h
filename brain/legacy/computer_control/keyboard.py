@@ -9,8 +9,8 @@ No shell command, PowerShell command or generated code is ever typed or run
 by this module.
 """
 
-from computer_control.control_errors import ControlError, ControlUnavailable
-from config.settings import Settings
+from brain.legacy.computer_control.control_errors import ControlError, ControlUnavailable
+from brain.legacy.config.settings import Settings
 
 
 # Every key JARVIS may press or use in a shortcut.

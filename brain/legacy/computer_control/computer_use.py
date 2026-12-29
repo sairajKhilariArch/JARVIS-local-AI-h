@@ -29,25 +29,25 @@ import sys
 import threading
 from dataclasses import dataclass, field
 
-from computer_control.app_focus import (
+from brain.legacy.computer_control.app_focus import (
     AppFocus,
     ApplicationTargetError,
     canonical_name,
 )
-from computer_control.clipboard import (
+from brain.legacy.computer_control.clipboard import (
     EMPTY as CLIPBOARD_EMPTY,
     TEXT as CLIPBOARD_TEXT,
 )
-from computer_control.control_errors import ControlError, ControlUnavailable
-from computer_control.keyboard import KeyboardControl, normalize_keys
-from computer_control.mouse import MouseControl
-from computer_control.window_backend import WindowError
-from computer_control.window_manager import WindowManager
-from config.settings import Settings
-from tools.errors import InvalidArguments, ToolFailed
-from tools.registry import Tool, ToolRegistry
-from tools.schema import Parameter
-from tools.selection import clean_json
+from brain.legacy.computer_control.control_errors import ControlError, ControlUnavailable
+from brain.legacy.computer_control.keyboard import KeyboardControl, normalize_keys
+from brain.legacy.computer_control.mouse import MouseControl
+from brain.legacy.computer_control.window_backend import WindowError
+from brain.legacy.computer_control.window_manager import WindowManager
+from brain.legacy.config.settings import Settings
+from brain.legacy.tools.errors import InvalidArguments, ToolFailed
+from brain.legacy.tools.registry import Tool, ToolRegistry
+from brain.legacy.tools.schema import Parameter
+from brain.legacy.tools.selection import clean_json
 
 
 PERMISSION = "computer"

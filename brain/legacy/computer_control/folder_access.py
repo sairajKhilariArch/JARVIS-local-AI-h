@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from config.settings import PROJECT_ROOT, Settings
+from brain.legacy.config.settings import PROJECT_ROOT, Settings
 
 SCHEMA_VERSION = 1
 

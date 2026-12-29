@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 SECRET_NAMES = re.compile(

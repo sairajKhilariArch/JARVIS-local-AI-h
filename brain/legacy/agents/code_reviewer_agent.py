@@ -13,9 +13,9 @@ import re
 import subprocess
 from pathlib import Path
 
-from agents.base import Agent
-from agents.librarian_agent import _collect_files, TEXT_EXTENSIONS
-from config.settings import Settings
+from brain.legacy.agents.base import Agent
+from brain.legacy.agents.librarian_agent import _collect_files, TEXT_EXTENSIONS
+from brain.legacy.config.settings import Settings
 
 CODE_EXTENSIONS = TEXT_EXTENSIONS | {
     ".tsx", ".jsx", ".vue", ".svelte", ".kt", ".scala", ".swift",

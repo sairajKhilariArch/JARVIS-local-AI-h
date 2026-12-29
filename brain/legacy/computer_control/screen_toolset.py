@@ -25,14 +25,14 @@ audit log cannot keep screen content.
 import time
 from pathlib import Path
 
-from computer_control.control_errors import (
+from brain.legacy.computer_control.control_errors import (
     ControlError,
     ControlUnavailable,
     OcrUnavailable,
 )
-from computer_control.ocr import OCR_UNAVAILABLE, OcrEngine
-from computer_control.screen import ScreenCapture
-from config.settings import Settings
+from brain.legacy.computer_control.ocr import OCR_UNAVAILABLE, OcrEngine
+from brain.legacy.computer_control.screen import ScreenCapture
+from brain.legacy.config.settings import Settings
 from tools.errors import InvalidArguments, ToolFailed
 from tools.registry import Tool, ToolRegistry
 from tools.schema import Parameter

@@ -7,7 +7,7 @@ default application.
 
 import os
 
-from computer_control.launcher import LaunchResult, PlatformOpener
+from brain.legacy.computer_control.launcher import LaunchResult, PlatformOpener
 
 
 class WindowsOpener(PlatformOpener):

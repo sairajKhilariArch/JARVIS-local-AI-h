@@ -10,8 +10,8 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from computer_control.launcher import create_opener
-from config.settings import PROJECT_ROOT, Settings
+from brain.legacy.computer_control.launcher import create_opener
+from brain.legacy.config.settings import PROJECT_ROOT, Settings
 
 
 # Folders that are never walked: they are huge, hidden or irrelevant.

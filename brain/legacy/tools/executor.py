@@ -12,17 +12,17 @@ Every call and every error also goes to the audit log.
 import time
 from dataclasses import dataclass, field
 
-from config.settings import Settings
-from tools.audit import ToolAuditLog
-from tools.errors import (
+from brain.legacy.config.settings import Settings
+from brain.legacy.tools.audit import ToolAuditLog
+from brain.legacy.tools.errors import (
     InvalidArguments,
     PermissionDenied,
     ToolFailed,
     ToolSystemError,
     UnknownTool,
 )
-from tools.permissions import PermissionPolicy
-from tools.registry import ToolRegistry
+from brain.legacy.tools.permissions import PermissionPolicy
+from brain.legacy.tools.registry import ToolRegistry
 
 
 OK = "ok"
@@ -60,7 +60,7 @@ class ToolResult:
     def execution(self, turn_id="", capability="", operation=""):
         """The lifecycle ExecutionResult for this tool call."""
 
-        from tools.lifecycle import result_from_tool_result
+        from brain.legacy.tools.lifecycle import result_from_tool_result
 
         return result_from_tool_result(
             self,

@@ -7,8 +7,8 @@ computer_control.app_launcher, and only through its allowlist.
 
 import re
 
-from computer_control.app_launcher import AppLauncher
-from computer_control.file_commands import FOLDER_WORDS
+from brain.legacy.computer_control.app_launcher import AppLauncher
+from brain.legacy.computer_control.file_commands import FOLDER_WORDS
 
 
 LAUNCH_PREFIXES = (
@@ -102,12 +102,12 @@ def parse_launch_command(text, registry=None):
         ):
             return None
 
-        from config.applications import normalise_name
+        from brain.legacy.config.applications import normalise_name
 
         if registry is not None:
             finder = registry
         else:
-            from computer_control.app_directory import create_finder
+            from brain.legacy.computer_control.app_directory import create_finder
 
             finder = create_finder()
         application = finder.get(target)

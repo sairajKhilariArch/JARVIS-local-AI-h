@@ -10,7 +10,7 @@ They reuse FileManager, so every path is still checked against the allowed
 folders, nothing is overwritten, and a missing folder has a clear message.
 """
 
-from computer_control.files import FileAccessError, FileManager
+from brain.legacy.computer_control.files import FileAccessError, FileManager
 from tools.errors import InvalidArguments, ToolFailed
 from tools.registry import Tool, ToolRegistry
 from tools.schema import Parameter

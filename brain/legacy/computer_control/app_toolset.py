@@ -8,14 +8,14 @@ The keyboard tool types only after the window was found, brought to the
 front and read back as the foreground window.
 """
 
-from computer_control.app_focus import (
+from brain.legacy.computer_control.app_focus import (
     AppFocus,
     ApplicationTargetError,
     canonical_name,
 )
-from computer_control.control_errors import ControlError, ControlUnavailable
-from computer_control.keyboard import KeyboardControl
-from computer_control.window_backend import WindowError
+from brain.legacy.computer_control.control_errors import ControlError, ControlUnavailable
+from brain.legacy.computer_control.keyboard import KeyboardControl
+from brain.legacy.computer_control.window_backend import WindowError
 from tools.errors import InvalidArguments, ToolFailed
 from tools.registry import Tool, ToolRegistry
 from tools.schema import Parameter

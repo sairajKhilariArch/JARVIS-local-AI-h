@@ -14,8 +14,8 @@ import os
 import re
 from pathlib import Path
 
-from agents.base import Agent
-from config.settings import Settings
+from brain.legacy.agents.base import Agent
+from brain.legacy.config.settings import Settings
 
 MEMORY_LIMIT = 2200
 USER_LIMIT = 1375

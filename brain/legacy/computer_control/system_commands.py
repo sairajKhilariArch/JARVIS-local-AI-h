@@ -8,12 +8,12 @@ the language model.
 
 import re
 
-from computer_control.system_control import (
+from brain.legacy.computer_control.system_control import (
     PERCENTAGE_MESSAGE,
     SystemControl,
     validate_percentage,
 )
-from computer_control.system_hardware import SystemControlError
+from brain.legacy.computer_control.system_hardware import SystemControlError
 
 
 PERCENT = r"(?P<value>[^.!?]+?)"

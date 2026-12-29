@@ -8,8 +8,8 @@ tool; it can never run code, a shell command or a new capability.
 This is the foundation. Real tools are added in later steps.
 """
 
-from tools.audit import ToolAuditLog
-from tools.errors import (
+from brain.legacy.tools.audit import ToolAuditLog
+from brain.legacy.tools.errors import (
     DuplicateTool,
     InvalidArguments,
     InvalidToolDefinition,
@@ -18,12 +18,12 @@ from tools.errors import (
     ToolSystemError,
     UnknownTool,
 )
-from tools.executor import ToolExecutor, ToolResult
-from tools.permissions import PermissionPolicy
-from tools.pipeline import ToolPipeline
-from tools.registry import Tool, ToolRegistry
-from tools.schema import Parameter
-from tools.selection import ToolRequest, ToolSelector
+from brain.legacy.tools.executor import ToolExecutor, ToolResult
+from brain.legacy.tools.permissions import PermissionPolicy
+from brain.legacy.tools.pipeline import ToolPipeline
+from brain.legacy.tools.registry import Tool, ToolRegistry
+from brain.legacy.tools.schema import Parameter
+from brain.legacy.tools.selection import ToolRequest, ToolSelector
 
 __all__ = [
     "DuplicateTool",

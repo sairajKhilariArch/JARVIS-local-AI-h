@@ -5,12 +5,12 @@ Everything here is independent of the operating system: it only decides what
 a safe value is, and how far an increase or decrease should land.
 """
 
-from computer_control.system_hardware import (
+from brain.legacy.computer_control.system_hardware import (
     SystemControlError,
     create_brightness_backend,
     create_volume_backend,
 )
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 PERCENTAGE_MESSAGE = "Please give a percentage between 0 and 100."

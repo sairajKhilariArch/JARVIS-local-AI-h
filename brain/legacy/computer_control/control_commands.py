@@ -12,30 +12,30 @@ Three ways a request becomes a real Windows action:
    picture, reads its text with OCR, and sends only that text to the model.
 
 The model never runs code, shell commands or PowerShell. It can only name a
-tool from computer_control.tools, and every argument is checked before use.
+tool from brain.legacy.computer_control.tools, and every argument is checked before use.
 """
 
 import json
 import re
 import time
 
-from computer_control.control_errors import (
+from brain.legacy.computer_control.control_errors import (
     ControlError,
     ControlUnavailable,
     OcrUnavailable,
 )
-from computer_control.file_commands import AFFIRMATIVE, NEGATIVE
-from computer_control.keyboard import KeyboardControl
-from computer_control.mouse import MouseControl
-from computer_control.ocr import OCR_UNAVAILABLE, OcrEngine
-from computer_control.screen import ScreenCapture
-from computer_control.tools import (
+from brain.legacy.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
+from brain.legacy.computer_control.keyboard import KeyboardControl
+from brain.legacy.computer_control.mouse import MouseControl
+from brain.legacy.computer_control.ocr import OCR_UNAVAILABLE, OcrEngine
+from brain.legacy.computer_control.screen import ScreenCapture
+from brain.legacy.computer_control.tools import (
     NeedsConfirmation,
     ToolError,
     default_registry,
 )
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 CAPABILITY_REPLY = (
