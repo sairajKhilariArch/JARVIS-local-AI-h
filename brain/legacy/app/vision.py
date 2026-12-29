@@ -29,7 +29,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 VISION_CAPABILITY = "vision"

@@ -23,7 +23,7 @@ from app.text_chat import friendly_error
 from app.ui.store import ConversationStore
 from computer_control.folder_access import FolderAccessStore
 from app.bounded_queue import DropOldQueue
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 HISTORY_LIMIT = 40

@@ -80,7 +80,7 @@ from computer_control.web_commands import WebsiteController
 
 from computer_control.window_commands import WindowController
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 from development.code_commands import CodeController
 

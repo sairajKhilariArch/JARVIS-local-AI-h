@@ -68,7 +68,7 @@ from app.llm_providers import (
     test_freellmapi_connection,
 )
 from computer_control.folder_access import FolderAccessError
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 LANGUAGES = {

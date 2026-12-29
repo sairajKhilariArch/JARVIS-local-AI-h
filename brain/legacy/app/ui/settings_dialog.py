@@ -16,7 +16,7 @@ from app.ui.prefs import VOICE_MODES
 from app.ui._version import APP_VERSION
 from app.ui.services import probe_lmstudio
 from computer_control.folder_access import FolderAccessError
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 LANGUAGES = {

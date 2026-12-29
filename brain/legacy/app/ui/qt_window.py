@@ -115,7 +115,7 @@ from app.ui.services import (
 )
 from app.bounded_queue import DropOldQueue
 from app.crash_log import heartbeat
-from config.settings import PROJECT_ROOT, Settings
+from brain.legacy.config.settings import PROJECT_ROOT, Settings
 from speech.continuous_listener import ContinuousVoiceListener
 from tools.lifecycle import DuplicateGuard
 

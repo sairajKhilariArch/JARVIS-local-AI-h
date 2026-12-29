@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
 # JARVIS components
 from app.assistant import JARVIS
 from computer_control.folder_access import FolderAccessStore
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 from openwakeword.model import Model
 from speech.recorder import VoiceRecorder
 from speech.recognizer import SpeechRecognizer

@@ -27,7 +27,7 @@ from app.ui.services import (
     probe_lmstudio,
     tool_label,
 )
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 APP_TITLE = "JARVIS"

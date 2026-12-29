@@ -3,7 +3,7 @@ import urllib.request
 import urllib.error
 
 from app.llm_providers import active_connection, openai_chat_url
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 class LLMClient:

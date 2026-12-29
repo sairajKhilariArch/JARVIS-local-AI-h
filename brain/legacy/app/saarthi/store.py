@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from app.saarthi.client import RUN_STATUSES, SaarthiValidationError, validate_run_id
-from config.settings import PROJECT_ROOT
+from brain.legacy.config.settings import PROJECT_ROOT
 
 
 DEFAULT_PATH = PROJECT_ROOT / "memory" / "saarthi_runs.json"

@@ -16,7 +16,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 from development.errors import ModificationError
 
 META_FILE = "meta.json"

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Mapping, Optional
 from urllib.parse import urlsplit
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 DEFAULT_HOST_API_URL = getattr(

@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Mapping, Optional
 
 from app import secure_store
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 LMSTUDIO = "lmstudio"
 FREELLMAPI = "freellmapi"

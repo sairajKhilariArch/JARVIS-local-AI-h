@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from app.llm_client import LLMClient
 from app.llm_providers import active_connection
 from app.wt_bridge.protocol import PROTOCOL_VERSION, sanitize_reply
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 from language.prompts import SUPPORTED_LANGUAGES, system_prompt
 
 

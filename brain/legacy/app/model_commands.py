@@ -9,7 +9,7 @@ import json
 import re
 import urllib.request
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 MODEL_QUESTION = re.compile(

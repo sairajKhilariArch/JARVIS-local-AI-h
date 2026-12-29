@@ -7,7 +7,7 @@ explainer. Every call is read-only.
 
 from pathlib import Path
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 from development.errors import ProjectError
 from development.explainer import ProjectExplainer
 from development.paths import ProjectPaths

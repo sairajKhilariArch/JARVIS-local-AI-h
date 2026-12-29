@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from computer_control.window_manager import WindowManager
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 from development.paths import ProjectPaths
 
 

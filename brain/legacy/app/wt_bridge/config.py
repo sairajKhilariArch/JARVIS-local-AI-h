@@ -9,7 +9,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Mapping, Optional
 
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 LOOPBACK_HOST = "127.0.0.1"

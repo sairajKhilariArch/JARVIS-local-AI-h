@@ -8,7 +8,7 @@ config/settings.py.
 import json
 from pathlib import Path
 
-from config.settings import PROJECT_ROOT
+from brain.legacy.config.settings import PROJECT_ROOT
 
 
 DEFAULT_PATH = PROJECT_ROOT / "memory" / "ui_preferences.json"

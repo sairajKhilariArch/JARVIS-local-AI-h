@@ -10,7 +10,7 @@ from datetime import datetime
 
 from localcalendar.errors import CalendarError
 from localcalendar.service import CalendarService
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 from tools.errors import InvalidArguments, ToolFailed
 from tools.registry import Tool, ToolRegistry
 from tools.schema import Parameter

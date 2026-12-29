@@ -2110,7 +2110,7 @@ class JarvisHud(QWidget):
 
     def refresh_footer(self):
         try:
-            from config.settings import Settings
+            from brain.legacy.config.settings import Settings
 
             model = str(Settings.LLM_MODEL or "no model").strip() or "no model"
         except Exception:

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from app.assistant import JARVIS
 from computer_control.folder_access import FolderAccessStore
-from config.settings import Settings
+from brain.legacy.config.settings import Settings
 
 
 USER = "user"

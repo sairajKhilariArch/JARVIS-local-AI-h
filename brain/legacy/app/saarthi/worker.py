@@ -209,7 +209,7 @@ class SaarthiConnectionWorker:
             if self.diag_log_path is not None:
                 log_path = Path(self.diag_log_path)
             else:
-                from config.settings import PROJECT_ROOT
+                from brain.legacy.config.settings import PROJECT_ROOT
                 log_path = Path(PROJECT_ROOT) / "memory" / "saarthi_diagnostics.log"
             log_path.parent.mkdir(parents=True, exist_ok=True)
             handler = logging.handlers.RotatingFileHandler(
