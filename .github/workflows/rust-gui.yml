@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'gui/**'
+      - 'body/**'
       - '.github/workflows/rust-gui.yml'
   push:
     branches: [main]
@@ -14,11 +15,14 @@ permissions:
 jobs:
   windows-build:
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: gui
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test
-      - run: cargo build --release
+      - name: Test Rust Body
+        run: cargo test --manifest-path body/Cargo.toml
+      - name: Build Rust Body
+        run: cargo build --manifest-path body/Cargo.toml
+      - name: Test Slint GUI
+        run: cargo test --manifest-path gui/Cargo.toml
+      - name: Build Slint GUI
+        run: cargo build --release --manifest-path gui/Cargo.toml
