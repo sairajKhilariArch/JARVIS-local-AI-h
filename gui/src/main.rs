@@ -125,7 +125,7 @@ fn main()->Result<(),slint::PlatformError>{
     let weak=ui.as_weak();let w=workspace.clone();
     let turn=Arc::new(Mutex::new(turn::Turn::default()));
     std::thread::spawn(move||{while let Ok(event)=events.recv(){
-        let settings_commands=settings_commands.clone();let weak=weak.clone();let w=w.clone();let turn=turn.clone();let state=session.clone();let pending=pending.clone();let activity=activity.clone();let generation=generation.clone();let retry=retry.clone();let accepted=accepted.clone();
+        let settings_commands=settings_commands.clone();let settings_commands=settings_commands.clone();let weak=weak.clone();let w=w.clone();let turn=turn.clone();let state=session.clone();let pending=pending.clone();let activity=activity.clone();let generation=generation.clone();let retry=retry.clone();let accepted=accepted.clone();
         if slint::invoke_from_event_loop(move||{if let Some(ui)=weak.upgrade(){
             let event=match event{Event::Starting(id)=>{*generation.lock().unwrap_or_else(|p|p.into_inner())=id;return;},Event::Scoped(id,event)=>{if !bridge::current_generation(*generation.lock().unwrap_or_else(|p|p.into_inner()),id){return;}*event},other=>other};
             match event{
