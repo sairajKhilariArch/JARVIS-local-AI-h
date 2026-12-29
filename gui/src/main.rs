@@ -10,7 +10,12 @@ fn main() -> Result<(), slint::PlatformError> {
     let (commands, events) = bridge::start();
     let connect = commands.clone();
     ui.on_connect(move || { let _ = connect.send(Command::Connect); });
+    let send_ui = ui.as_weak();
     ui.on_send(move |text| {
+        if let Some(ui) = send_ui.upgrade() {
+            let old = ui.get_transcript();
+            ui.set_transcript(format!("{old}\\nYOU: {text}\\n").into());
+        }
         let _ = commands.send(Command::Text(text.to_string()));
     });
     let weak = ui.as_weak();
