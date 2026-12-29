@@ -81,7 +81,7 @@ def main(assistant=None, commands=None):
                 continue
             if kind == "get_settings":
                 from config.settings import Settings
-                emit("settings", speech_language=Settings.SPEECH_DEFAULT_LANGUAGE,
+                emit("settings", supported_languages=["en", "hi", "mr"], speech_language=Settings.SPEECH_DEFAULT_LANGUAGE,
                      input_device=Settings.VOICE_INPUT_DEVICE)
                 continue
             if kind == "set_speech_language":
