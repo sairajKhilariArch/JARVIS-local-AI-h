@@ -67,6 +67,12 @@ class BridgeTests(unittest.TestCase):
                 path.write_text("invalid", encoding="utf-8")
                 self.assertEqual(bridge.restore_audio_settings(sd), (None, None))
 
+    def test_low_confidence_voice_text_is_rejected(self):
+        self.assertEqual(bridge.voice_text({"text": "noise", "confidence": "low"}), "")
+        self.assertEqual(bridge.voice_text({"text": "noise", "low_confidence": True}), "")
+        self.assertEqual(bridge.voice_text({"text": "hello", "confidence": "high"}), "hello")
+        self.assertEqual(bridge.voice_text({"text": "namaste"}), "namaste")
+
     def test_speech_language_modes_roundtrip(self):
         from config.settings import Settings
         events = []
