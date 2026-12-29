@@ -132,6 +132,7 @@ def main(assistant=None, commands=None):
                     except Exception as exc:
                         emit("error", text=str(exc))
                     finally:
+                        emit("voice_done", operation="speech")
                         executor_lock.release()
                 worker = threading.Thread(target=speak_text, daemon=True)
                 worker.start()
@@ -178,6 +179,7 @@ def main(assistant=None, commands=None):
                         if not stop.is_set():
                             emit("error", text=str(exc))
                     finally:
+                        emit("voice_done", operation="microphone")
                         executor_lock.release()
                 worker = threading.Thread(target=listen, daemon=True)
                 worker.start()
