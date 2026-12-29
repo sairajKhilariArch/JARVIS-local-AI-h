@@ -179,3 +179,19 @@ mod recovery_tests {
         assert_eq!(load_at(&p).unwrap(),Some(w));assert_eq!(read_valid(&backup(&p)).unwrap(),old);let _=fs::remove_dir_all(p.parent().unwrap());
     }
 }
+
+#[cfg(test)]
+mod export_regression {
+    use super::*;
+    #[test]
+    fn exports_only_selected_conversation_in_message_order() {
+        let mut w = Workspace::default();
+        w.append("YOU", "first".into());
+        w.new_chat();
+        w.append("YOU", "second".into());
+        w.append("JARVIS", "reply".into());
+        let text = w.export_selected();
+        assert!(!text.contains("first"));
+        assert!(text.find("second").unwrap() < text.find("reply").unwrap());
+    }
+}
