@@ -45,16 +45,17 @@ fn main()->Result<(),slint::PlatformError>{
     let weak=ui.as_weak();let w=workspace.clone();
     ui.on_rename_chat(move|title|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && !title.trim().is_empty(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());let i=w.selected;w.chats[i].title=workspace::title_from_text(&title,80);persist(&ui,&w);refresh(&ui,&w);}}});
     let weak=ui.as_weak();let w=workspace.clone();
-    std::thread::spawn(move||{let mut turn=turn::Turn::default();while let Ok(event)=events.recv(){
-        let weak=weak.clone();let w=w.clone();
+    let turn=Arc::new(Mutex::new(turn::Turn::default()));
+    std::thread::spawn(move||{while let Ok(event)=events.recv(){
+        let weak=weak.clone();let w=w.clone();let turn=turn.clone();
         if slint::invoke_from_event_loop(move||{if let Some(ui)=weak.upgrade(){
             match event{
                 Event::Status(t)=>ui.set_status(t.into()),
                 Event::Accepted(t)=>{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.append("YOU",t);persist(&ui,&w);refresh(&ui,&w);},
                 Event::Rejected(t,r)=>{ui.set_locked(false);if ui.get_prompt().is_empty(){ui.set_prompt(t.into());}ui.set_status(r.into());},
-                Event::Delta(t)=>{turn.delta(&t);ui.set_streaming_text(turn.preview().into());},
-                Event::Reply(t)=>{turn.reply(&t);ui.set_streaming_text(turn.preview().into());},
-                Event::Done=>{if let Some(t)=turn.finish(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.append("JARVIS",t);persist(&ui,&w);refresh(&ui,&w);}ui.set_streaming_text("".into());ui.set_locked(false);},
+                Event::Delta(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.delta(&t);ui.set_streaming_text(turn.preview().into());},
+                Event::Reply(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.reply(&t);ui.set_streaming_text(turn.preview().into());},
+                Event::Done=>{let completed=turn.lock().unwrap_or_else(|p|p.into_inner()).finish();if let Some(t)=completed{let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.append("JARVIS",t);persist(&ui,&w);refresh(&ui,&w);}ui.set_streaming_text("".into());ui.set_locked(false);},
             }
         }}).is_err(){break;}
     }});
