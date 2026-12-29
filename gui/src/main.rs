@@ -1,56 +1,50 @@
 mod bridge;
 mod history;
+mod workspace;
 
 use bridge::{Command, Event};
-use slint::{ComponentHandle, Model, ModelRc, VecModel};
-
+use slint::{ComponentHandle, ModelRc, VecModel};
+use std::{cell::RefCell, rc::Rc};
+use workspace::Workspace;
 slint::include_modules!();
 
-fn append_message(ui: &MainWindow, role: &str, content: String) {
-    let old = ui.get_messages();
-    let mut messages: Vec<ChatMessage> = (0..old.row_count()).filter_map(|i| old.row_data(i)).collect();
-    messages.push(ChatMessage { role: role.into(), content: content.into() });
-    let stored: Vec<history::Message> = messages.iter().map(|m| history::Message { role: m.role.to_string(), content: m.content.to_string() }).collect();
-    if let Err(e) = history::save(&stored) { ui.set_status(format!("History save failed: {e}").into()); }
-    ui.set_messages(ModelRc::new(VecModel::from(messages)));
+fn refresh(ui:&MainWindow,w:&Workspace){
+    let chat=&w.chats[w.selected];
+    ui.set_messages(ModelRc::new(VecModel::from(chat.messages.iter().map(|m|ChatMessage{role:m.role.clone().into(),content:m.content.clone().into()}).collect::<Vec<_>>())));
+    ui.set_chat_titles(ModelRc::new(VecModel::from(w.chats.iter().map(|c|slint::SharedString::from(c.title.clone())).collect::<Vec<_>>())));
+    ui.set_chat_index(w.selected as i32);
 }
-
-fn main() -> Result<(), slint::PlatformError> {
-    let ui = MainWindow::new()?;
-    let messages = VecModel::from(match history::load() {
-        Ok(messages) => messages.into_iter().map(|m| ChatMessage { role: m.role.into(), content: m.content.into() }).collect::<Vec<_>>(),
-        Err(e) => { ui.set_status(format!("History load failed: {e}").into()); Vec::new() }
+fn persist(ui:&MainWindow,w:&Workspace){if let Err(e)=workspace::save(w){ui.set_status(format!("Workspace save failed: {e}").into());}}
+fn main()->Result<(),slint::PlatformError>{
+    let ui=MainWindow::new()?;
+    let workspace=Rc::new(RefCell::new(match workspace::load(){Ok(w)=>w,Err(e)=>{ui.set_status(format!("Workspace load failed: {e}").into());Workspace::default()}}));
+    refresh(&ui,&workspace.borrow());
+    let (commands,events)=bridge::start();
+    let connect=commands.clone();ui.on_connect(move||{let _=connect.send(Command::Connect);});
+    let weak=ui.as_weak();let send=commands.clone();
+    ui.on_send(move|text|{
+        if !text.trim().is_empty(){if send.send(Command::Text(text.to_string())).is_ok(){if let Some(ui)=weak.upgrade(){ui.set_locked(true);}}}
     });
-    ui.set_messages(ModelRc::new(messages));
-    let (commands, events) = bridge::start();
-    let connect = commands.clone();
-    ui.on_connect(move || { let _ = connect.send(Command::Connect); });
-    ui.on_send(move |text| {
-        let text = text.to_string();
-        if !text.trim().is_empty() { let _ = commands.send(Command::Text(text)); }
-    });
-    let weak = ui.as_weak();
-    std::thread::spawn(move || {
-        while let Ok(event) = events.recv() {
-            let weak = weak.clone();
-            if slint::invoke_from_event_loop(move || {
-                if let Some(ui) = weak.upgrade() {
-                    match event {
-                        Event::Status(text) => ui.set_status(text.into()),
-                        Event::Accepted(text) => {
-                            append_message(&ui, "YOU", text);
-                        }
-                        Event::Rejected(text, reason) => {
-                            if ui.get_prompt().is_empty() { ui.set_prompt(text.into()); }
-                            ui.set_status(reason.into());
-                        }
-                        Event::Reply(text) => {
-                            append_message(&ui, "JARVIS", text);
-                        }
-                    }
-                }
-            }).is_err() { break; }
-        }
+    let weak=ui.as_weak();let w=workspace.clone();
+    ui.on_new_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.borrow_mut();w.new_chat();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt("".into());}}});
+    let weak=ui.as_weak();let w=workspace.clone();
+    ui.on_select_chat(move|i|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && i>=0{let mut w=w.borrow_mut();w.select(i as usize);persist(&ui,&w);refresh(&ui,&w);ui.set_prompt("".into());}}});
+    let weak=ui.as_weak();let w=workspace.clone();
+    ui.on_delete_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.borrow_mut();w.delete();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt("".into());}}});
+    let weak=ui.as_weak();let w=workspace.clone();
+    ui.on_rename_chat(move|title|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && !title.trim().is_empty(){let mut w=w.borrow_mut();let i=w.selected;w.chats[i].title=title.trim().chars().take(80).collect();persist(&ui,&w);refresh(&ui,&w);}}});
+    let weak=ui.as_weak();let w=workspace.clone();
+    std::thread::spawn(move||while let Ok(event)=events.recv(){
+        let weak=weak.clone();let w=w.clone();
+        if slint::invoke_from_event_loop(move||{if let Some(ui)=weak.upgrade(){
+            match event{
+                Event::Status(t)=>ui.set_status(t.into()),
+                Event::Accepted(t)=>{let mut w=w.borrow_mut();w.append("YOU",t);persist(&ui,&w);refresh(&ui,&w);},
+                Event::Rejected(t,r)=>{ui.set_locked(false);if ui.get_prompt().is_empty(){ui.set_prompt(t.into());}ui.set_status(r.into());},
+                Event::Reply(t)=>{let mut w=w.borrow_mut();w.append("JARVIS",t);persist(&ui,&w);refresh(&ui,&w);},
+                Event::Done=>ui.set_locked(false),
+            }
+        }}).is_err(){break;}
     });
     ui.run()
 }
