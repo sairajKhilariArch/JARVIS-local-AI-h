@@ -76,7 +76,11 @@ fn main() {
 
     if let Some(error) = start_error {
         eprintln!("body: brain is down: {error}");
-        if gui_mode { gui_event("error", &format!("Brain unavailable: {error}")); }
+        if gui_mode {
+            gui_event("error", &format!("Brain unavailable: {error}"));
+            supervisor.stop();
+            return;
+        }
     } else {
         if gui_mode { gui_event("ready", "Body connected — preview"); } else { println!("JARVIS body ready. Type messages and send via IPC."); }
     }
@@ -171,7 +175,11 @@ fn run_body_loop(
         let now = Instant::now();
 
         if supervisor.child_exited() {
-            if gui_mode { gui_event("status", "Brain exited; attempting local restart"); }
+            if gui_mode {
+                gui_event("error", "Brain exited; reconnect Body to start a new session");
+                supervisor.stop();
+                return;
+            }
             if supervisor.restart().is_ok() {
                 last_pong = Instant::now();
             }
@@ -185,7 +193,11 @@ fn run_body_loop(
 
             if now.duration_since(last_pong) >= heartbeat * (miss_limit as u32) {
                 eprintln!("brain heartbeat missed; restarting");
-                if gui_mode { gui_event("status", "Brain heartbeat missed; attempting local restart"); }
+                if gui_mode {
+                    gui_event("error", "Brain heartbeat missed; reconnect Body to start a new session");
+                    supervisor.stop();
+                    return;
+                }
                 if supervisor.restart().is_ok() {
                     last_pong = Instant::now();
                 }
