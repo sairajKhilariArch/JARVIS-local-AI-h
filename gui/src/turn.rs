@@ -31,5 +31,6 @@ impl Turn {
     #[test] fn finishing_twice_is_empty(){let mut t=Turn::default();t.delta("one");assert_eq!(t.finish().as_deref(),Some("one"));assert!(t.finish().is_none());}
     #[test] fn unicode_stream_roundtrip(){let mut t=Turn::default();t.delta("नमस्ते");t.delta(" 👋");assert_eq!(t.finish().as_deref(),Some("नमस्ते 👋"));}
     #[test] fn replacement_overwrites_pending_only(){let mut t=Turn::default();t.reply("first");t.delta("wrong");t.replace("right");assert_eq!(t.finish().as_deref(),Some("first\nright"));}
+    #[test] fn empty_replacement_clears_pending(){let mut t=Turn::default();t.delta("old");t.replace("");assert!(t.finish().is_none());}
     #[test] fn whitespace_only_turn_is_empty(){let mut t=Turn::default();t.delta(" \n ");assert!(t.finish().is_none());}
 }
