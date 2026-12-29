@@ -46,7 +46,7 @@ fn reader<R: std::io::Read, W: Write>(
         let line = match line { Ok(line) => line, Err(e) => { scoped(&tx,generation,Event::Status(format!("Read error: {e}"))); break; } };
         if line.trim().is_empty() { continue; }
         let value: Value = match serde_json::from_str(&line) {
-            Ok(v) => v, Err(_) => { scoped(&tx,generation,Event::Status("Invalid backend protocol message".into())); continue; }
+            Ok(v) if v.is_object() && v.get("type").and_then(Value::as_str).is_some_and(|t| !t.is_empty()) => v, _ => { scoped(&tx,generation,Event::Status("Invalid backend protocol message".into())); continue; }
         };
         // Serialize backend events with submission acknowledgement.
         let _guard = match writer.lock() { Ok(g) => g, Err(_) => break };
@@ -209,6 +209,15 @@ mod tests {
         assert!(!busy.load(Ordering::SeqCst));
     }
 
+    #[test]
+    fn malformed_protocol_values_do_not_block_handshake() {
+        let data = concat!("[]\n", "null\n", r#"{"type":""}"#, "\n", r#"{"type":"ready","protocol_version":1}"#);
+        let (tx,rx)=mpsc::channel();
+        reader(data.as_bytes(),Arc::new(Mutex::new(Vec::<u8>::new())),tx,Arc::new(AtomicBool::new(false)),Arc::new(AtomicBool::new(false)),10);
+        let events:Vec<_>=rx.try_iter().collect();
+        assert_eq!(events.iter().filter(|e| matches!(e,Event::Scoped(_,inner) if matches!(inner.as_ref(),Event::Status(s) if s=="Invalid backend protocol message"))).count(),3);
+        assert!(events.iter().any(|e| matches!(e,Event::Scoped(_,inner) if matches!(inner.as_ref(),Event::Ready))));
+    }
     #[test]
     fn prehandshake_reply_is_ignored() {
         let data = concat!(r#"{"type":"speak","text":"stale"}"#, "\n", r#"{"type":"ready","protocol_version":1}"#, "\n", r#"{"type":"speak","text":"valid"}"#);
