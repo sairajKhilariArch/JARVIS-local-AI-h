@@ -55,7 +55,7 @@ class NativeScreen:
 
     def prepare_action(self, action, args):
         import secrets
-        if action not in {"website", "app_open", "browser_open", "window_focus", "window_minimize", "window_maximize", "window_restore", "mouse_move", "mouse_click", "keyboard_type", "file_list", "file_copy", "file_move", "file_rename"}:
+        if action not in {"website", "app_open", "browser_open", "window_focus", "window_minimize", "window_maximize", "window_restore", "mouse_move", "mouse_click", "mouse_drag", "mouse_scroll", "mouse_double", "keyboard_type", "keyboard_shortcut", "file_delete", "file_list", "file_copy", "file_move", "file_rename"}:
             raise ValueError("Unsupported computer action")
         if not isinstance(args, dict) or any(not isinstance(v, (str, int)) or isinstance(v, bool) for v in args.values()):
             raise ValueError("Invalid action arguments")
@@ -101,7 +101,18 @@ class NativeScreen:
             from legacy.computer_control.mouse import MouseControl
             mouse = MouseControl()
             if action == "mouse_move": return {"result": str(mouse.move(args["x"], args["y"]))}
+            if action == "mouse_drag": return {"result": str(mouse.drag(args["x"], args["y"], button=args.get("button", "left")))}
+            if action == "mouse_scroll": return {"result": str(mouse.scroll(args["amount"]))}
+            if action == "mouse_double": return {"result": str(mouse.double_click(button=args.get("button", "left")))}
             return {"result": str(mouse.click(button=args.get("button", "left")))}
+        if action == "file_delete":
+            raise ValueError("Deletion disabled: no safe delete backend configured")
+        if action == "keyboard_shortcut":
+            from legacy.computer_control.keyboard import KeyboardControl
+            keys = args["keys"].split("+")
+            keyboard = KeyboardControl()
+            if keyboard.needs_confirmation(keys): raise ValueError("Restricted shortcut")
+            return {"result": str(keyboard.hotkey(keys))}
         if action == "keyboard_type":
             from legacy.computer_control.keyboard import KeyboardControl
             value = KeyboardControl().type_text(args["text"])
