@@ -17,6 +17,7 @@ and the normal assistant answer runs as before.
 
 import json
 import time
+from secrets import token_urlsafe
 
 from brain.legacy.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
 from brain.legacy.config.settings import Settings
@@ -170,6 +171,7 @@ class ToolPipeline:
 
         # A destructive call that waits for "confirm".
         self.pending = None
+        self.confirmation_listener = None
         # The last structured execution result for this pipeline.
         self.last_execution = None
         self.current_turn_id = ""
@@ -234,6 +236,7 @@ class ToolPipeline:
                 # An old confirmation must not authorize a new request.
                 self.last_execution = self._cancelled_execution(self.pending)
                 self.pending = None
+                self._notify_confirmation(None)
             else:
                 return self._confirmation(text)
 
@@ -283,6 +286,7 @@ class ToolPipeline:
 
             if result.needs_confirmation:
                 self.pending = {
+                    "native_token": token_urlsafe(24),
                     "request": request,
                     "message": message,
                     "history": history,
@@ -290,6 +294,7 @@ class ToolPipeline:
                     "at": time.monotonic(),
                 }
 
+                self._notify_confirmation(self.pending)
                 return result.message
 
             if not result.ok:
@@ -311,9 +316,25 @@ class ToolPipeline:
 
         return LIMIT_REPLY.format(steps=self.max_steps, message=last)
 
+    def _notify_confirmation(self, pending):
+        if callable(self.confirmation_listener):
+            try:
+                self.confirmation_listener(pending)
+            except Exception:
+                pass  # UI failure never authorizes a tool
+
+    def resolve_native(self, token, approved):
+        if not isinstance(token, str) or not isinstance(approved, bool):
+            raise ValueError("Invalid approval")
+        pending = self.pending
+        if pending is None or self._pending_expired() or pending.get("native_token") != token:
+            raise ValueError("Unknown or expired approval")
+        return self._confirmation("confirm" if approved else "cancel")
+
     def _confirmation(self, message):
         pending = self.pending
         self.pending = None
+        self._notify_confirmation(None)
 
         normalized = " ".join(
             "".join(

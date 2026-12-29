@@ -35,11 +35,19 @@ def main(assistant=None, commands=None):
         if hasattr(sys.stdin, "reconfigure"):
             sys.stdin.reconfigure(encoding="utf-8", errors="strict")
         commands = sys.stdin
+    pipeline = getattr(assistant, "tool_system", None)
+    if pipeline is not None and hasattr(pipeline, "confirmation_listener"):
+        def approval_changed(pending):
+            if pending is None:
+                emit("approval_cleared")
+            else:
+                emit("approval_requested", token=pending["native_token"], tool=pending["request"].name, message=str(pending["request"].arguments))
+        pipeline.confirmation_listener = approval_changed
     executor_lock = threading.Lock()
     stop = threading.Event()
     finish_recording = threading.Event()
     operation = None  # owned by the command loop; only the matching worker uses it
-    def run(text, auto_speak=False):
+    def run(text, auto_speak=False, approval=None):
         failed = False
         try:
             previous = ""
@@ -54,7 +62,10 @@ def main(assistant=None, commands=None):
                     else:
                         emit("text_replace", text=full)
                     previous = full
-            result = assistant.ask(text, on_chunk=chunk, should_stop=stop.is_set)
+            if approval is not None:
+                result = pipeline.resolve_native(*approval)
+            else:
+                result = assistant.ask(text, on_chunk=chunk, should_stop=stop.is_set)
             if not stop.is_set():
                 reply = str(result) if result and str(result).strip() else previous
                 emit("speak", text=reply)
@@ -197,6 +208,14 @@ def main(assistant=None, commands=None):
                 worker = threading.Thread(target=listen, daemon=True)
                 worker.start()
                 continue
+            approval = None
+            if kind == "resolve_approval":
+                if pipeline is None or not hasattr(pipeline, "resolve_native") or not isinstance(command.get("token"), str) or not isinstance(command.get("approved"), bool):
+                    emit("error", text="Invalid approval")
+                    continue
+                approval = (command["token"], command["approved"])
+                kind = "user_text"
+                command = {"text": "Approval decision"}
             if kind != "user_text":
                 emit("error", text="Unsupported command")
                 continue
@@ -216,7 +235,7 @@ def main(assistant=None, commands=None):
                 raise ValueError("auto_speak must be boolean")
             operation = "text"
             stop.clear()
-            worker = threading.Thread(target=run, args=(text, auto_speak), daemon=True)
+            worker = threading.Thread(target=run, args=(text, auto_speak, approval), daemon=True)
             worker.start()
         except (ValueError, TypeError) as exc:
             emit("error", text=str(exc))
