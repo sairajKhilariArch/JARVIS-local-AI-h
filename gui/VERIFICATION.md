@@ -90,3 +90,11 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Set JARVIS_GUI_BODY to an explicit executable and confirm it takes precedence.
 - Close GUI during a request; verify Body receives shutdown or is terminated after timeout, and no child remains.
 - Verify worker panic is reported without replacing the GUI result. Runtime verification remains required.
+
+## Brain failure lifecycle
+
+- Start GUI with invalid Brain configuration; Body must emit an error and exit, GUI must become disconnected, and Connect must become available.
+- Connect successfully, terminate Brain while idle, and verify the current Body exits instead of silently restarting behind a Ready GUI.
+- Repeat during a request; verify incomplete response is discarded and pending input restored.
+- Simulate heartbeat loss and verify the same disconnect/reconnect path.
+- Console mode retains its existing automatic Brain restart behavior. GUI mode requires explicit reconnect.
