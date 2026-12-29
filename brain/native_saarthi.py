@@ -64,7 +64,7 @@ class NativeSaarthi:
                 if kind == "activate":
                     return client.activate_project(proposal[1], confirmation=proposal[2].confirm(True)).to_dict()
                 if kind == "submit":
-                    return client.submit_development_task(proposal[1], proposal[2].task_description, confirmation=proposal[2].confirm(True)).to_dict()
+                    return client.submit_development_task(proposal[1], proposal[2].description, confirmation=proposal[2].confirm(True)).to_dict()
                 return client.cancel_run(proposal[1], confirmation=proposal[2].confirm(True)).to_dict()
             if action == "reject":
                 self.pending.clear()
@@ -73,6 +73,12 @@ class NativeSaarthi:
             if action == "projects": return client.list_projects().to_dict()
             if action == "runs": return client.list_recent_runs().to_dict()
             if action == "run": return client.get_run(payload["id"]).to_dict()
+            if action == "progress":
+                detail = client.get_run(payload["id"]).to_dict()
+                return {"progress": detail}
+            if action == "result":
+                detail = client.get_run(payload["id"]).to_dict()
+                return {"result": detail}
             if action in ("create", "activate", "submit", "cancel"):
                 return {"confirmation": self.prepare(action, payload)}
             raise ValueError("Unsupported operation")
