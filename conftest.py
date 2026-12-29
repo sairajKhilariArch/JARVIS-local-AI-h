@@ -1,16 +1,17 @@
 """Make the project and the legacy app importable in tests.
 
 The old code uses flat imports such as ``app.ui.qt_window`` and
-``computer_control.files``. It lives in brain/legacy/, so that folder must
-be on sys.path for its tests to run.
+``computer_control.files``. It lives in brain/legacy/, and part of it uses
+``brain.legacy.*``. brain.legacy_bootstrap maps both styles to one module.
 """
 
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-LEGACY = ROOT / "brain" / "legacy"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-for path in (str(LEGACY), str(ROOT)):
-    if path not in sys.path:
-        sys.path.insert(0, path)
+from brain.legacy_bootstrap import install  # noqa: E402
+
+install()

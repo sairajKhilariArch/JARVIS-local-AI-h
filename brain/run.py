@@ -12,11 +12,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LEGACY = ROOT / "brain" / "legacy"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-for path in (str(LEGACY), str(ROOT)):
-    if path not in sys.path:
-        sys.path.insert(0, path)
+from brain.legacy_bootstrap import install  # noqa: E402
+
+install()
 
 from app.main import main  # noqa: E402
 
