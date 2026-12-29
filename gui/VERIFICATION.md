@@ -49,4 +49,15 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Click Copy and paste into an editor; verify the original Markdown is copied exactly.
 - Restart and verify the original Markdown persists. Test Unicode, long messages, and clipboard failure.
 - Send a multiline first message and verify the chat title is one line.
-- The presentation is plain text, not syntax-highlighted rich Markdown. Streaming and auto-scroll are not implemented.
+- The presentation is plain text, not syntax-highlighted rich Markdown. The streaming display infrastructure is present; genuine model token streaming and automatic scroll behavior still require end-to-end verification.
+
+## Streaming turn and shutdown verification
+
+- Run GUI and Body builds on Windows and inspect both workflow results before merging.
+- Verify multiple speech segments survive a later streamed reply without duplication.
+- Verify whitespace, Hindi, Marathi and emoji chunks remain intact.
+- Confirm partial output is persisted only when a turn completes.
+- Close the GUI while a request is pending and verify Body and Brain processes terminate.
+- Stop the local model server and verify a visible startup or planner error.
+- Restart after a completed turn and verify the transcript persists.
+- The preview still denies tools; do not treat this as feature parity with the Python interface.
