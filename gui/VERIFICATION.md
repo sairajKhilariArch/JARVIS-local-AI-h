@@ -81,3 +81,12 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Verify keyboard activation and focus visibility; custom button keyboard support remains a release gate.
 - Verify dark background, cyan accents and readable muted text on Windows.
 - Run cargo test and release build before merging.
+
+## Reactor orb
+
+- Verify offline, idle, thinking, listening, speaking and error appearances.
+- Verify the 33ms animation timer stops in offline and reduce-motion modes.
+- Verify reduced motion produces a static indicator.
+- Verify lifecycle events do not leave the orb stale after disconnect.
+- Voice amplitude is not connected in this increment; speaking uses the default level.
+- Motion preference is session-only until settings persistence is extended.
