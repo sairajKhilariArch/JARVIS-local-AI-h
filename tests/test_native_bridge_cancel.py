@@ -94,6 +94,13 @@ class BridgeTests(unittest.TestCase):
         events = self.run_turn(StreamOnly())
         self.assertIn(("speak", {"text":"hello"}), events)
 
+    def test_empty_final_uses_streamed_answer(self):
+        class StreamOnly:
+            def ask(self, text, on_chunk, should_stop):
+                on_chunk("hello")
+                return ""
+        self.assertIn(("speak", {"text":"hello"}), self.run_turn(StreamOnly()))
+
     def test_idle_cancel_does_not_report_cancelling(self):
         events = []
         with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
