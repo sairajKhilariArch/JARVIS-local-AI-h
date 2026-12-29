@@ -51,6 +51,27 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(languages, ["auto", "hi", "auto"])
         self.assertIn(("error", {"text":"Unsupported speech language"}), events)
 
+    def test_memory_snapshot_is_explicit_and_read_only(self):
+        class Memory:
+            def __init__(self):
+                self.reads = 0
+            def list_all(self):
+                self.reads += 1
+                return "local fact"
+        assistant = Assistant()
+        assistant.memory = Memory()
+        events = []
+        with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
+            bridge.main(assistant, [json.dumps({"type":"get_memory"})])
+        self.assertEqual(assistant.memory.reads, 1)
+        self.assertIn(("memory_snapshot", {"text":"local fact"}), events)
+
+    def test_memory_unavailable_is_reported(self):
+        events = []
+        with patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
+            bridge.main(Assistant(), [json.dumps({"type":"get_memory"})])
+        self.assertIn(("memory_snapshot", {"text":"Persistent memory is disabled or unavailable."}), events)
+
     def test_normal_completion_is_not_cancelled(self):
         class CompletingAssistant:
             def ask(self, text, on_chunk, should_stop):
