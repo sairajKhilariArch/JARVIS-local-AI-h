@@ -263,7 +263,7 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 spacing: 8px;
                                 HorizontalLayout {
-                                    HudButton { text: "Speak draft"; clicked => { root.voice-output(root.prompt); } }
+                                    HudButton { text: "Speak draft"; enabled: root.ready && !root.locked && root.voice-state == "idle" && root.prompt != ""; clicked => { root.voice-output(root.prompt); } }
                                     HudButton { text: root.voice-state == "idle" ? "Mic" : "Mic busy"; enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.voice-input(); } }
                                     HudButton { text: "Stop mic"; enabled: root.voice-state == "listening"; clicked => { root.microphone-finish(); } }
                                     HudButton { text: "Cancel mic"; enabled: root.voice-state == "listening" || root.voice-state == "transcribing"; clicked => { root.microphone-cancel(); } }
@@ -271,7 +271,7 @@ export component MainWindow inherits Window {
                                 TextEdit { text <=> root.prompt; enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; edited => { root.edit-draft(root.prompt); } }
                                 HudButton {
                                     text: root.busy ? "Cancel" : root.locked ? "Working…" : "Send"; accessible-label: "Send message";
-                                    enabled: root.busy || (root.ready && !root.locked && root.prompt != "" && root.prompt != " ");
+                                    enabled: root.busy || (root.ready && !root.locked && root.voice-state == "idle" && root.prompt != "" && root.prompt != " ");
                                     clicked => { if root.busy { root.cancel(); } else { root.send(root.prompt); } }
                                 }
                             }
