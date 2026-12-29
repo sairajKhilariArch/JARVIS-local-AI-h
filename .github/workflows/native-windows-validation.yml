@@ -5,6 +5,7 @@ on:
       - 'gui/**'
       - 'brain/**'
       - 'tests/test_native_bridge_cancel.py'
+      - 'tests/test_native_saarthi_probe.py'
       - '.github/workflows/native-windows-validation.yml'
   workflow_dispatch:
 permissions:
