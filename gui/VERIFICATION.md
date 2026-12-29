@@ -98,3 +98,12 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Repeat during a request; verify incomplete response is discarded and pending input restored.
 - Simulate heartbeat loss and verify the same disconnect/reconnect path.
 - Console mode retains its existing automatic Brain restart behavior. GUI mode requires explicit reconnect.
+
+## Navigation and status polish
+
+- Confirm offline input and Send are disabled, Connect is enabled.
+- Connect successfully; verify header changes to Connected and chat status to Ready.
+- Send a request; verify Working/Processing labels and disabled input.
+- Confirm Copy conversation is disabled for empty history and enabled after a message.
+- Verify placeholder pages explicitly name the unavailable feature.
+- Resize window at minimum dimensions and inspect sidebar layout.
