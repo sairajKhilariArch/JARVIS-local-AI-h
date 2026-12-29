@@ -11,7 +11,7 @@ use std::{
 };
 
 pub enum Command { Connect, Text(String), Shutdown }
-pub enum Event { Ready, Disconnected, Status(String), Reply(String), Delta(String), Accepted(String), Rejected(String, String), Done }
+pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Accepted(String), Rejected(String, String), Done }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -35,37 +35,38 @@ fn spawn_body() -> Result<Child, String> {
         .current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped())
         .stderr(Stdio::inherit()).spawn().map_err(|e| e.to_string())
 }
+fn scoped(tx:&mpsc::Sender<Event>, generation:u64, event:Event){let _=tx.send(Event::Scoped(generation,Box::new(event)));}
 fn reader(
     stdout: std::process::ChildStdout, writer: Writer, tx: mpsc::Sender<Event>,
-    ready: Arc<AtomicBool>, busy: Arc<AtomicBool>,
+    ready: Arc<AtomicBool>, busy: Arc<AtomicBool>, generation:u64,
 ) {
     for line in BufReader::new(stdout).lines() {
-        let line = match line { Ok(line) => line, Err(e) => { emit(&tx, format!("Read error: {e}")); break; } };
+        let line = match line { Ok(line) => line, Err(e) => { scoped(&tx,generation,Event::Status(format!("Read error: {e}"))); break; } };
         let value: Value = match serde_json::from_str(&line) {
-            Ok(v) => v, Err(_) => { emit(&tx, "Invalid backend protocol message"); continue; }
+            Ok(v) => v, Err(_) => { scoped(&tx,generation,Event::Status("Invalid backend protocol message".into())); continue; }
         };
         // Serialize backend events with submission acknowledgement.
         let _guard = match writer.lock() { Ok(g) => g, Err(_) => break };
         match kind(&value) {
-            "ready" => { ready.store(true, Ordering::SeqCst); let _ = tx.send(Event::Ready); emit(&tx, "Body ready — text preview, tools disabled"); }
-            "status" => emit(&tx, field(&value, "text")),
-            "text_delta" => { let _ = tx.send(Event::Delta(field(&value, "text").to_owned())); }
-            "speak" => { let _ = tx.send(Event::Reply(field(&value, "text").to_owned())); }
-            "turn_done" => { busy.store(false, Ordering::SeqCst); let _ = tx.send(Event::Done); emit(&tx, "Brain ready — text preview, tools disabled"); }
-            "tool_call" => emit(&tx, "Unexpected direct tool call; ignored"),
+            "ready" => { ready.store(true, Ordering::SeqCst); scoped(&tx,generation,Event::Ready); scoped(&tx,generation,Event::Status("Body ready — text preview, tools disabled".into())); }
+            "status" => scoped(&tx,generation,Event::Status(field(&value, "text").into())),
+            "text_delta" => { scoped(&tx,generation,Event::Delta(field(&value, "text").to_owned())); }
+            "speak" => { scoped(&tx,generation,Event::Reply(field(&value, "text").to_owned())); }
+            "turn_done" => { busy.store(false, Ordering::SeqCst); scoped(&tx,generation,Event::Done); scoped(&tx,generation,Event::Status("Brain ready — text preview, tools disabled".into())); }
+            "tool_call" => scoped(&tx,generation,Event::Status("Unexpected direct tool call; ignored".into())),
             _ => {}
         }
     }
     let _guard = writer.lock().ok();
     ready.store(false, Ordering::SeqCst);
     busy.store(false, Ordering::SeqCst);
-    let _ = tx.send(Event::Disconnected);
-    emit(&tx, "Body disconnected");
+    scoped(&tx,generation,Event::Disconnected);
 }
 pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
     let (cmd_tx, cmd_rx) = mpsc::channel();
     let (event_tx, event_rx) = mpsc::channel();
     thread::spawn(move || {
+        let mut generation=0u64;
         let mut session: Option<(Child, Writer, Arc<AtomicBool>, Arc<AtomicBool>)> = None;
         while let Ok(command) = cmd_rx.recv() {
             match command {
@@ -79,6 +80,8 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                         }
                     }
                     session = None;
+                    generation=generation.saturating_add(1);
+                    let _=event_tx.send(Event::Starting(generation));
                     emit(&event_tx, "Starting Rust Body…");
                     match spawn_body() {
                         Ok(mut child) => {
@@ -89,8 +92,8 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                                     let writer = Arc::new(Mutex::new(stdin));
                                     let ready = Arc::new(AtomicBool::new(false));
                                     let busy = Arc::new(AtomicBool::new(false));
-                                    let args = (stdout, writer.clone(), event_tx.clone(), ready.clone(), busy.clone());
-                                    thread::spawn(move || reader(args.0, args.1, args.2, args.3, args.4));
+                                    let args = (stdout, writer.clone(), event_tx.clone(), ready.clone(), busy.clone(), generation);
+                                    thread::spawn(move || reader(args.0, args.1, args.2, args.3, args.4, args.5));
                                     session = Some((child, writer, ready, busy));
                                 }
                                 _ => { let _ = child.kill(); let _ = child.wait(); let _ = event_tx.send(Event::Disconnected); emit(&event_tx, "Could not open brain pipes"); }
