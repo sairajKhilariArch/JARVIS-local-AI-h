@@ -69,7 +69,7 @@ class BridgeTests(unittest.TestCase):
     def test_settings_reports_both_audio_devices(self):
         from config.settings import Settings
         events = []
-        with patch.object(Settings, "VOICE_INPUT_DEVICE", 2), patch.object(Settings, "VOICE_OUTPUT_DEVICE", 5), patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
+        with patch.object(Settings, "VOICE_INPUT_DEVICE", 2), patch.object(Settings, "VOICE_OUTPUT_DEVICE", 5), patch.object(bridge, "restore_audio_settings", return_value=(2, 5)), patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
             bridge.main(Assistant(), [json.dumps({"type": "get_settings"})])
         settings = next(fields for kind, fields in events if kind == "settings")
         self.assertEqual(settings["input_device"], 2)

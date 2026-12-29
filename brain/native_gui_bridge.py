@@ -49,6 +49,26 @@ def save_audio_settings(input_device, output_device):
     finally:
         temporary.unlink(missing_ok=True)
 
+def restore_audio_settings(sd):
+    try:
+        data = json.loads(audio_settings_path().read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or data.get("version") != 1:
+            raise ValueError("Invalid audio settings")
+        selected = []
+        for key, check in (("input_device", sd.check_input_settings), ("output_device", sd.check_output_settings)):
+            value = data.get(key)
+            if value is not None and (type(value) is not int or value < 0):
+                value = None
+            if value is not None:
+                try:
+                    check(device=value, channels=1)
+                except Exception:
+                    value = None
+            selected.append(value)
+        return tuple(selected)
+    except (OSError, ValueError, TypeError):
+        return None, None
+
 def enumerate_audio_devices(sd):
     """Return JSON-safe PortAudio device descriptors."""
     devices = []
@@ -160,6 +180,11 @@ def main(assistant=None, commands=None):
                 continue
             if kind == "get_settings":
                 from config.settings import Settings
+                try:
+                    import sounddevice as sd
+                    Settings.VOICE_INPUT_DEVICE, Settings.VOICE_OUTPUT_DEVICE = restore_audio_settings(sd)
+                except Exception:
+                    Settings.VOICE_INPUT_DEVICE = Settings.VOICE_OUTPUT_DEVICE = None
                 emit("settings", supported_languages=["en", "hi", "mr"], speech_language=("auto" if Settings.SPEECH_AUTO_DETECT else Settings.SPEECH_DEFAULT_LANGUAGE),
                      input_device=Settings.VOICE_INPUT_DEVICE, output_device=Settings.VOICE_OUTPUT_DEVICE)
                 continue
