@@ -143,6 +143,29 @@ bridge.main(Fake(), commands())
         self.assertEqual(events[-1], {"type": "turn_done", "cancelled": False, "failed": False})
         self.assertIn("diagnostic", proc.stderr)
 
+    def test_cancelled_worker_error_is_not_reported(self):
+        class CancelError(Assistant):
+            def ask(self, text, on_chunk, should_stop):
+                self.started.set()
+                while not should_stop():
+                    self.finished.wait(.01)
+                raise RuntimeError("late failure")
+        assistant = CancelError()
+        events = []
+        done = threading.Event()
+        def emit(kind, **fields):
+            events.append((kind, fields))
+            if kind == "turn_done": done.set()
+        def commands():
+            yield json.dumps({"type":"user_text","text":"hello"})
+            if not assistant.started.wait(2): raise RuntimeError("worker timeout")
+            yield json.dumps({"type":"cancel"})
+            if not done.wait(2): raise RuntimeError("completion timeout")
+        with patch.object(bridge, "emit", side_effect=emit):
+            bridge.main(assistant, commands())
+        self.assertFalse(any(kind == "error" for kind, _ in events))
+        self.assertTrue(any(kind == "turn_done" and fields["cancelled"] for kind, fields in events))
+
     def test_active_cancel_reports_cancelled_turn(self):
         assistant = Assistant()
         events = []
