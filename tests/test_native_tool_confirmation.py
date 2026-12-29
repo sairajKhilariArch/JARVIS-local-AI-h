@@ -40,6 +40,16 @@ class BrokerTests(unittest.TestCase):
             broker.resolve("unknown", True)
         executor.execute.assert_not_called()
 
+    def test_pending_capacity_fails_closed(self):
+        executor = Mock()
+        executor.execute.return_value.needs_confirmation = True
+        broker = ConfirmationBroker(executor)
+        for i in range(128):
+            broker.request("delete", {"path": str(i)})
+        with self.assertRaises(RuntimeError):
+            broker.request("delete", {})
+        self.assertEqual(len(broker._pending), 128)
+
     def test_clear_invalidates_tokens(self):
         executor = Mock()
         executor.execute.return_value.needs_confirmation = True
