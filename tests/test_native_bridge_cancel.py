@@ -38,6 +38,19 @@ class BridgeTests(unittest.TestCase):
             bridge.main(assistant, commands())
         return events
 
+    def test_speech_language_modes_roundtrip(self):
+        from config.settings import Settings
+        events = []
+        commands = [json.dumps({"type":"get_settings"}),
+                    json.dumps({"type":"set_speech_language","language":"hi"}),
+                    json.dumps({"type":"set_speech_language","language":"auto"}),
+                    json.dumps({"type":"set_speech_language","language":"invalid"})]
+        with patch.object(Settings, "SPEECH_AUTO_DETECT", True), patch.object(Settings, "SPEECH_DEFAULT_LANGUAGE", "en"), patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
+            bridge.main(Assistant(), commands)
+        languages = [fields["speech_language"] for kind, fields in events if kind == "settings"]
+        self.assertEqual(languages, ["auto", "hi", "auto"])
+        self.assertIn(("error", {"text":"Unsupported speech language"}), events)
+
     def test_normal_completion_is_not_cancelled(self):
         class CompletingAssistant:
             def ask(self, text, on_chunk, should_stop):
