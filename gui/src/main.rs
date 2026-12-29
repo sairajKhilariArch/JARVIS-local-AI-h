@@ -17,6 +17,12 @@ fn refresh(ui:&MainWindow,w:&Workspace){
     ui.set_chat_index(w.selected as i32);
 }
 fn persist(ui:&MainWindow,w:&Workspace){if let Err(e)=workspace::save(w){ui.set_status(format!("Workspace save failed: {e}").into());}}
+fn copy_to_clipboard(ui:&MainWindow,text:String){
+    match arboard::Clipboard::new().and_then(|mut clipboard|clipboard.set_text(text)){
+        Ok(())=>ui.set_status("Copied to clipboard".into()),
+        Err(e)=>ui.set_status(format!("Clipboard failed: {e}").into()),
+    }
+}
 fn main()->Result<(),slint::PlatformError>{
     let ui=MainWindow::new()?;
     let workspace=Arc::new(Mutex::new(match workspace::load(){Ok(w)=>w,Err(e)=>{ui.set_status(format!("Workspace load failed: {e}").into());Workspace::default()}}));
@@ -24,12 +30,13 @@ fn main()->Result<(),slint::PlatformError>{
     let weak=ui.as_weak();
     ui.on_copy_text(move|text|{
         if let Some(ui)=weak.upgrade(){
-            match arboard::Clipboard::new().and_then(|mut clipboard|clipboard.set_text(text.to_string())){
-                Ok(())=>ui.set_status("Message copied".into()),
-                Err(e)=>ui.set_status(format!("Clipboard failed: {e}").into()),
-            }
+            copy_to_clipboard(&ui,text.to_string());
         }
     });
+    let weak=ui.as_weak();let w=workspace.clone();
+    ui.on_export_chat(move||{if let Some(ui)=weak.upgrade(){let w=w.lock().unwrap_or_else(|p|p.into_inner());copy_to_clipboard(&ui,w.transcript());}});
+    let weak=ui.as_weak();let w=workspace.clone();
+    ui.on_reuse_message(move|index|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && index>=0{let w=w.lock().unwrap_or_else(|p|p.into_inner());if let Some(m)=w.chats[w.selected].messages.get(index as usize){if m.role=="YOU"{ui.set_prompt(m.content.clone().into());ui.set_status("Previous prompt loaded for editing".into());}}}}});
     let (commands,events)=bridge::start();
     let connect=commands.clone();ui.on_connect(move||{let _=connect.send(Command::Connect);});
     let weak=ui.as_weak();let send=commands.clone();
