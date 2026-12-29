@@ -42,7 +42,7 @@ fn main()->Result<(),slint::PlatformError>{
     let weak=ui.as_weak();let w=workspace.clone();
     ui.on_delete_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.delete();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt("".into());}}});
     let weak=ui.as_weak();let w=workspace.clone();
-    ui.on_rename_chat(move|title|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && !title.trim().is_empty(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());let i=w.selected;w.chats[i].title=title.trim().chars().take(80).collect();persist(&ui,&w);refresh(&ui,&w);}}});
+    ui.on_rename_chat(move|title|{if let Some(ui)=weak.upgrade(){if !ui.get_locked() && !title.trim().is_empty(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());let i=w.selected;w.chats[i].title=workspace::title_from_text(&title,80);persist(&ui,&w);refresh(&ui,&w);}}});
     let weak=ui.as_weak();let w=workspace.clone();
     std::thread::spawn(move||while let Ok(event)=events.recv(){
         let weak=weak.clone();let w=w.clone();
