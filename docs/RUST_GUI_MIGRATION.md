@@ -5,12 +5,21 @@
 Add an independent Rust + Slint GUI under `gui/`. The existing Python brain,
 Rust body, desktop launcher and security mechanisms remain authoritative.
 
-## Verified starting point
+## Starting point
 
-The existing Rust body has a supervised Python child session and JSON-lines
-IPC. The repository README documents a text/voice desktop application, code
-workflow, settings, activity and optional Saarthi integration. The complete
-Qt feature inventory has not yet been audited.
+The existing Rust Body supervises the Python brain using NDJSON. The legacy
+desktop launcher starts the full Qt application. README documents chat,
+voice, tools, Code Studio, settings, activity and optional Saarthi. The full
+Qt feature inventory and the production UI adapter are still outstanding.
+
+## Current draft implementation
+
+- Separate Slint shell with sidebar and placeholder views.
+- Explicit text-only connection to the existing Python brain.
+- Worker thread for process and protocol I/O; UI updates on the event loop.
+- All tool calls denied, one text turn at a time; no automatic execution.
+- Windows CI build/test workflow, not yet confirmed passing.
+- No launcher switch and no modification to existing backend.
 
 ## Milestones
 
@@ -19,7 +28,7 @@ Qt feature inventory has not yet been audited.
 | 0 | Inventory current UI and backend contracts | Every feature mapped to source and tests |
 | 1 | Independent Slint shell | Builds and runs on Windows |
 | 2 | Reusable theme, controls and responsive layout | Keyboard and resize smoke tests |
-| 3 | Backend adapter | Tested against actual protocol without bypassing permissions |
+| 3 | Production Body adapter | Tested against actual protocol and policy |
 | 4 | Chat and history | Text and voice share existing conversation state |
 | 5 | Code Studio and Activity | Real backend results only |
 | 6 | Voice and HUD | Existing microphone ownership and state preserved |
@@ -27,15 +36,18 @@ Qt feature inventory has not yet been audited.
 | 8 | Regression and performance | Feature parity and Windows validation |
 | 9 | Documentation and release | Build, rollback and troubleshooting instructions |
 
-## Initial prototype limitations
+## Known limitations
 
-- Static status screen only; no backend connection.
-- No conversation, voice, settings, tools, Saarthi or approvals.
-- No native blur, custom window chrome or performance measurements.
-- Slint dependencies are not locked or tested in this initial draft.
+- Preview connects directly to the Python brain and is deliberately not a
+  production replacement. All tools are denied; no voice or history.
+- Navigation views other than Chat are placeholders.
+- No native blur, custom window chrome, animation or performance measurements.
+- No dependency lockfile; compilation and Windows runtime not verified here.
+- The existing desktop launcher remains the safe fallback.
 
 ## Safety and rollback
 
 Do not remove or modify the existing launcher until feature parity and
-Windows integration tests pass. Roll back by continuing to use the existing
-desktop launcher; the new crate is additive.
+Windows integration tests pass. Continue using `python brain/run.py` for the
+existing application. Do not claim a tool ran unless the authoritative
+execution layer reports its result.
