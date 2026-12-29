@@ -64,7 +64,7 @@ class NativeSaarthi:
                 if kind == "activate":
                     return client.activate_project(proposal[1], confirmation=proposal[2].confirm(True)).to_dict()
                 if kind == "submit":
-                    return client.submit_development_task(proposal[1], proposal[2].description, confirmation=proposal[2].confirm(True)).to_dict()
+                    return client.submit_development_task(proposal[1], proposal[2].task_description, confirmation=proposal[2].confirm(True)).to_dict()
                 return client.cancel_run(proposal[1], confirmation=proposal[2].confirm(True)).to_dict()
             if action == "reject":
                 self.pending.clear()
