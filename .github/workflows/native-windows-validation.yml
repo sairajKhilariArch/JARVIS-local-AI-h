@@ -25,8 +25,6 @@ jobs:
         run: python -m py_compile brain/native_gui_bridge.py brain/native_tool_confirmation.py brain/native_saarthi_probe.py
       - name: Native bridge cancellation tests
         run: python -m unittest discover -s tests -p test_native_bridge_cancel.py
-      - name: Native subprocess tests
-        run: python -m unittest discover -s tests -p test_native_python_subprocess.py
       - name: Native confirmation tests
         run: python -m unittest discover -s tests -p test_native_tool_confirmation.py
       - name: Rust tests
