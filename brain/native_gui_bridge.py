@@ -197,6 +197,8 @@ def main(assistant=None, commands=None):
                 try:
                     from managed_memory import MemoryStore
                     store = MemoryStore()
+                    if command.get("action") == "add":
+                        store.add(command.get("text"))
                     emit("memory_result", rows=store.list(command.get("query", "")))
                 except Exception:
                     emit("error", text="Managed memory unavailable")

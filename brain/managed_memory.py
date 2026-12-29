@@ -23,3 +23,14 @@ class MemoryStore:
         with self.connect() as db:
             rows = db.execute("SELECT id,text FROM memories ORDER BY id DESC LIMIT 500").fetchall()
         return [{"id": i, "text": t} for i, t in rows if query.casefold() in t.casefold()][:100]
+
+    @staticmethod
+    def validate(text):
+        if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+            raise ValueError("Memory must contain 1–2000 characters")
+        return text.strip()
+
+    def add(self, text):
+        text = self.validate(text)
+        with self.connect() as db:
+            return db.execute("INSERT INTO memories(text) VALUES (?)", (text,)).lastrowid
