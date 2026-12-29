@@ -151,9 +151,7 @@ fn run_body_loop(
             eprintln!("body: hotkey unavailable: {error}");
             None
         }
-    };
-
-    };
+    }};
 
     let heartbeat = Duration::from_secs(config.ipc.heartbeat_s.max(1));
     let miss_limit = config.ipc.heartbeat_miss_limit.max(1);
@@ -292,7 +290,7 @@ fn run_body_loop(
         }
 
         while let Ok(result) = tool_rx.try_recv() {
-            if let (Some(_call_id), Some(_ok), Some(_output), Some(_error), Some(_task_id)) = (
+            if let (Some(call_id), Some(ok), Some(output), Some(error), Some(_task_id)) = (
                 result.get("call_id").and_then(Value::as_str),
                 result.get("ok").and_then(Value::as_bool),
                 result.get("output").and_then(Value::as_str),
