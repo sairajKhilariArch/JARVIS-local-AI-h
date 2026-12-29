@@ -9,6 +9,13 @@ class ProbeTests(unittest.TestCase):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 probe(url)
 
+    def test_invalid_timeouts_fail_before_network(self):
+        for timeout in (0, -1, 31, True, "3", None):
+            with self.subTest(timeout=timeout), patch("brain.native_saarthi_probe.requests.Session") as session:
+                with self.assertRaises(ValueError):
+                    probe("https://localhost:8766", timeout=timeout)
+                session.assert_not_called()
+
     def test_rejects_redirect_style_path(self):
         with self.assertRaises(ValueError):
             probe("https://localhost:8766", "//example.com")
