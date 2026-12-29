@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub enum Command { Connect, Text(String), Cancel, Shutdown }
+pub enum Command { Connect, Text(String), Cancel, VoiceInput, VoiceOutput(String), MicrophoneFinish, MicrophoneCancel, Shutdown }
 pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), Done, Cancelled, Failed }
 type Writer = Arc<Mutex<ChildStdin>>;
 
@@ -75,6 +75,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
         let mut session: Option<(Child, Writer, Arc<AtomicBool>, Arc<AtomicBool>)> = None;
         while let Ok(command) = cmd_rx.recv() {
             match command {
+                Command::VoiceInput|Command::MicrophoneFinish|Command::MicrophoneCancel|Command::VoiceOutput(_) => { emit(&event_tx,"Voice command transport pending"); },
                 Command::Shutdown => break,
                 Command::Connect => {
                     if let Some((child, _, ready, _)) = session.as_mut() {
