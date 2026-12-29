@@ -109,6 +109,7 @@ export component MainWindow inherits Window {
     callback send(string);
     callback cancel();
     callback voice-input();
+    callback voice-output(string);
     callback microphone-finish();
     callback microphone-cancel();
     callback edit-draft(string);
@@ -261,6 +262,7 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 spacing: 8px;
                                 HorizontalLayout {
+                                    HudButton { text: "Speak draft"; clicked => { root.voice-output(root.prompt); } }
                                     HudButton { text: "Mic"; clicked => { root.voice-input(); } }
                                     HudButton { text: "Stop mic"; clicked => { root.microphone-finish(); } }
                                     HudButton { text: "Cancel mic"; clicked => { root.microphone-cancel(); } }
