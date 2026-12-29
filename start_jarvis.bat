@@ -48,7 +48,7 @@ if errorlevel 1 goto restart_required
 :build
 echo [BUILD] Building the latest local Rust HUD...
 echo First launch can take several minutes. Later launches reuse the build cache.
-cargo build --release --manifest-path "%MANIFEST%"
+call cargo build --release --manifest-path "%MANIFEST%"
 if errorlevel 1 goto build_failed
 if not exist "%JARVIS_EXE%" goto missing_exe
 
