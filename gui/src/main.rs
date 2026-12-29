@@ -37,8 +37,9 @@ fn main()->Result<(),slint::PlatformError>{
     let generation=Arc::new(Mutex::new(0u64));
     log_activity(&ui,&activity,"GUI started");
     let weak=ui.as_weak();let a=activity.clone();ui.on_clear_activity(move||{if let Some(ui)=weak.upgrade(){a.lock().unwrap_or_else(|p|p.into_inner()).clear();ui.set_activity(ModelRc::new(VecModel::from(Vec::<slint::SharedString>::new())));}});
-    match settings::load(){Ok(s)=>ui.set_compact(s.compact),Err(e)=>ui.set_status(format!("Settings load failed: {e}").into())};
-    let weak=ui.as_weak();ui.on_save_compact(move|compact|{if let Some(ui)=weak.upgrade(){if let Err(e)=settings::save(settings::Settings{compact}){ui.set_status(format!("Settings save failed: {e}").into());}}});
+    match settings::load(){Ok(s)=>{ui.set_compact(s.compact);ui.set_reduce_motion(s.reduce_motion)},Err(e)=>ui.set_status(format!("Settings load failed: {e}").into())};
+    let weak=ui.as_weak();ui.on_save_compact(move|compact|{if let Some(ui)=weak.upgrade(){if let Err(e)=settings::save(settings::Settings{compact,reduce_motion:ui.get_reduce_motion()}){ui.set_status(format!("Settings save failed: {e}").into());}}});
+    let weak=ui.as_weak();ui.on_save_motion(move|reduce_motion|{if let Some(ui)=weak.upgrade(){if let Err(e)=settings::save(settings::Settings{compact:ui.get_compact(),reduce_motion}){ui.set_status(format!("Settings save failed: {e}").into());}}});
     let weak=ui.as_weak();
     ui.on_copy_text(move|text|{
         if let Some(ui)=weak.upgrade(){
