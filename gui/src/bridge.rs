@@ -12,7 +12,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub enum Command { Connect, Text(String), Cancel, VoiceInput, VoiceOutput(String), MicrophoneFinish, MicrophoneCancel, Shutdown }
+pub enum Command { Connect, Text(String),
+    TextWithSpeech(String), Cancel, VoiceInput, VoiceOutput(String), MicrophoneFinish, MicrophoneCancel, Shutdown }
 pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), VoiceTranscript(String), VoiceDone, Done, Cancelled, Failed }
 type Writer = Arc<Mutex<ChildStdin>>;
 
@@ -125,12 +126,13 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                         }
                     }
                 }
-                Command::Text(text) => {
+                command @ (Command::Text(_) | Command::TextWithSpeech(_)) => {
+                    let (text, auto_speak) = match command { Command::Text(t) => (t,false), Command::TextWithSpeech(t) => (t,true), _ => unreachable!() };
                     if text.trim().is_empty() { let _ = event_tx.send(Event::Rejected(text, "Empty message".into())); continue; }
                     if text.len() > 200_000 { let _ = event_tx.send(Event::Rejected(text, "Message exceeds size limit".into())); continue; }
                     if let Some((_, writer, ready, busy)) = session.as_ref() {
                         if busy.swap(true, Ordering::SeqCst) { let _ = event_tx.send(Event::Rejected(text, "Wait for the current turn".into())); continue; }
-                        let msg = json!({"type":"user_text","text":text});
+                        let msg = json!({"type":"user_text","text":text,"auto_speak":auto_speak});
                         let mut out = match writer.lock() { Ok(out) => out, Err(_) => { busy.store(false, Ordering::SeqCst); let _ = event_tx.send(Event::Rejected(text, "Body input lock failed".into())); continue; } };
                         if !ready.load(Ordering::SeqCst) { busy.store(false, Ordering::SeqCst); let _ = event_tx.send(Event::Rejected(text, "Connect and wait for the Body first".into())); continue; }
                         let result = writeln!(out, "{msg}").and_then(|_| out.flush());
