@@ -109,6 +109,8 @@ export component MainWindow inherits Window {
     callback send(string);
     callback cancel();
     in-out property <string> voice-state: "idle";
+    in-out property <string> memory-text: "";
+    callback refresh-memory();
     in-out property <string> approval-token: "";
     in-out property <string> approval-tool: "";
     in-out property <string> approval-message: "";
@@ -234,6 +236,9 @@ export component MainWindow inherits Window {
                         Rectangle { height: 1px; background: Palette.border; }
                         HudButton { text: "Speech language: " + (root.speech-language == "auto" ? "Automatic" : root.speech-language == "en" ? "English" : root.speech-language == "hi" ? "Hindi" : "Marathi"); enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.set-speech-language(root.speech-language == "auto" ? "en" : root.speech-language == "en" ? "hi" : root.speech-language == "hi" ? "mr" : "auto"); } }
                         Text { text: "Automatic detects English, Hindi or Marathi; explicit mode fixes Whisper input language for this session."; color: Palette.muted; wrap: word-wrap; }
+                        Text { text: "PERSISTENT MEMORY"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        HudButton { text: "Read local memory"; enabled: root.ready; clicked => { root.refresh-memory(); } }
+                        ScrollView { height: 100px; Text { text: root.memory-text == "" ? "Not loaded. Memory stays on this device." : root.memory-text; color: Palette.muted; wrap: word-wrap; } }
                         Text { text: "CAPABILITY BOUNDARIES"; color: Palette.accent; font-size: 14px; font-weight: 700; }
                         Text { text: "Model, microphone device and voice model settings remain in the existing desktop application."; color: Palette.muted; wrap: word-wrap; }
                         Text { text: "Storage: local settings and plaintext conversation history."; color: Palette.muted; wrap: word-wrap; }
