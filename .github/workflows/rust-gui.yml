@@ -19,6 +19,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Check Body
+        run: cargo check --all-targets --manifest-path body/Cargo.toml
+      - name: Check GUI
+        run: cargo check --all-targets --manifest-path gui/Cargo.toml
       - name: Test Rust Body
         run: cargo test --manifest-path body/Cargo.toml
       - name: Build Rust Body
