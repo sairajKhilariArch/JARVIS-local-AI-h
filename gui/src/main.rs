@@ -70,7 +70,7 @@ fn main()->Result<(),slint::PlatformError>{
     std::thread::spawn(move||{while let Ok(event)=events.recv(){
         let weak=weak.clone();let w=w.clone();let turn=turn.clone();let state=session.clone();let pending=pending.clone();let activity=activity.clone();let generation=generation.clone();
         if slint::invoke_from_event_loop(move||{if let Some(ui)=weak.upgrade(){
-            let event=match event{Event::Starting(id)=>{*generation.lock().unwrap_or_else(|p|p.into_inner())=id;return;},Event::Scoped(id,event)=>{if id!=*generation.lock().unwrap_or_else(|p|p.into_inner()){return;}*event},other=>other};
+            let event=match event{Event::Starting(id)=>{*generation.lock().unwrap_or_else(|p|p.into_inner())=id;return;},Event::Scoped(id,event)=>{if !bridge::current_generation(*generation.lock().unwrap_or_else(|p|p.into_inner()),id){return;}*event},other=>other};
             match event{
                 Event::Starting(_)|Event::Scoped(_,_)=>{},
                 Event::Ready=>{log_activity(&ui,&activity,"Backend ready");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.connected();ui.set_locked(!state.can_submit());},
