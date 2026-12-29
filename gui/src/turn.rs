@@ -29,5 +29,6 @@ impl Turn {
     #[test] fn discard_clears_all(){let mut t=Turn::default();t.reply("one");t.delta("two");t.discard();assert!(t.finish().is_none());}
     #[test] fn discarded_turn_cannot_leak_into_next(){let mut t=Turn::default();t.delta("old");t.discard();t.delta("new");assert_eq!(t.finish().as_deref(),Some("new"));}
     #[test] fn finishing_twice_is_empty(){let mut t=Turn::default();t.delta("one");assert_eq!(t.finish().as_deref(),Some("one"));assert!(t.finish().is_none());}
+    #[test] fn unicode_stream_roundtrip(){let mut t=Turn::default();t.delta("नमस्ते");t.delta(" 👋");assert_eq!(t.finish().as_deref(),Some("नमस्ते 👋"));}
     #[test] fn whitespace_only_turn_is_empty(){let mut t=Turn::default();t.delta(" \n ");assert!(t.finish().is_none());}
 }
