@@ -194,7 +194,8 @@ def main(assistant=None, commands=None):
                         emit("status", text="Speaking", output="piper")
                         Speaker().speak(text, stop_event=stop, output_device=getattr(Settings, "VOICE_OUTPUT_DEVICE", None))
                     except Exception as exc:
-                        emit("error", text=str(exc))
+                        if not stop.is_set():
+                            emit("error", text=str(exc))
                     finally:
                         emit("voice_done", operation="speech")
                         executor_lock.release()
