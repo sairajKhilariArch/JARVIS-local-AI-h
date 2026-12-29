@@ -1,4 +1,5 @@
 name: Native Windows validation
+# Physical microphone and speaker validation requires separate hardware testing.
 on:
   pull_request:
     paths:
