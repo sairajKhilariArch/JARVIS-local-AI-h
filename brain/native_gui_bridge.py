@@ -98,16 +98,21 @@ def main(assistant=None, commands=None):
                 continue
             if kind == "get_settings":
                 from config.settings import Settings
-                emit("settings", supported_languages=["en", "hi", "mr"], speech_language=Settings.SPEECH_DEFAULT_LANGUAGE,
+                emit("settings", supported_languages=["en", "hi", "mr"], speech_language=("auto" if Settings.SPEECH_AUTO_DETECT else Settings.SPEECH_DEFAULT_LANGUAGE),
                      input_device=Settings.VOICE_INPUT_DEVICE)
                 continue
             if kind == "set_speech_language":
                 from config.settings import Settings
                 language = command.get("language")
-                if language not in ("en", "hi", "mr"):
+                if language not in ("auto", "en", "hi", "mr"):
                     emit("error", text="Unsupported speech language")
                     continue
-                Settings.SPEECH_DEFAULT_LANGUAGE = language
+                if executor_lock.locked():
+                    emit("error", text="Assistant busy")
+                    continue
+                Settings.SPEECH_AUTO_DETECT = language == "auto"
+                if language != "auto":
+                    Settings.SPEECH_DEFAULT_LANGUAGE = language
                 emit("settings", speech_language=language,
                      input_device=Settings.VOICE_INPUT_DEVICE)
                 continue
