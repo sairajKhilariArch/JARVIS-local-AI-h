@@ -35,6 +35,14 @@ def main(assistant=None, commands=None):
         if hasattr(sys.stdin, "reconfigure"):
             sys.stdin.reconfigure(encoding="utf-8", errors="strict")
         commands = sys.stdin
+    pipeline = getattr(assistant, "tool_system", None)
+    if pipeline is not None and hasattr(pipeline, "confirmation_listener"):
+        def approval_changed(pending):
+            if pending is None:
+                emit("approval_cleared")
+            else:
+                emit("approval_requested", token=pending["native_token"], tool=pending["request"].name, message=str(pending["request"].arguments))
+        pipeline.confirmation_listener = approval_changed
     executor_lock = threading.Lock()
     stop = threading.Event()
     finish_recording = threading.Event()
@@ -197,6 +205,12 @@ def main(assistant=None, commands=None):
                 worker = threading.Thread(target=listen, daemon=True)
                 worker.start()
                 continue
+            if kind == "resolve_approval":
+                if pipeline is None or not hasattr(pipeline, "resolve_native") or not pipeline.resolve_native(command.get("token"), command.get("approved")):
+                    emit("error", text="Unknown or expired approval")
+                    continue
+                kind = "user_text"
+                command = {"text": "confirm" if command["approved"] else "cancel"}
             if kind != "user_text":
                 emit("error", text="Unsupported command")
                 continue
