@@ -107,6 +107,7 @@ export component MainWindow inherits Window {
     callback connect();
     callback open-hud();
     callback send(string);
+    callback edit-draft(string);
     callback copy-text(string);
     callback new-chat();
     callback select-chat(int);
@@ -255,7 +256,7 @@ export component MainWindow inherits Window {
                             }
                             HorizontalLayout {
                                 spacing: 8px;
-                                TextEdit { text <=> root.prompt; enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; }
+                                TextEdit { text <=> root.prompt; enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; edited => { root.edit-draft(root.prompt); } }
                                 HudButton {
                                     text: root.locked ? "Working…" : "Send"; accessible-label: "Send message";
                                     enabled: root.ready && !root.locked && root.prompt != "" && root.prompt != " ";
