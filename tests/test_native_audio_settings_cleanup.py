@@ -17,6 +17,13 @@ class AudioSettingsCleanupTests(unittest.TestCase):
                 self.assertFalse(path.exists())
                 self.assertEqual(list(root.iterdir()), [])
 
+    def test_boolean_schema_version_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "audio.json"
+            path.write_text('{"version": true, "input_device": 1, "output_device": 2}')
+            with patch.object(bridge, "audio_settings_path", return_value=path):
+                self.assertEqual(bridge.restore_audio_settings(None), (None, None))
+
     def test_replace_failure_preserves_existing_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
