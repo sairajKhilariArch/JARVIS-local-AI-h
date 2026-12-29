@@ -7,6 +7,8 @@ publish = false
 [dependencies]
 slint = "1.8"
 serde_json = "1"
+pulldown-cmark = "0.12"
+arboard = { version = "3.4", default-features = false }
 
 [build-dependencies]
 slint-build = "1.8"
