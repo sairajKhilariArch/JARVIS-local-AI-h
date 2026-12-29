@@ -74,7 +74,7 @@ class NativeScreen:
         token = secrets.token_urlsafe(24)
         self.pending.clear()
         self.pending[token] = (action, dict(args))
-        return {"token": token, "action": action, "arguments": args}
+        return {"token": token, "action": action, "arguments": dict(args)}
 
     def resolve_action(self, token, approved):
         item = self.pending.pop(token, None)
