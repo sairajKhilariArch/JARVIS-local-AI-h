@@ -131,6 +131,9 @@ export component MainWindow inherits Window {
     callback resolve-approval(bool);
     in-out property <string> speech-language: "auto";
     callback set-speech-language(string);
+    in-out property <int> voice-speed: 100;
+    in-out property <int> voice-volume: 100;
+    callback set-voice-parameters(int,int);
     in-out property <bool> auto-speak: false;
     callback save-auto-speak(bool);
     callback voice-input();
@@ -252,6 +255,8 @@ export component MainWindow inherits Window {
                         HudButton { text: "Speech language: " + (root.speech-language == "auto" ? "Automatic" : root.speech-language == "en" ? "English" : root.speech-language == "hi" ? "Hindi" : "Marathi"); enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.set-speech-language(root.speech-language == "auto" ? "en" : root.speech-language == "en" ? "hi" : root.speech-language == "hi" ? "mr" : "auto"); } }
                         Text { text: "Automatic detection or explicit language applies to this backend session."; color: Palette.muted; wrap: word-wrap; }
                         Text { text: "LOCAL AUDIO / MEMORY"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        HudButton { text: "Voice speed: " + root.voice-speed + "%"; enabled: root.ready && !root.locked && !root.continuous-voice; clicked => { root.voice-speed = root.voice-speed >= 150 ? 75 : root.voice-speed + 25; root.set-voice-parameters(root.voice-speed, root.voice-volume); } }
+                        HudButton { text: "Voice volume: " + root.voice-volume + "%"; enabled: root.ready && !root.locked && !root.continuous-voice; clicked => { root.voice-volume = root.voice-volume <= 25 ? 100 : root.voice-volume - 25; root.set-voice-parameters(root.voice-speed, root.voice-volume); } }
                         Text { text: "Microphone"; color: Palette.muted; }
                         ComboBox { model: root.audio-input-names; current-index <=> root.audio-input-row; }
                         Text { text: "Speaker"; color: Palette.muted; }
