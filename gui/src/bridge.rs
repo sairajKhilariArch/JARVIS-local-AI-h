@@ -201,6 +201,7 @@ mod tests {
         let events: Vec<_> = rx.try_iter().collect();
         assert!(events.iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(inner.as_ref(), Event::Failed))));
         assert!(!events.iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(inner.as_ref(), Event::Done))));
+        assert!(!events.iter().any(|e| matches!(e, Event::Scoped(_, inner) if matches!(inner.as_ref(), Event::Status(s) if s == "Python JARVIS ready")));
     }
     #[test]
     fn cancelled_stream_does_not_emit_done() {
