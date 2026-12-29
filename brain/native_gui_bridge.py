@@ -201,6 +201,8 @@ def main(assistant=None, commands=None):
                         store.add(command.get("text"))
                     if command.get("action") == "edit":
                         store.edit(command.get("id"), command.get("text"))
+                    if command.get("action") == "delete":
+                        store.delete(command.get("id"))
                     emit("memory_result", rows=store.list(command.get("query", "")))
                 except Exception:
                     emit("error", text="Managed memory unavailable")

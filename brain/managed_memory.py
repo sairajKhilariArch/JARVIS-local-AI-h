@@ -41,3 +41,10 @@ class MemoryStore:
         with self.connect() as db:
             if db.execute("UPDATE memories SET text=? WHERE id=?", (self.validate(text), memory_id)).rowcount != 1:
                 raise LookupError("Memory not found")
+
+    def delete(self, memory_id):
+        if type(memory_id) is not int or memory_id < 1:
+            raise ValueError("Invalid memory ID")
+        with self.connect() as db:
+            if db.execute("DELETE FROM memories WHERE id=?", (memory_id,)).rowcount != 1:
+                raise LookupError("Memory not found")
