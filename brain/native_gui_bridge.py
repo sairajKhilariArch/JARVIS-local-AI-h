@@ -80,6 +80,18 @@ def enumerate_audio_devices(sd):
                             "input": inputs > 0, "output": outputs > 0})
     return devices
 
+def voice_text(result):
+    """Reject explicitly low-confidence Whisper output before sending it to the model."""
+    if isinstance(result, dict):
+        if result.get("confidence") == "low" or result.get("low_confidence") is True:
+            return ""
+        value = result.get("text", "")
+    else:
+        if getattr(result, "confidence", None) == "low":
+            return ""
+        value = getattr(result, "text", "")
+    return str(value or "").strip()
+
 def wait_for_wake(stop):
     """Wait for one local Hey JARVIS detection; cancellation closes the stream."""
     import numpy as np
@@ -336,7 +348,7 @@ def main(assistant=None, commands=None):
                                     break
                                 emit("status", text="Transcribing")
                                 result = recognizer.transcribe(path)
-                                text = str(result.get("text", "") if isinstance(result, dict) else getattr(result, "text", "")).strip()
+                                text = voice_text(result)
                                 if not text or stop.is_set():
                                     continue
                                 emit("accepted", text=text)
@@ -385,7 +397,7 @@ def main(assistant=None, commands=None):
                             result = SpeechRecognizer().transcribe(path)
                             if stop.is_set():
                                 return
-                            text = str(result.get("text", "") if isinstance(result, dict) else getattr(result, "text", "")).strip()
+                            text = voice_text(result)
                             if stop.is_set():
                                 return
                             if text:
