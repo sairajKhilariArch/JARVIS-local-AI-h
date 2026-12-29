@@ -18,5 +18,6 @@ impl Activity {
     #[test] fn strips_controls_and_limits_length(){let mut a=Activity::default();a.push(format!("hello\n{}", "x".repeat(600)));let s=a.snapshot();assert_eq!(s[0].chars().count(),512);assert!(!s[0].contains('\n'));}
     #[test] fn blank_does_not_evict_valid_entry(){let mut a=Activity::default();for i in 0..100{a.push(i.to_string());}a.push("   ");assert_eq!(a.snapshot().len(),100);assert_eq!(a.snapshot()[99],"0");}
     #[test] fn clear_allows_new_entries(){let mut a=Activity::default();a.push("old");a.clear();a.push("new");assert_eq!(a.snapshot(),vec!["new"]);}
+    #[test] fn unicode_is_preserved(){let mut a=Activity::default();a.push("नमस्ते 👋");assert_eq!(a.snapshot(),vec!["नमस्ते 👋"]);}
     #[test] fn clear(){let mut a=Activity::default();a.push("one");a.clear();assert!(a.snapshot().is_empty());}
 }
