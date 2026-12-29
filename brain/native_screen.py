@@ -59,6 +59,16 @@ class NativeScreen:
             raise ValueError("Unsupported computer action")
         if not isinstance(args, dict) or any(not isinstance(v, (str, int)) or isinstance(v, bool) for v in args.values()):
             raise ValueError("Invalid action arguments")
+        required = {
+            "website": {"url"}, "app_open": {"name"}, "browser_open": {"url"},
+            "window_focus": {"title"}, "window_minimize": {"title"}, "window_maximize": {"title"}, "window_restore": {"title"},
+            "mouse_move": {"x", "y"}, "mouse_click": set(), "mouse_drag": {"x", "y"}, "mouse_scroll": {"amount"}, "mouse_double": set(),
+            "keyboard_type": {"text"}, "keyboard_shortcut": {"keys"}, "file_delete": {"path"}, "file_list": {"path"},
+            "file_copy": {"source", "destination"}, "file_move": {"source", "destination"}, "file_rename": {"source", "name"},
+        }[action]
+        optional = {"browser_open": {"browser"}, "mouse_click": {"x", "y", "button"}, "mouse_drag": {"button"}, "mouse_double": {"button"}}.get(action, set())
+        if not required <= args.keys() or args.keys() - required - optional:
+            raise ValueError("Invalid action argument names")
         if sum(len(str(v)) for v in args.values()) > 4000:
             raise ValueError("Action too large")
         token = secrets.token_urlsafe(24)
