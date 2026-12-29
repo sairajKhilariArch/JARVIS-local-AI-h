@@ -107,6 +107,16 @@ def main(assistant=None, commands=None):
                 finally:
                     executor_lock.release()
                 continue
+            if kind == "get_memory":
+                memory = getattr(assistant, "memory", None)
+                if memory is None or not callable(getattr(memory, "list_all", None)):
+                    emit("memory_snapshot", text="Persistent memory is disabled or unavailable.")
+                else:
+                    try:
+                        emit("memory_snapshot", text=str(memory.list_all())[:16000])
+                    except Exception:
+                        emit("memory_snapshot", text="Persistent memory could not be read.")
+                continue
             if kind == "get_settings":
                 from config.settings import Settings
                 emit("settings", supported_languages=["en", "hi", "mr"], speech_language=("auto" if Settings.SPEECH_AUTO_DETECT else Settings.SPEECH_DEFAULT_LANGUAGE),
