@@ -73,7 +73,7 @@ def main(assistant=None, commands=None):
                     try:
                         from voice.speaker import Speaker
                         emit("status", text="Speaking", output="piper")
-                        Speaker().speak(reply, stop_event=stop)
+                        Speaker().speak(reply, stop_event=stop, output_device=getattr(__import__("config.settings", fromlist=["Settings"]).Settings, "VOICE_OUTPUT_DEVICE", None))
                     except Exception as exc:
                         emit("status", text=f"Speech playback failed: {exc}")
         except Exception as exc:
@@ -191,7 +191,7 @@ def main(assistant=None, commands=None):
                     try:
                         from voice.speaker import Speaker
                         emit("status", text="Speaking", output="piper")
-                        Speaker().speak(text, stop_event=stop)
+                        Speaker().speak(text, stop_event=stop, output_device=getattr(__import__("config.settings", fromlist=["Settings"]).Settings, "VOICE_OUTPUT_DEVICE", None))
                     except Exception as exc:
                         emit("error", text=str(exc))
                     finally:
