@@ -27,7 +27,7 @@ export component HudButton inherits Rectangle {
         width: 100%;
         height: 100%;
         key-pressed(event) => {
-            if root.enabled && (event.text == "\\n" || event.text == " ") {
+            if root.enabled && (event.text == "\n" || event.text == " ") {
                 root.clicked();
                 accept
             } else {
