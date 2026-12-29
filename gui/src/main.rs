@@ -85,6 +85,7 @@ fn main()->Result<(),slint::PlatformError>{
     let (commands,events)=bridge::start();
     let memory_commands=commands.clone();ui.on_refresh_memory(move||{let _=memory_commands.send(Command::GetMemory);});
     let approval_commands=commands.clone();let approval_ui=ui.as_weak();ui.on_resolve_approval(move|approved|{if let Some(ui)=approval_ui.upgrade(){let token=ui.get_approval_token().to_string();if !token.is_empty(){let _=approval_commands.send(Command::ResolveApproval(token,approved));}}});
+    let audio_commands=commands.clone();ui.on_refresh_audio_devices(move||{let _=audio_commands.send(Command::ListAudioDevices);});
     let language_commands=commands.clone();ui.on_set_speech_language(move|language|{let _=language_commands.send(Command::SetSpeechLanguage(language.to_string()));});
     let settings_commands=commands.clone();
     let connect=commands.clone();let state=session.clone();let weak=ui.as_weak();let a=activity.clone();ui.on_connect(move||{if let Some(ui)=weak.upgrade(){let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if *state==Session::Disconnected{*state=state.connect();apply_session(&ui,*state);log_activity(&ui,&a,"Connection requested");ui.set_status("Connecting…".into());if connect.send(Command::Connect).is_err(){*state=state.disconnect();apply_session(&ui,*state);ui.set_status("Connection queue closed".into());}}}});
