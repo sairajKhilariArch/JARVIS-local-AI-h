@@ -39,6 +39,15 @@ fn main()->Result<(),slint::PlatformError>{
     let hud_weak=hud.as_weak();hud.on_dismiss(move||{if let Some(hud)=hud_weak.upgrade(){let _=hud.hide();}});
     let workspace=Arc::new(Mutex::new(match workspace::load(){Ok(w)=>w,Err(e)=>{ui.set_status(format!("Workspace load failed: {e}").into());Workspace::default()}}));
     { let w=workspace.lock().unwrap_or_else(|poisoned|poisoned.into_inner()); refresh(&ui,&w); ui.set_prompt(w.draft().into()); }
+    let draft_timer=std::rc::Rc::new(slint::Timer::default());
+    let weak=ui.as_weak();let w=workspace.clone();let timer=draft_timer.clone();
+    ui.on_edit_draft(move|text|{
+        {let mut w=w.lock().unwrap_or_else(|p|p.into_inner());w.set_draft(text.to_string());}
+        let weak=weak.clone();let w=w.clone();
+        timer.start(slint::TimerMode::SingleShot,std::time::Duration::from_millis(800),move||{
+            if let Some(ui)=weak.upgrade(){let w=w.lock().unwrap_or_else(|p|p.into_inner());persist(&ui,&w);}
+        });
+    });
     let session=Arc::new(Mutex::new(Session::Disconnected));
     let pending=Arc::new(Mutex::new(None::<String>));
     let activity=Arc::new(Mutex::new(activity::Activity::default()));
@@ -109,6 +118,8 @@ fn main()->Result<(),slint::PlatformError>{
     });
     let result=ui.run();
     reactor_timer.stop();
+    draft_timer.stop();
+    {let w=workspace.lock().unwrap_or_else(|p|p.into_inner());persist(&ui,&w);}
     let _=commands.send(Command::Shutdown);
     result
 }
