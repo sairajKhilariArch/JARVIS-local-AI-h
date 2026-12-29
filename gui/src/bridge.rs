@@ -50,7 +50,7 @@ fn reader<R: std::io::Read, W: Write>(
         // Serialize backend events with submission acknowledgement.
         let _guard = match writer.lock() { Ok(g) => g, Err(_) => break };
         match kind(&value) {
-            "ready" => { ready.store(true, Ordering::SeqCst); scoped(&tx,generation,Event::Ready); scoped(&tx,generation,Event::Status("Python JARVIS ready".into())); }
+            "ready" => { if value.get("protocol_version").and_then(Value::as_u64) != Some(1) { scoped(&tx,generation,Event::Status("Unsupported backend protocol version".into())); break; } ready.store(true, Ordering::SeqCst); scoped(&tx,generation,Event::Ready); scoped(&tx,generation,Event::Status("Python JARVIS ready".into())); }
             "status" => scoped(&tx,generation,Event::Status(field(&value, "text").into())),
             "error" => { scoped(&tx,generation,Event::Status(field(&value, "text").into())); }
             "text_delta" => { scoped(&tx,generation,Event::Delta(field(&value, "text").to_owned())); }
