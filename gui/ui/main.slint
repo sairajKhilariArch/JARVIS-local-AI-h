@@ -13,6 +13,7 @@ global Palette {
 component MessageBubble inherits Rectangle {
     in property <ChatMessage> message;
     callback copy(string);
+    callback reuse();
     background: message.role == "YOU" ? Palette.user : Palette.panel;
     border-radius: 8px;
     border-width: 1px;
@@ -25,6 +26,7 @@ component MessageBubble inherits Rectangle {
         HorizontalLayout {
             Rectangle { horizontal-stretch: 1; }
             Button { text: "Copy"; accessible-label: "Copy message"; clicked => { root.copy(root.message.content); } }
+            if root.message.role == "YOU": Button { text: "Reuse"; accessible-label: "Reuse prompt"; clicked => { root.reuse(); } }
         }
     }
 }
@@ -50,6 +52,8 @@ export component MainWindow inherits Window {
     callback select-chat(int);
     callback delete-chat();
     callback rename-chat(string);
+    callback export-chat();
+    callback reuse-message(int);
     VerticalLayout {
         padding: 16px; spacing: 10px;
         HorizontalLayout {
@@ -90,6 +94,7 @@ export component MainWindow inherits Window {
                         }
                     }
                     LineEdit { text <=> root.title-draft; placeholder-text: "Rename current chat"; }
+                    Button { text: "Copy conversation"; clicked => { root.export-chat(); } }
                     Button { text: "Rename"; enabled: !root.locked && root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; } }
                     Button { text: root.confirm-delete ? "Confirm delete" : "Delete current"; enabled: !root.locked; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; } else { root.confirm-delete = true; } } }
                 }
@@ -104,7 +109,7 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             alignment: start; spacing: 8px;
                             if root.messages.length == 0: Text { text: "Start a local conversation."; color: Palette.muted; }
-                            for message in root.messages: MessageBubble { message: message; copy(text) => { root.copy-text(text); } }
+                            for message[index] in root.messages: MessageBubble { message: message; copy(text) => { root.copy-text(text); } reuse => { root.reuse-message(index); } }
                             if root.streaming-text != "": MessageBubble {
                                 message: { role: "JARVIS", content: root.streaming-text, display: root.streaming-text };
                                 copy(text) => { root.copy-text(text); }
