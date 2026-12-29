@@ -27,6 +27,17 @@ def emit(kind, **fields):
         _protocol_stdout.write(json.dumps({"type": kind, **fields}, ensure_ascii=False) + "\n")
         _protocol_stdout.flush()
 
+def enumerate_audio_devices(sd):
+    """Return JSON-safe PortAudio device descriptors."""
+    devices = []
+    for index, device in enumerate(sd.query_devices()):
+        inputs = int(device["max_input_channels"])
+        outputs = int(device["max_output_channels"])
+        if inputs > 0 or outputs > 0:
+            devices.append({"index": index, "name": str(device["name"]),
+                            "input": inputs > 0, "output": outputs > 0})
+    return devices
+
 def main(assistant=None, commands=None):
     sys.stdout = sys.stderr
     if assistant is None:
@@ -129,6 +140,13 @@ def main(assistant=None, commands=None):
                 from config.settings import Settings
                 emit("settings", supported_languages=["en", "hi", "mr"], speech_language=("auto" if Settings.SPEECH_AUTO_DETECT else Settings.SPEECH_DEFAULT_LANGUAGE),
                      input_device=Settings.VOICE_INPUT_DEVICE)
+                continue
+            if kind == "list_audio_devices":
+                try:
+                    import sounddevice as sd
+                    emit("audio_device_list", devices=enumerate_audio_devices(sd))
+                except Exception:
+                    emit("error", text="Audio device enumeration failed")
                 continue
             if kind == "set_audio_devices":
                 if executor_lock.locked():
