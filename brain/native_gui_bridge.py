@@ -36,6 +36,7 @@ def main(assistant=None, commands=None):
     executor_lock = threading.Lock()
     stop = threading.Event()
     finish_recording = threading.Event()
+    operation = None  # owned by the command loop; only the matching worker uses it
     def run(text):
         try:
             previous = ""
@@ -97,7 +98,7 @@ def main(assistant=None, commands=None):
                 stop.set()
                 break
             if kind == "cancel":
-                if executor_lock.locked():
+                if executor_lock.locked() and operation == "text":
                     stop.set()
                     emit("status", text="Cancelling")
                 continue
@@ -109,6 +110,7 @@ def main(assistant=None, commands=None):
                 if not executor_lock.acquire(blocking=False):
                     emit("error", text="Assistant busy")
                     continue
+                operation = "speech"
                 stop.clear()
                 def speak_text(text=text):
                     try:
@@ -123,16 +125,19 @@ def main(assistant=None, commands=None):
                 worker.start()
                 continue
             if kind == "microphone_finish":
-                finish_recording.set()
+                if executor_lock.locked() and operation == "microphone":
+                    finish_recording.set()
                 continue
             if kind == "microphone_cancel":
-                stop.set()
-                emit("status", text="Microphone cancelled")
+                if executor_lock.locked() and operation == "microphone":
+                    stop.set()
+                    emit("status", text="Microphone cancelled")
                 continue
             if kind == "voice_input":
                 if not executor_lock.acquire(blocking=False):
                     emit("error", text="Assistant busy")
                     continue
+                operation = "microphone"
                 stop.clear()
                 finish_recording.clear()
                 def listen():
@@ -170,6 +175,7 @@ def main(assistant=None, commands=None):
             if not executor_lock.acquire(blocking=False):
                 emit("error", text="Assistant busy")
                 continue
+            operation = "text"
             stop.clear()
             worker = threading.Thread(target=run, args=(text,), daemon=True)
             worker.start()
