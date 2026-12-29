@@ -244,6 +244,13 @@ def main(assistant=None, commands=None):
                     pending_memory.clear()
                     emit("error", text="Managed memory request failed")
                 continue
+            if kind == "screen_read":
+                try:
+                    from native_screen import NativeScreen
+                    emit("screen_result", data=NativeScreen().read())
+                except Exception:
+                    emit("screen_result", data={"error": "Local screen reading unavailable"})
+                continue
             if kind == "saarthi_action":
                 try:
                     emit("saarthi_result", data=saarthi.execute(command.get("action"), command.get("payload", {})))
