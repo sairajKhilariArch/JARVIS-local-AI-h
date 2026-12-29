@@ -1,0 +1,26 @@
+name: Native Windows validation
+on:
+  pull_request:
+    paths:
+      - 'gui/**'
+      - 'brain/**'
+      - '.github/workflows/native-windows-validation.yml'
+  workflow_dispatch:
+jobs:
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Python bridge syntax
+        run: python -m py_compile brain/native_gui_bridge.py brain/native_tool_confirmation.py brain/native_saarthi_probe.py
+      - name: Native confirmation tests
+        run: python -m unittest discover -s tests -p test_native_tool_confirmation.py
+      - name: Rust tests
+        run: cargo test --manifest-path gui/Cargo.toml --locked
+      - name: Rust release build
+        run: cargo build --release --manifest-path gui/Cargo.toml --locked

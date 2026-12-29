@@ -3,17 +3,24 @@
 NDJSON is the transport; stdout must contain protocol messages only.
 """
 import json
+import tempfile
 import sys
 import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+
+# Capture the protocol channel before importing legacy code.
+_protocol_stdout = sys.stdout
+sys.stdout = sys.stderr
+if hasattr(_protocol_stdout, "reconfigure"):
+    _protocol_stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+
 from brain.legacy_bootstrap import install
 install()
 
 _lock = threading.Lock()
-_protocol_stdout = sys.stdout
 def emit(kind, **fields):
     with _lock:
         _protocol_stdout.write(json.dumps({"type": kind, **fields}, ensure_ascii=False) + "\n")
@@ -25,6 +32,7 @@ def main():
     assistant = JARVIS()
     executor_lock = threading.Lock()
     stop = threading.Event()
+    finish_recording = threading.Event()
     def run(text):
         try:
             previous = ""
@@ -50,12 +58,101 @@ def main():
     for line in sys.stdin:
         try:
             command = json.loads(line)
+            if not isinstance(command, dict):
+                raise ValueError("Command must be a JSON object")
             kind = command.get("type")
+            if kind == "reset_conversation":
+                if not executor_lock.acquire(blocking=False):
+                    emit("error", text="Assistant busy")
+                    continue
+                try:
+                    assistant.reset()
+                    emit("conversation_reset")
+                except Exception as exc:
+                    emit("error", text=str(exc))
+                finally:
+                    executor_lock.release()
+                continue
+            if kind == "get_settings":
+                from config.settings import Settings
+                emit("settings", speech_language=Settings.SPEECH_DEFAULT_LANGUAGE,
+                     input_device=Settings.VOICE_INPUT_DEVICE)
+                continue
+            if kind == "set_speech_language":
+                from config.settings import Settings
+                language = command.get("language")
+                if language not in ("en", "hi", "mr"):
+                    emit("error", text="Unsupported speech language")
+                    continue
+                Settings.SPEECH_DEFAULT_LANGUAGE = language
+                emit("settings", speech_language=language,
+                     input_device=Settings.VOICE_INPUT_DEVICE)
+                continue
             if kind == "shutdown":
                 stop.set()
                 break
             if kind == "cancel":
                 stop.set()
+                emit("status", text="Cancelling")
+                continue
+            if kind == "voice_output":
+                text = command.get("text")
+                if not isinstance(text, str) or not text.strip():
+                    emit("error", text="Empty speech text")
+                    continue
+                if not executor_lock.acquire(blocking=False):
+                    emit("error", text="Assistant busy")
+                    continue
+                stop.clear()
+                def speak_text(text=text):
+                    try:
+                        from voice.speaker import Speaker
+                        emit("status", text="Speaking")
+                        Speaker().speak(text)
+                    except Exception as exc:
+                        emit("error", text=str(exc))
+                    finally:
+                        executor_lock.release()
+                worker = threading.Thread(target=speak_text, daemon=True)
+                worker.start()
+                continue
+            if kind == "microphone_finish":
+                finish_recording.set()
+                continue
+            if kind == "microphone_cancel":
+                stop.set()
+                emit("status", text="Microphone cancelled")
+                continue
+            if kind == "voice_input":
+                if not executor_lock.acquire(blocking=False):
+                    emit("error", text="Assistant busy")
+                    continue
+                stop.clear()
+                finish_recording.clear()
+                def listen():
+                    try:
+                        from speech.recorder import VoiceRecorder
+                        from speech.recognizer import SpeechRecognizer
+                        with tempfile.TemporaryDirectory() as directory:
+                            path = Path(directory) / "command.wav"
+                            emit("status", text="Listening")
+                            if not VoiceRecorder().record(path, stop_event=stop, finish_event=finish_recording):
+                                return
+                            if stop.is_set():
+                                return
+                            emit("status", text="Transcribing")
+                            result = SpeechRecognizer().transcribe(path)
+                            text = str(result.get("text", "") if isinstance(result, dict) else getattr(result, "text", "")).strip()
+                            if text:
+                                emit("voice_transcript", text=text)
+                            else:
+                                emit("error", text="No speech recognized")
+                    except Exception as exc:
+                        emit("error", text=str(exc))
+                    finally:
+                        executor_lock.release()
+                worker = threading.Thread(target=listen, daemon=True)
+                worker.start()
                 continue
             if kind != "user_text":
                 emit("error", text="Unsupported command")

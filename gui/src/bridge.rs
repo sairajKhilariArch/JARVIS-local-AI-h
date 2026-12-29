@@ -1,4 +1,6 @@
-//! Development-only, text-only adapter to the existing NDJSON Body.
+//! Text transport to the legacy Python JARVIS backend.
+//! The Python assistant owns its existing tool policy; this transport does
+//! not independently authorize, intercept, or deny backend-side actions.
 //! It intentionally denies all tool calls: the GUI must not bypass Body policy.
 use serde_json::{json, Value};
 use std::{
@@ -10,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub enum Command { Connect, Text(String), Shutdown }
+pub enum Command { Connect, Text(String), Cancel, Shutdown }
 pub enum Event { Starting(u64), Scoped(u64, Box<Event>), Ready, Disconnected, Status(String), Reply(String), Delta(String), Replace(String), Accepted(String), Rejected(String, String), Done }
 type Writer = Arc<Mutex<ChildStdin>>;
 
@@ -102,6 +104,15 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                             }
                         }
                         Err(e) => { scoped(&event_tx,generation,Event::Disconnected); scoped(&event_tx,generation,Event::Status(format!("Cannot start Body: {e}"))); },
+                    }
+                }
+                Command::Cancel => {
+                    if let Some((_, writer, _, _)) = session.as_ref() {
+                        if let Ok(mut out) = writer.lock() {
+                            if let Err(e) = writeln!(out, "{}", json!({"type":"cancel"})).and_then(|_| out.flush()) {
+                                scoped(&event_tx,generation,Event::Status(format!("Cancel failed: {e}")));
+                            }
+                        }
                     }
                 }
                 Command::Text(text) => {
