@@ -3,6 +3,7 @@
 This adapter is opt-in; callers must route execution through it. Never expose
 the underlying executor's confirmed flag to an untrusted transport.
 """
+from copy import deepcopy
 from secrets import token_urlsafe
 from threading import Lock
 
@@ -18,7 +19,7 @@ class ConfirmationBroker:
             return None, result
         with self._lock:
             token = token_urlsafe(24)
-            self._pending[token] = (name, dict(arguments or {}))
+            self._pending[token] = (name, deepcopy(arguments or {}))
         return token, result
 
     def resolve(self, token, approved):
