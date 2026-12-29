@@ -59,7 +59,8 @@ def main(assistant=None, commands=None):
                 emit("speak", text=str(result or ""))
         except Exception as exc:
             failed = True
-            emit("error", text=str(exc))
+            if not stop.is_set():
+                emit("error", text=str(exc))
         finally:
             emit("turn_done", cancelled=stop.is_set(), failed=failed)
             executor_lock.release()
