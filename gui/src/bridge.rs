@@ -117,6 +117,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                 }
                 Command::Text(text) => {
                     if text.trim().is_empty() { let _ = event_tx.send(Event::Rejected(text, "Empty message".into())); continue; }
+                    if text.len() > 200_000 { let _ = event_tx.send(Event::Rejected(text, "Message exceeds size limit".into())); continue; }
                     if let Some((_, writer, ready, busy)) = session.as_ref() {
                         if busy.swap(true, Ordering::SeqCst) { let _ = event_tx.send(Event::Rejected(text, "Wait for the current turn".into())); continue; }
                         let msg = json!({"type":"user_text","text":text});
