@@ -244,6 +244,17 @@ def main(assistant=None, commands=None):
                     pending_memory.clear()
                     emit("error", text="Managed memory request failed")
                 continue
+            if kind in ("vision_screen", "vision_image", "list_applications"):
+                try:
+                    from native_screen import NativeScreen
+                    screen = NativeScreen()
+                    if kind == "vision_screen": result = screen.analyse_screen(command.get("question") or "Describe this screen")
+                    elif kind == "vision_image": result = screen.analyse(command["path"], command.get("question") or "Describe this image")
+                    else: result = screen.applications()
+                    emit("screen_result", data=result)
+                except Exception:
+                    emit("screen_result", data={"error": "Local vision or application discovery unavailable"})
+                continue
             if kind == "screen_read":
                 try:
                     from native_screen import NativeScreen
