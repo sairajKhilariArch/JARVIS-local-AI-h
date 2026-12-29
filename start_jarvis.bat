@@ -46,6 +46,8 @@ where cargo >nul 2>&1
 if errorlevel 1 goto restart_required
 
 :build
+where cargo >nul 2>&1
+if errorlevel 1 goto restart_required
 echo [BUILD] Building the latest local Rust HUD...
 echo First launch can take several minutes. Later launches reuse the build cache.
 call cargo build --release --manifest-path "%MANIFEST%"
