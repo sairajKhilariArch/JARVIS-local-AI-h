@@ -82,3 +82,11 @@ The workspace uses a versioned JSON file and one backup. Writes are staged and s
 - Reconnect, send successfully, verify Connect remains disabled after completion.
 - Trigger a rejected request and verify readiness reflects the session state.
 - Run both Windows workflows; this document is not evidence of a successful build.
+
+## Bridge shutdown and executable selection
+
+- Build Body in debug mode and launch GUI; confirm debug executable is used.
+- Build only release Body and launch GUI; confirm release executable fallback.
+- Set JARVIS_GUI_BODY to an explicit executable and confirm it takes precedence.
+- Close GUI during a request; verify Body receives shutdown or is terminated after timeout, and no child remains.
+- Verify worker panic is reported without replacing the GUI result. Runtime verification remains required.
