@@ -16,7 +16,9 @@ class AutoSpeechTests(unittest.TestCase):
                 on_chunk(reply)
                 return reply
         class Speaker:
-            def speak(self, text):
+            def speak(self, text, stop_event=None):
+                if stop_event is None:
+                    raise AssertionError("missing cancellation event")
                 spoken.append(text)
         module = types.ModuleType("voice.speaker")
         module.Speaker = Speaker
