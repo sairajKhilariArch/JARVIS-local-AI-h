@@ -1,5 +1,7 @@
 """Regression tests for native bridge command handling."""
 import json
+import subprocess
+import sys
 import threading
 import unittest
 from unittest.mock import patch
@@ -89,6 +91,40 @@ class BridgeTests(unittest.TestCase):
             bridge.main(assistant, commands())
         self.assertNotIn(("status", {"text": "Microphone cancelled"}), events)
         self.assertIn(("turn_done", {"cancelled": True}), events)
+
+    def test_real_python_subprocess_emits_ndjson(self):
+        script = r"""
+import json, threading
+from brain import native_gui_bridge as bridge
+done = threading.Event()
+original = bridge.emit
+def emit(kind, **fields):
+    original(kind, **fields)
+    if kind == "turn_done":
+        done.set()
+bridge.emit = emit
+class Fake:
+    def ask(self, text, on_chunk, should_stop):
+        print("diagnostic must not enter protocol")
+        on_chunk("Hello")
+        on_chunk("Hello world")
+        return "Hello world"
+def commands():
+    yield json.dumps({"type": "user_text", "text": "hello"})
+    if not done.wait(5):
+        raise RuntimeError("turn timeout")
+    yield json.dumps({"type": "shutdown"})
+bridge.main(Fake(), commands())
+"""
+        proc = subprocess.run(
+            [sys.executable, "-u", "-c", script], capture_output=True,
+            text=True, encoding="utf-8", timeout=15, check=True,
+        )
+        events = [json.loads(line) for line in proc.stdout.splitlines()]
+        self.assertEqual([e["type"] for e in events],
+                         ["ready", "text_delta", "text_delta", "speak", "turn_done"])
+        self.assertEqual(events[-1], {"type": "turn_done", "cancelled": False})
+        self.assertIn("diagnostic", proc.stderr)
 
     def test_active_cancel_reports_cancelled_turn(self):
         assistant = Assistant()
