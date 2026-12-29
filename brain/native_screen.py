@@ -30,3 +30,20 @@ class NativeScreen:
                     raise ValueError("Image dimensions exceed limit")
                 image.verify()
         return path
+
+    def analyse(self, path, question="Describe this image"):
+        path = self.validate_image(path)
+        from legacy.app.vision import VisionClient
+        return VisionClient().analyse(path, question=question)
+
+    def analyse_screen(self, question="Describe this screen"):
+        capture = self.capture()
+        try:
+            return self.analyse(capture.path, question)
+        finally:
+            capture.path.unlink(missing_ok=True)
+
+    @staticmethod
+    def applications():
+        from legacy.computer_control.app_directory import scan_installed_applications
+        return [str(item) for item in scan_installed_applications()]
