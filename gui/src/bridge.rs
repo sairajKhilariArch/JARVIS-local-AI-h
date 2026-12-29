@@ -11,7 +11,7 @@ use std::{
 };
 
 pub enum Command { Connect, Text(String), Shutdown }
-pub enum Event { Status(String), Reply(String), Delta(String), Accepted(String), Rejected(String, String), Done }
+pub enum Event { Status(String), Reply(String), Delta(String), Accepted(String), Rejected(String, String), Done, Disconnected }
 type Writer = Arc<Mutex<ChildStdin>>;
 
 fn emit(tx: &mpsc::Sender<Event>, text: impl Into<String>) {
@@ -59,26 +59,29 @@ fn reader(
     let _guard = writer.lock().ok();
     ready.store(false, Ordering::SeqCst);
     busy.store(false, Ordering::SeqCst);
-    let _ = tx.send(Event::Done);
-    emit(&tx, "Body disconnected");
+    let _ = tx.send(Event::Disconnected);
+    emit(&tx, "Body disconnected — unfinished response discarded; reconnect to retry");
 }
 pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
     let (cmd_tx, cmd_rx) = mpsc::channel();
     let (event_tx, event_rx) = mpsc::channel();
     thread::spawn(move || {
-        let mut session: Option<(Child, Writer, Arc<AtomicBool>, Arc<AtomicBool>)> = None;
+        let mut session: Option<(Child, Writer, Arc<AtomicBool>, Arc<AtomicBool>, thread::JoinHandle<()>)> = None;
         while let Ok(command) = cmd_rx.recv() {
             match command {
                 Command::Shutdown => break,
                 Command::Connect => {
-                    if let Some((child, _, ready, _)) = session.as_mut() {
+                    if let Some((child, _, ready, _, _)) = session.as_mut() {
                         match child.try_wait() {
                             Ok(None) => { emit(&event_tx, if ready.load(Ordering::SeqCst) { "Already connected" } else { "Brain starting" }); continue; }
                             Ok(Some(_)) => {}
                             Err(e) => { emit(&event_tx, format!("Process status error: {e}")); continue; }
                         }
                     }
-                    session = None;
+                    if let Some((mut old, _, _, _, reader)) = session.take() {
+                        let _ = old.wait();
+                        let _ = reader.join();
+                    }
                     emit(&event_tx, "Starting Rust Body…");
                     match spawn_body() {
                         Ok(mut child) => {
@@ -90,8 +93,8 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                                     let ready = Arc::new(AtomicBool::new(false));
                                     let busy = Arc::new(AtomicBool::new(false));
                                     let args = (stdout, writer.clone(), event_tx.clone(), ready.clone(), busy.clone());
-                                    thread::spawn(move || reader(args.0, args.1, args.2, args.3, args.4));
-                                    session = Some((child, writer, ready, busy));
+                                    let reader = thread::spawn(move || reader(args.0, args.1, args.2, args.3, args.4));
+                                    session = Some((child, writer, ready, busy, reader));
                                 }
                                 _ => { let _ = child.kill(); let _ = child.wait(); emit(&event_tx, "Could not open brain pipes"); }
                             }
@@ -101,7 +104,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                 }
                 Command::Text(text) => {
                     if text.trim().is_empty() { let _ = event_tx.send(Event::Rejected(text, "Empty message".into())); continue; }
-                    if let Some((_, writer, ready, busy)) = session.as_ref() {
+                    if let Some((_, writer, ready, busy, _)) = session.as_ref() {
                         if busy.swap(true, Ordering::SeqCst) { let _ = event_tx.send(Event::Rejected(text, "Wait for the current turn".into())); continue; }
                         let msg = json!({"type":"user_text","text":text});
                         let mut out = match writer.lock() { Ok(out) => out, Err(_) => { busy.store(false, Ordering::SeqCst); let _ = event_tx.send(Event::Rejected(text, "Body input lock failed".into())); continue; } };
@@ -115,7 +118,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                 }
             }
         }
-        if let Some((mut child, writer, _, _)) = session {
+        if let Some((mut child, writer, _, _, reader)) = session {
             if let Ok(mut out) = writer.try_lock() { let _ = writeln!(out, "{}", json!({"type":"shutdown"})).and_then(|_| out.flush()); }
             let deadline = Instant::now() + Duration::from_secs(2);
             loop {
@@ -125,6 +128,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                     _ => { let _ = child.kill(); let _ = child.wait(); break; }
                 }
             }
+            let _ = reader.join();
         }
     });
     (cmd_tx, event_rx)
