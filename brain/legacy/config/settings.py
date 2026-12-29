@@ -114,6 +114,9 @@ class Settings:
     # TEXT TO SPEECH - PIPER
     # ==========================================
 
+    TTS_SPEED = 1.0
+    TTS_VOLUME = 1.0
+
     PIPER_MODEL_PATH = (
         PROJECT_ROOT
         / "models"
