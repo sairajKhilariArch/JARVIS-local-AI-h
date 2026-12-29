@@ -19,6 +19,10 @@ impl Turn {
         if !self.pending.is_empty() { parts.push(self.pending.clone()); }
         parts.join("\n")
     }
+    pub fn abort(&mut self) {
+        self.committed.clear();
+        self.pending.clear();
+    }
     pub fn finish(&mut self) -> Option<String> {
         let text = self.preview();
         self.committed.clear();
@@ -41,6 +45,11 @@ mod tests {
         let mut t=Turn::default(); assert!(t.finish().is_none()); t.delta("नमस्ते");
         assert_eq!(t.preview(),"नमस्ते"); assert_eq!(t.finish().as_deref(),Some("नमस्ते"));
         assert!(t.finish().is_none());
+    }
+    #[test] fn disconnect_discards_every_segment_and_next_turn_starts_clean() {
+        let mut t=Turn::default(); t.reply("completed segment"); t.delta("partial");
+        t.abort(); assert_eq!(t.preview(), ""); assert!(t.finish().is_none());
+        t.reply("new turn"); assert_eq!(t.finish().as_deref(),Some("new turn"));
     }
     #[test] fn unicode_and_whitespace_deltas_are_preserved() {
         let mut t=Turn::default(); t.delta("Hello "); t.delta("🌍");
