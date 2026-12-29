@@ -5,13 +5,13 @@ import { Palette, HudButton } from "theme.slint";
 component MessageBubble inherits Rectangle {
     in property <ChatMessage> message;
     callback copy(string);
-    background: message.role == "YOU" ? Palette.user : Palette.panel;
+    background: message.role == "YOU" ? Palette.user : Palette.background;
     border-radius: 2px;
     border-width: 1px;
     border-color: Palette.border;
     VerticalLayout {
-        padding: 12px;
-        spacing: 6px;
+        padding: 14px;
+        spacing: 8px;
         HorizontalLayout {
  spacing: 8px;
  Rectangle { width: 3px; background: message.role == "YOU" ? Palette.secondary : Palette.accent; }
@@ -20,7 +20,7 @@ component MessageBubble inherits Rectangle {
  HudButton { text: "Copy"; accessible-label: "Copy message"; clicked => { root.copy(root.message.content); } }
 }
 Rectangle { height: 1px; background: Palette.border; }
-        Text { text: message.display; color: Palette.text; wrap: word-wrap; }
+        Text { text: message.display; color: Palette.text; font-size: 14px; wrap: word-wrap; }
     }
 }
 export component MainWindow inherits Window {
@@ -126,7 +126,12 @@ export component MainWindow inherits Window {
                     if root.page == "Chat": ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
-                            alignment: start; spacing: 8px;
+                            alignment: start; spacing: 12px;
+                            if root.messages.length > 0: HorizontalLayout {
+                                Text { text: "SESSION / " + root.chat-titles[root.chat-index]; color: Palette.muted; font-size: 11px; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: root.messages.length + " messages"; color: Palette.muted; font-size: 11px; }
+                            }
                             if root.messages.length == 0: Rectangle {
  background: Palette.background; border-width: 1px; border-color: Palette.border; border-radius: 2px;
  VerticalLayout {
@@ -138,7 +143,7 @@ export component MainWindow inherits Window {
 }
                             for message in root.messages: MessageBubble { message: message; copy(text) => { root.copy-text(text); } }
                             if root.streaming-text != "": MessageBubble {
-                                message: { role: "JARVIS", content: root.streaming-text, display: root.streaming-text };
+                                message: { role: "JARVIS", content: root.streaming-text, display: "GENERATING / LIVE\n\n" + root.streaming-text };
                                 copy(text) => { root.copy-text(text); }
                             }
                         }
