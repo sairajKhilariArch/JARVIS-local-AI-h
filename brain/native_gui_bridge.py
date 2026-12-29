@@ -129,6 +129,28 @@ def main(assistant=None, commands=None):
                 emit("settings", supported_languages=["en", "hi", "mr"], speech_language=("auto" if Settings.SPEECH_AUTO_DETECT else Settings.SPEECH_DEFAULT_LANGUAGE),
                      input_device=Settings.VOICE_INPUT_DEVICE)
                 continue
+            if kind == "set_audio_devices":
+                if executor_lock.locked():
+                    emit("error", text="Assistant busy")
+                    continue
+                input_device, output_device = command.get("input_device"), command.get("output_device")
+                if any(value is not None and (type(value) is not int or value < 0) for value in (input_device, output_device)):
+                    emit("error", text="Audio devices must be non-negative integer indices or null")
+                    continue
+                try:
+                    import sounddevice as sd
+                    if input_device is not None:
+                        sd.check_input_settings(device=input_device, channels=1)
+                    if output_device is not None:
+                        sd.check_output_settings(device=output_device, channels=1)
+                except Exception:
+                    emit("error", text="Audio device is unavailable")
+                    continue
+                from config.settings import Settings
+                Settings.VOICE_INPUT_DEVICE = input_device
+                Settings.VOICE_OUTPUT_DEVICE = output_device
+                emit("audio_devices", input_device=input_device, output_device=output_device)
+                continue
             if kind == "set_speech_language":
                 from config.settings import Settings
                 language = command.get("language")
