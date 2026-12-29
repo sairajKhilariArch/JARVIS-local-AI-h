@@ -300,6 +300,8 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             HudButton { text: "Submit task"; clicked => { root.saarthi-action("submit",sa-id.text,sa-text.text,""); } }
                             HudButton { text: "Recent runs"; clicked => { root.saarthi-action("runs","","",""); } }
+                            HudButton { text: "Progress"; clicked => { root.saarthi-action("progress",sa-id.text,"",""); } }
+                            HudButton { text: "Results"; clicked => { root.saarthi-action("result",sa-id.text,"",""); } }
                             HudButton { text: "Run details"; clicked => { root.saarthi-action("run",sa-id.text,"",""); } }
                             HudButton { text: "Cancel run"; clicked => { root.saarthi-action("cancel",sa-id.text,"",""); } }
                         }
