@@ -34,11 +34,14 @@ export component MainWindow inherits Window {
     in-out property <string> prompt;
     in-out property <string> page: "Chat";
     in-out property <bool> locked: false;
+    in-out property <bool> confirm-delete: false;
+    in-out property <string> title-draft;
     callback connect();
     callback send(string);
     callback new-chat();
     callback select-chat(int);
     callback delete-chat();
+    callback rename-chat(string);
     VerticalLayout {
         padding: 16px; spacing: 10px;
         HorizontalLayout {
@@ -66,7 +69,7 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
                     Text { text: "CONVERSATIONS"; color: Palette.muted; font-size: 12px; }
-                    Button { text: "+ New chat"; enabled: !root.locked; clicked => { root.new-chat(); } }
+                    Button { text: "+ New chat"; enabled: !root.locked; clicked => { root.confirm-delete = false; root.new-chat(); } }
                     ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
@@ -74,11 +77,13 @@ export component MainWindow inherits Window {
                             for title[index] in root.chat-titles: Button {
                                 text: index == root.chat-index ? "• " + title : title;
                                 enabled: !root.locked;
-                                clicked => { root.select-chat(index); }
+                                clicked => { root.confirm-delete = false; root.select-chat(index); }
                             }
                         }
                     }
-                    Button { text: "Delete current"; enabled: !root.locked; clicked => { root.delete-chat(); } }
+                    LineEdit { text <=> root.title-draft; placeholder-text: "Rename current chat"; }
+                    Button { text: "Rename"; enabled: !root.locked && root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; } }
+                    Button { text: root.confirm-delete ? "Confirm delete" : "Delete current"; enabled: !root.locked; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; } else { root.confirm-delete = true; } } }
                 }
             }
             Rectangle {
