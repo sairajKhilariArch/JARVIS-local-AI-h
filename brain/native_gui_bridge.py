@@ -88,7 +88,7 @@ def main(assistant=None, commands=None):
     worker = None
     for line in commands:
         try:
-            if len(line) > 1_000_000:
+            if len(line.encode("utf-8")) > 1_000_000:
                 raise ValueError("Command exceeds size limit")
             command = json.loads(line)
             if not isinstance(command, dict):
