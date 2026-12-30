@@ -1,104 +1,58 @@
 # GUI verification
 
-Run from repository root:
+Run these commands from the repository root. Record the result for each command in the pull request description. A successful build does not replace the Windows manual checks below.
 
 ```powershell
 cargo fmt --manifest-path gui/Cargo.toml -- --check
+cargo clippy --manifest-path gui/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path gui/Cargo.toml
+cargo build --release --manifest-path gui/Cargo.toml
 cargo build --manifest-path body/Cargo.toml
-cargo run --manifest-path gui/Cargo.toml
+cd brain; python -m pytest tests -q
 ```
 
-Manual checks:
-- Start Body and send a text request.
-- Confirm accepted and reply messages appear.
-- Restart GUI and verify history.
-- Test disconnected, busy, and empty input.
-- Close while a request is running.
-- Test long messages and narrow window.
-- Confirm tools remain disabled in this preview.
+## Implemented in this preview
 
-History is stored locally in the OS state directory (LOCALAPPDATA on Windows). JARVIS_GUI_HISTORY overrides the path for development. History is plaintext; do not put secrets in it. Persistence errors should not stop chat. The workspace supports multiple conversations.
+- The Python Body remains the existing backend. Protocol stdout isolation is already in `main`; stdout carries NDJSON while Python-level diagnostics go to stderr.
+- The main window has an explicit Offline, Connecting, Connected, Busy, and Error state. The HUD is constructed once and shown or hidden through the same instance.
+- Sidebar integrations scroll. Chat archives hide below 900 px. Composer voice controls use short labels in two rows. The root layout no longer binds its width and height back to its parent.
+- Settings groups AI Models, Voice & Responses, Computer / Permissions, Access, HUD, Saarthi, Bars, About, and Appearance. Saarthi developer actions and managed-memory controls are collapsed under Advanced / Developer.
+- Voice, screen analysis, Saarthi, and approvals use existing protocol commands. Copy remains the only per-message action because the backend has no regenerate, reaction, edit, or delete-message command.
+- Attach and Build, Plan, Mission, and Skills are disabled with accessible reasons because the current protocol has no matching commands. Screen analysis and Speak use existing commands.
+- Model and LM Studio status, CPU, RAM, GPU, VRAM, and session time are not provided by the current backend and are shown as unavailable or omitted. Microphone and speaker lists show a connection hint or an empty-device message.
+- Code Studio says it is not available in this build. Saarthi shows the response from `saarthi_status` and exposes the existing action command. Approvals show the requested tool and message and resolve through `resolve_approval`.
+- The palette uses opaque panels with cyan borders. Windows acrylic or mica blur is not enabled. Orbitron, Rajdhani, and JetBrains Mono font files are bundled with their SIL Open Font License texts; the app does not fetch fonts at runtime.
+- The Python PySide6 fallback and launcher paths are unchanged. No GUI parity with the Python application is claimed.
 
-The Python GUI remains the full-featured interface until parity is verified.
+## Automated checks observed in this checkout
 
-## Multi-conversation workspace
+| Command | Result |
+| --- | --- |
+| `cargo fmt --manifest-path gui/Cargo.toml -- --check` | Failed. The GUI Rust sources have broad existing formatting diffs; no repository-wide formatting-only rewrite was applied. |
+| `cargo clippy --manifest-path gui/Cargo.toml --all-targets -- -D warnings` | Passed. |
+| `cargo test --manifest-path gui/Cargo.toml` | Passed: 86 tests. |
+| `cargo build --release --manifest-path gui/Cargo.toml` | Passed. |
+| `cargo build --manifest-path body/Cargo.toml` | Passed. |
+| `cd brain; python -m pytest tests -q` | Failed with the system Python because `pytest` is not installed there. |
+| Same Python tests using the existing project virtual environment | Passed: 20 tests. |
 
-- Start a new chat, rename it, switch between chats, and confirm deletion.
-- Restart and verify selected chat and messages restore.
-- Verify the old single-chat history imports when no v2 workspace exists.
-- Confirm switching is disabled while a Body turn is pending.
-- Corrupt the primary workspace with a valid backup and verify recovery.
-- History remains plaintext and local. Do not store secrets.
+The Windows runtime checks below were not performed in this checkout.
 
-The workspace uses a versioned JSON file and one backup. Writes are staged and synced before replacement; recovery uses one validated backup. It is not encrypted or a fully transactional database. Voice, tools, Code Studio and Saarthi remain outside this PR.
+## Manual Windows checks still required
 
-## PR 9 stability verification
+- Start the GUI and confirm that Body reaches Connected. Disconnect or make Body fail to start and confirm the Error state and retry controls.
+- Send a message, cancel a running request, and confirm the composer controls for each state.
+- Inspect 720 × 480 and 1100 × 720 windows. Check sidebar, archive, System panel, composer, buttons, and long labels at 100% and 150% scaling.
+- Open and hide the HUD repeatedly and confirm there is only one HUD window. Check idle, connecting, busy, voice, error, and reduced-motion states.
+- Use voice input, voice conversation, spoken output, and interruption with real microphone and speaker devices; verify empty and failed-device paths.
+- Confirm Saarthi status reflects the backend response and that approvals show the tool and request message. Approve once and Deny, then confirm `approval_cleared` closes the panel.
+- Check keyboard focus and activation, contrast, resize behavior, settings persistence, and reduced-motion behavior.
+- Confirm the launcher still falls back to the Python PySide6 app.
 
-- Run the Windows GitHub Actions workflow and confirm GUI tests, release build, and Body debug build.
-- Verify the event worker can capture the thread-safe workspace and the GUI builds.
-- Verify missing/corrupt primary recovery and preservation of the previous version.
-- Rename a chat, switch to another chat, and confirm stale rename text clears.
-- Manually verify startup, reconnect, sending, closing during a turn, and long transcript rendering.
-- Known limitation: replacing an existing file on Windows requires a remove/rename window; the backup is the recovery path. No crash/power-loss guarantee is claimed.
+## Known limits
 
-## Message rendering and clipboard
-
-- Run `cargo test --manifest-path gui/Cargo.toml` and `cargo build --release --manifest-path gui/Cargo.toml`.
-- Send Markdown with headings, lists, inline code, and fenced code; verify readable text and language labels.
-- Click Copy and paste into an editor; verify the original Markdown is copied exactly.
-- Restart and verify the original Markdown persists. Test Unicode, long messages, and clipboard failure.
-- Send a multiline first message and verify the chat title is one line.
-- The presentation is plain text, not syntax-highlighted rich Markdown. The draft transcript supports delta events; genuine model token streaming and automatic scrolling still require runtime verification.
-
-## Turn integrity and recovery
-
-- Test a committed reply followed by streamed text and a final reply. Earlier replies must remain visible.
-- Disconnect during a partial turn. No incomplete assistant reply should be persisted.
-- Try sending while disconnected. The composer must retain its text.
-- Corrupt both settings files and verify saving refuses to overwrite the invalid primary.
-- Automated regression tests cover segmented replies, Unicode preview, whitespace-only turns, explicit discard, and invalid settings backups.
-
-## Activity diagnostics
-
-- Open Activity, connect Body and send a request. Verify lifecycle entries appear newest first.
-- Verify clear activity empties the list without deleting conversation history.
-- Diagnostics are bounded to 100 entries and must not contain prompt or assistant text.
-- Disconnect during a response and verify the incomplete assistant reply is discarded and pending input can be retried.
-- Run Rust tests and Windows CI before merging.
-
-## Reconnect isolation
-
-- Connect, terminate the Body during a request, then reconnect immediately.
-- Verify late events from the previous Body cannot clear the new session or commit an old reply.
-- Repeat reconnect several times and verify only the latest process updates the GUI.
-- Automated generation tests cover identity comparison and event envelope; Windows process-race testing remains required.
-
-## HUD design system
-
-- Verify every custom button is visible, clickable and disabled when required.
-- Verify hover, pressed and disabled states at 100% and 150% scaling.
-- Verify keyboard activation and focus visibility; custom button keyboard support remains a release gate.
-- Verify dark background, cyan accents and readable muted text on Windows.
-- Run cargo test and release build before merging.
-
-## Release gate — Windows smoke test
-
-- [ ] Launch GUI and connect Body.
-- [ ] Send text and verify streaming and final rendering.
-- [ ] Test copy, search, rename and delete.
-- [ ] Restart and verify compact and reduced-motion preferences.
-- [ ] Check keyboard focus, scaling and window resizing.
-- [ ] Confirm Code, Saarthi and Approvals remain labeled as unsupported.
-
-Do not mark these checks complete without executing them.
-
-## Tactical HUD batch
-
-- Verify the header shows offline, online and processing distinctly.
-- Verify narrow window layout at 720px and standard layout at 1100px.
-- Verify conversation count, search, cancel deletion and copy.
-- Verify activity cards and privacy boundary.
-- Verify Code, Saarthi and Approvals remain explicitly unsupported.
-- Run cargo test and release build; visually inspect on Windows.
-- Immediate merges are not evidence that CI or manual smoke tests passed.
+- Computer control remains governed by the existing Python approval and safety checks. The GUI change does not grant additional permissions.
+- The current backend protocol does not report model identity, LM Studio state, host resource metrics, session duration, or per-message actions.
+- Code Studio remains unavailable in the Rust preview. The Python application remains the full-featured fallback.
+- Opaque panels are used instead of OS blur. Font license texts are under `gui/assets/fonts/` next to each bundled family.
+- No parity, end-to-end Windows runtime, DPI, device, or reviewer manual check should be marked complete until someone runs it and records evidence.

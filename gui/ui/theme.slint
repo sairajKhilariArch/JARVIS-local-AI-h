@@ -9,9 +9,13 @@ export global Palette {
     out property <color> text: #dceaf1;
     out property <color> muted: #a2bdc9;
     out property <color> user: #102d3a;
+    out property <string> heading-font: "Orbitron";
+    out property <string> body-font: "Rajdhani";
+    out property <string> code-font: "JetBrains Mono";
 }
 export component HudButton inherits Rectangle {
     in property <string> text;
+    in property <string> tooltip: "";
     in property <bool> enabled: true;
     callback clicked();
     border-radius: 2px;
@@ -39,6 +43,10 @@ export component HudButton inherits Rectangle {
         text: root.text;
         color: root.enabled ? Palette.text : Palette.muted;
         font-size: 12px;
+        width: 100%;
+        height: 100%;
+        wrap: word-wrap;
+        font-family: Palette.body-font;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -46,4 +54,5 @@ export component HudButton inherits Rectangle {
         enabled: root.enabled;
         clicked => { root.clicked(); }
     }
+    if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
 }

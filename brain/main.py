@@ -254,7 +254,11 @@ def main():
     except Exception:
         pass
 
-    # Reserve stdout for NDJSON before loading any application dependencies.\n    protocol_output = sys.stdout\n    sys.stdout = sys.stderr\n\n    config_path = sys.argv[1] if len(sys.argv) > 1 else None
+    # Reserve stdout for NDJSON before loading any application dependencies.
+    protocol_output = sys.stdout
+    sys.stdout = sys.stderr
+
+    config_path = sys.argv[1] if len(sys.argv) > 1 else None
     try:
         config = load_config(config_path)
     except Exception as error:
