@@ -11,7 +11,7 @@ monitoring, progress events, approval-required notices, and final output
 retrieval.
 """
 
-from app.saarthi.client import (
+from brain.app.saarthi.client import (
     CAPABILITIES_PATH,
     HEALTH_PATH,
     MAX_PROJECT_FOLDER_LENGTH,
@@ -70,14 +70,14 @@ from app.saarthi.client import (
     redact_token,
     validate_run_id,
 )
-from app.saarthi.config import (
+from brain.app.saarthi.config import (
     SaarthiConfig,
     SaarthiConfigError,
     clamp_poll_interval,
     normalize_base_url,
 )
-from app.saarthi.store import RunMonitorStore
-from app.saarthi.worker import (
+from brain.app.saarthi.store import RunMonitorStore
+from brain.app.saarthi.worker import (
     EVENT_ACTIVATION,
     EVENT_ACTIVATION_CANCELLED,
     EVENT_APPROVAL_CONFIRMATION,

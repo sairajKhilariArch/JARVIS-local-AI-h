@@ -14,15 +14,15 @@ JARVIS keeps ownership of the model provider, Saarthi credentials, projects,
 confirmation and Saarthi calls. The bridge never submits a Saarthi task.
 """
 
-from app.wt_bridge.config import (
+from brain.app.wt_bridge.config import (
     BridgeConfig,
     BridgeConfigError,
     DEFAULT_BRIDGE_PORT,
     LOOPBACK_HOST,
 )
-from app.wt_bridge.handoff import BridgeHandoffCoordinator
-from app.wt_bridge.server import BridgeServer, BridgeServerError
-from app.wt_bridge.service import BridgeError, BridgeService
+from brain.app.wt_bridge.handoff import BridgeHandoffCoordinator
+from brain.app.wt_bridge.server import BridgeServer, BridgeServerError
+from brain.app.wt_bridge.service import BridgeError, BridgeService
 
 __all__ = [
     "BridgeConfig",

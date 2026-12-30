@@ -258,7 +258,7 @@ maya_engine/cache/
 *.ckpt
 
 # Legacy downloaded models
-/brain/legacy/models/
+/brain/models/
 
 # Whisper binary model
 **/model.bin

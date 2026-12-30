@@ -67,13 +67,18 @@ built and verified in the Rust GUI.
   `brain.speech` packages. It does not call `brain.legacy_bootstrap.install()`
   or import `brain.legacy`.
 - `brain.app` holds the new application layer: assistant, LLM client and
-  providers, model commands, secure credential store, vision, bounded queue and
-  Saarthi client/config.
-- Direct `brain.legacy` imports remain only in `brain/run.py` (the unchanged
-  PySide6 fallback launcher) and inside `brain/legacy/`.
-- Shared data paths in `brain.config.settings` still point `PROJECT_ROOT` at
-  `brain/legacy` for existing local models, memory and voice files. This keeps
-  existing installs working; moving those data files is a separate step.
+  providers, model commands, secure credential store, vision, bounded queue,
+  entry points, root-level `main.py` launcher, Qt UI/HUD (`brain.app.ui`),
+  web bridge (`brain.app.wt_bridge`) and Saarthi integration.
+- `brain/run.py` launches `brain.app.main` directly. `brain.legacy_bootstrap`
+  is removed; production code has no `brain.legacy` imports.
+- `PROJECT_ROOT` now points at `brain`. Shared memory, models, logs and voice
+  notes were moved from `brain/legacy` to `brain/memory`, `brain/models`,
+  `brain/logs` and `brain/voice_notes`. The Maya engine, MCP server config,
+  assets and website were moved to `brain/maya_engine`, `brain/config`,
+  `brain/assets` and `brain/website`.
+- `brain/legacy/` remains only as compatibility shims for old flat imports and
+  the legacy test suite.
 - Voice fixes: recognized words now send automatically like the legacy app;
   silent recordings show a real "No speech recognized" error; backend errors
   show in the error card; "Interrupt speech" stops normal spoken replies,

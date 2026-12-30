@@ -21,7 +21,7 @@ class PhaseAuditTests(unittest.TestCase):
             self.assertEqual(len(store.list("match")), 100)
 
     def test_recycle_rejection_does_not_execute(self):
-        from brain.legacy.computer_control.files import FileManager, FileAccessError
+        from brain.computer_control.files import FileManager, FileAccessError
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             outside = root.parent / "outside-audit-test.txt"

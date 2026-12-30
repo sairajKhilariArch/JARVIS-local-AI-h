@@ -174,7 +174,7 @@ class MayaEngineTests(unittest.TestCase):
         # match the files on disk. No fake readiness.
         from pathlib import Path
 
-        root = Path(__file__).resolve().parent.parent / "maya_engine"
+        root = Path(__file__).resolve().parents[2] / "maya_engine"
         expect = (root / "maya_service.py").is_file() and (
             root / ".venv" / "Scripts" / "python.exe"
         ).is_file()

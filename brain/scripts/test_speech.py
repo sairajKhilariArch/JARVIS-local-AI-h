@@ -1,7 +1,7 @@
 
 from faster_whisper import WhisperModel
 
-MODEL_PATH = r"models\whisper-large-v3-turbo"
+MODEL_PATH = r"brain\models\whisper-large-v3-turbo"
 
 print("Loading JARVIS speech recognition...")
 

@@ -112,7 +112,7 @@ class BridgeTests(unittest.TestCase):
         self.assertIn(("status", {"text": "Continuous voice stopped"}), events)
 
     def test_speech_language_modes_roundtrip(self):
-        from config.settings import Settings
+        from brain.config.settings import Settings
         events = []
         commands = [json.dumps({"type":"get_settings"}),
                     json.dumps({"type":"set_speech_language","language":"hi"}),
@@ -125,7 +125,7 @@ class BridgeTests(unittest.TestCase):
         self.assertIn(("error", {"text":"Unsupported speech language"}), events)
 
     def test_settings_reports_both_audio_devices(self):
-        from config.settings import Settings
+        from brain.config.settings import Settings
         events = []
         with patch.object(Settings, "VOICE_INPUT_DEVICE", 2), patch.object(Settings, "VOICE_OUTPUT_DEVICE", 5), patch.object(bridge, "restore_audio_settings", return_value=(2, 5)), patch.object(bridge, "emit", side_effect=lambda kind, **fields: events.append((kind, fields))):
             bridge.main(Assistant(), [json.dumps({"type": "get_settings"})])

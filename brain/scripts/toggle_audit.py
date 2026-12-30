@@ -4,8 +4,8 @@ sys.path.insert(0, ".")
 from PySide6.QtWidgets import QApplication, QDialog
 from PySide6.QtGui import QPixmap, QPainter
 app = QApplication.instance() or QApplication([])
-from app.ui.design_system import Switch, apply_switch_theme
-from app.ui import qt_theme
+from brain.app.ui.design_system import Switch, apply_switch_theme
+from brain.app.ui import qt_theme
 
 def sample(sw):
     pix = QPixmap(sw.size())

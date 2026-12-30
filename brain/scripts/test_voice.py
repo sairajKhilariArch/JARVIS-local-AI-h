@@ -3,7 +3,7 @@ from pathlib import Path
 from piper import PiperVoice
 import wave
 
-MODEL_PATH = Path("models/piper/en_US-lessac-medium.onnx")
+MODEL_PATH = Path("brain/models/piper/en_US-lessac-medium.onnx")
 OUTPUT_PATH = Path("jarvis_voice.wav")
 
 print("Loading JARVIS voice...")
