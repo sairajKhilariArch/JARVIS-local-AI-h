@@ -15,11 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from brain.legacy_bootstrap import install  # noqa: E402
-
-install()
-
-from app.main import main  # noqa: E402
+from brain.app.main import main  # noqa: E402
 
 
 if __name__ == "__main__":

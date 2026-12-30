@@ -18,9 +18,7 @@ sys.stdout = sys.stderr
 if hasattr(_protocol_stdout, "reconfigure"):
     _protocol_stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 
-from brain.legacy_bootstrap import install
-install()
-from config.settings import Settings
+from brain.config.settings import Settings
 
 _lock = threading.Lock()
 def emit(kind, **fields):
@@ -126,7 +124,7 @@ def wait_for_wake(stop):
     import numpy as np
     import sounddevice as sd
     from openwakeword.model import Model
-    from speech.wake_listener import SAMPLE_RATE, CHUNK_SIZE, THRESHOLD
+    from brain.speech.wake_listener import SAMPLE_RATE, CHUNK_SIZE, THRESHOLD
     model = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16",
                         blocksize=CHUNK_SIZE, device=Settings.VOICE_INPUT_DEVICE) as microphone:
@@ -142,7 +140,7 @@ def wait_for_wake(stop):
 def main(assistant=None, commands=None):
     sys.stdout = sys.stderr
     if assistant is None:
-        from app.assistant import JARVIS
+        from brain.app.assistant import JARVIS
         assistant = JARVIS()
     Settings.TTS_SPEED, Settings.TTS_VOLUME = restore_voice_parameters()
     if commands is None:
@@ -162,9 +160,9 @@ def main(assistant=None, commands=None):
     finish_recording = threading.Event()
     playback_stop = threading.Event()
     pending_memory = {}
-    from native_saarthi import NativeSaarthi
+    from brain.native_saarthi import NativeSaarthi
     saarthi = NativeSaarthi()
-    from native_screen import NativeScreen
+    from brain.native_screen import NativeScreen
     computer = NativeScreen()
     operation = None  # owned by the command loop; only the matching worker uses it
     def run(text, auto_speak=False, approval=None, release=True, playback_stop=None):
@@ -191,7 +189,7 @@ def main(assistant=None, commands=None):
                 emit("speak", text=reply)
                 if auto_speak and reply.strip() and not stop.is_set():
                     try:
-                        from voice.speaker import Speaker
+                        from brain.voice.speaker import Speaker
                         emit("status", text="Speaking", output="piper")
                         Speaker().speak(reply, stop_event=playback_stop if playback_stop is not None else stop, output_device=getattr(Settings, "VOICE_OUTPUT_DEVICE", None))
                     except Exception as exc:
@@ -383,7 +381,7 @@ def main(assistant=None, commands=None):
                 except Exception:
                     emit("error", text="Audio device is unavailable")
                     continue
-                from config.settings import Settings
+                from brain.config.settings import Settings
                 try:
                     save_audio_settings(input_device, output_device)
                 except OSError:
@@ -394,7 +392,7 @@ def main(assistant=None, commands=None):
                 emit("audio_devices", input_device=input_device, output_device=output_device)
                 continue
             if kind == "set_speech_language":
-                from config.settings import Settings
+                from brain.config.settings import Settings
                 language = command.get("language")
                 if language not in ("auto", "en", "hi", "mr"):
                     emit("error", text="Unsupported speech language")
@@ -432,7 +430,7 @@ def main(assistant=None, commands=None):
                 stop.clear()
                 def speak_text(text=text):
                     try:
-                        from voice.speaker import Speaker
+                        from brain.voice.speaker import Speaker
                         emit("status", text="Speaking", output="piper")
                         Speaker().speak(text, stop_event=stop, output_device=getattr(Settings, "VOICE_OUTPUT_DEVICE", None))
                     except Exception as exc:
@@ -462,8 +460,8 @@ def main(assistant=None, commands=None):
                 stop.clear()
                 def conversation_loop():
                     try:
-                        from speech.recorder import VoiceRecorder
-                        from speech.recognizer import SpeechRecognizer
+                        from brain.speech.recorder import VoiceRecorder
+                        from brain.speech.recognizer import SpeechRecognizer
                         if wake_required:
                             emit("status", text="Waiting for Hey JARVIS")
                             if not wait_for_wake(stop):
@@ -530,8 +528,8 @@ def main(assistant=None, commands=None):
                 finish_recording.clear()
                 def listen():
                     try:
-                        from speech.recorder import VoiceRecorder
-                        from speech.recognizer import SpeechRecognizer
+                        from brain.speech.recorder import VoiceRecorder
+                        from brain.speech.recognizer import SpeechRecognizer
                         with tempfile.TemporaryDirectory() as directory:
                             path = Path(directory) / "command.wav"
                             emit("status", text="Listening")

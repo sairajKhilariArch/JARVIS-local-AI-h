@@ -132,7 +132,7 @@ def build_screen_registry(
     ocr = ocr if ocr is not None else OcrEngine()
     if vision is None:
         try:
-            from brain.legacy.app.vision import ScreenVisionService
+            from brain.app.vision import ScreenVisionService
 
             vision = ScreenVisionService(screen=screen, ocr=ocr)
         except Exception:
@@ -297,7 +297,7 @@ def build_screen_registry(
 
     def describe_screen(question=""):
         """Capture once, look with vision if loaded, else OCR. Deletes file."""
-        from brain.legacy.app.vision import VisionFailed, VisionUnavailable
+        from brain.app.vision import VisionFailed, VisionUnavailable
 
         capture = screen.capture()
         mark_consent()
@@ -358,7 +358,7 @@ def build_screen_registry(
 
     def capture_screen_region(left=0, top=0, width=0, height=0, question=""):
         """Capture one chosen area once, describe it, delete the file."""
-        from brain.legacy.app.vision import VisionFailed, VisionUnavailable
+        from brain.app.vision import VisionFailed, VisionUnavailable
 
         capture = screen.capture_region(left, top, width, height)
         mark_consent()
