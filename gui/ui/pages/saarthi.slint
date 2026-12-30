@@ -6,5 +6,21 @@ export component SaarthiPage inherits Rectangle {
     callback refresh();
     callback action(string,string,string,string);
     background: transparent;
-    VerticalLayout { spacing: 16px; Text { text: "Saarthi"; color: Palette.accent; font-family: Palette.heading-font; font-size: 12px; } Rectangle { height: 110px; background: Palette.panel; border-radius: 14px; border-width: 1px; border-color: Palette.border; VerticalLayout { padding: 18px; spacing: 10px; Text { text: root.status; color: Palette.text; wrap: word-wrap; } HudButton { text: "Check connection"; enabled: root.ready; clicked => { root.refresh(); } } } } }
+    VerticalLayout {
+        alignment: start;
+        spacing: 16px;
+        Text { text: "Saarthi"; color: Palette.accent; font-family: Palette.heading-font; font-size: 12px; letter-spacing: 1.2px; }
+        Rectangle {
+            background: Palette.glass;
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: Palette.border;
+            VerticalLayout {
+                padding: 18px;
+                spacing: 10px;
+                Text { text: root.status; color: Palette.text; font-family: Palette.body-font; font-size: 14px; wrap: word-wrap; horizontal-alignment: left; }
+                if root.ready: HudButton { text: "Check connection"; clicked => { root.refresh(); } }
+            }
+        }
+    }
 }

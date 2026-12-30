@@ -9,5 +9,5 @@ export component ApprovalsPage inherits Rectangle {
     callback approve();
     callback deny();
     background: transparent;
-    VerticalLayout { spacing: 14px; Text { text: "Approvals"; color: Palette.accent; font-family: Palette.heading-font; font-size: 12px; } if root.pending: ApprovalCard { tool: root.tool; message: root.message; pending: true; approve => { root.approve(); } deny => { root.deny(); } } if !root.pending && root.result != "": ApprovalCard { tool: root.tool; message: root.message; result: root.result; pending: false; } if !root.pending && root.result == "": Text { text: "No pending approvals."; color: Palette.muted; font-size: 14px; } }
+    VerticalLayout { alignment: start; spacing: 14px; Text { text: "Approvals"; color: Palette.accent; font-family: Palette.heading-font; font-size: 12px; } if root.pending: ApprovalCard { tool: root.tool; message: root.message; pending: true; approve => { root.approve(); } deny => { root.deny(); } } if !root.pending && root.result != "": ApprovalCard { tool: root.tool; message: root.message; result: root.result; pending: false; } if !root.pending && root.result == "": Text { text: "No pending approvals."; color: Palette.muted; font-size: 14px; } }
 }

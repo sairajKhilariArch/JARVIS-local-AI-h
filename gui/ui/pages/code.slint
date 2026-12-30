@@ -3,5 +3,12 @@ import { Orb } from "../components/orb.slint";
 
 export component CodePage inherits Rectangle {
     background: transparent;
-    VerticalLayout { alignment: center; spacing: 12px; Orb { diameter: 56px; state: "Offline"; } Text { text: "Code workspace is not available in this build."; color: Palette.text; font-size: 16px; horizontal-alignment: center; wrap: word-wrap; } Text { text: "Open the Python PySide6 app for the full-featured workspace."; color: Palette.muted; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; } }
+    VerticalLayout {
+        alignment: center;
+        cross-axis-alignment: center;
+        spacing: 12px;
+        Orb { diameter: 56px; state: "Offline"; }
+        Text { text: "Code workspace is not available in this build."; color: Palette.text; font-family: Palette.body-font; font-size: 16px; horizontal-alignment: center; wrap: word-wrap; }
+        Text { text: "Open the Python PySide6 app for the full-featured workspace."; color: Palette.muted; font-family: Palette.body-font; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+    }
 }
