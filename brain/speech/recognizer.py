@@ -10,7 +10,7 @@ the model was.
 import numpy as np
 from faster_whisper import WhisperModel
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.speech.languages import (
     build_result,
     collapse_repeats,

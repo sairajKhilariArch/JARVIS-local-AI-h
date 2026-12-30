@@ -10,7 +10,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.news.errors import NewsError
 from brain.news.feeds import feeds_for, google_news_url
 from brain.news.provider import create_provider, format_date

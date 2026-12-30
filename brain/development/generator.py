@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.development.errors import ProjectError
 from brain.development.service import ProjectService
 

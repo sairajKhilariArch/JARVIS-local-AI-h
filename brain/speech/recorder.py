@@ -6,7 +6,7 @@ import numpy as np
 import sounddevice as sd
 import soundfile as sf
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 
 
 def _diag(diagnostics, **values):

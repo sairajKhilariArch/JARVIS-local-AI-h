@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from brain.localcalendar.errors import CalendarError, EventNotFound
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 
 
 def _parse_dt(value):

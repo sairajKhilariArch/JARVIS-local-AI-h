@@ -11,7 +11,7 @@ from datetime import date, datetime
 
 import requests
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.weather.errors import WeatherError
 
 

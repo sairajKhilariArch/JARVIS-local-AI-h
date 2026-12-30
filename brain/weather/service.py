@@ -5,7 +5,7 @@ Ambiguous names are never guessed: when several places share a name and no
 one of them clearly wins, JARVIS asks which one the user means.
 """
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.weather.errors import LocationAmbiguous, WeatherError
 from brain.weather.provider import create_provider
 

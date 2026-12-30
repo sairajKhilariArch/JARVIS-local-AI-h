@@ -9,7 +9,7 @@ executed and never treated as an instruction.
 
 from html.parser import HTMLParser
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.websearch.errors import WebSearchError
 from brain.websearch.provider import is_safe_url
 from brain.websearch.security import safe_open

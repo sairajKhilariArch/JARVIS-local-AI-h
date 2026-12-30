@@ -13,7 +13,7 @@ from urllib.parse import urljoin, urlsplit
 
 import requests
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.websearch.errors import WebSearchError
 from brain.websearch.provider import is_safe_url
 

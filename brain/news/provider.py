@@ -14,7 +14,7 @@ from xml.etree import ElementTree
 
 import requests
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.news.errors import NewsError
 
 

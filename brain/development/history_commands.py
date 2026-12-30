@@ -107,7 +107,7 @@ class HistoryController:
     """Answers questions about saved development tasks."""
 
     def __init__(self, history=None, engine=None, limit=None):
-        from brain.legacy.config.settings import Settings
+        from brain.config.settings import Settings
 
         self.engine = engine
         self.history = history if history is not None else (

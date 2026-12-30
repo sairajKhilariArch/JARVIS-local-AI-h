@@ -8,7 +8,7 @@ replace them with its own.
 
 from urllib.parse import quote_plus
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 
 
 BBC_WORLD = "https://feeds.bbci.co.uk/news/world/rss.xml"

@@ -12,7 +12,7 @@ and a missing temperature is an error, not a zero.
 import re
 from datetime import date
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.legacy.tools.errors import InvalidArguments, ToolFailed
 from brain.legacy.tools.registry import Tool, ToolRegistry
 from brain.legacy.tools.schema import Parameter

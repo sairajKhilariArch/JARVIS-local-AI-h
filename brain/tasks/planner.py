@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass, field
 
 from brain.legacy.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 
 MAX_GOAL = 500
 

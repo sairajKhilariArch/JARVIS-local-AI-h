@@ -8,7 +8,7 @@ away from personal folders and from traversal tricks.
 
 from pathlib import Path
 
-from brain.legacy.config.settings import PROJECT_ROOT, Settings
+from brain.config.settings import PROJECT_ROOT, Settings
 from brain.development.errors import ProjectError
 
 
