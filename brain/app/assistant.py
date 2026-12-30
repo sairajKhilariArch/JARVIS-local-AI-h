@@ -1226,7 +1226,7 @@ class JARVIS:
 
                 "role": "system",
 
-                "content": system_prompt(self.language),
+                "content": self._system_with_tools(),
 
             }
 
@@ -1897,7 +1897,7 @@ class JARVIS:
 
             "role": "system",
 
-            "content": system_prompt(self.language),
+            "content": self._system_with_tools(),
 
         }
 
@@ -2149,19 +2149,21 @@ class JARVIS:
 
 
 
+        pipeline = getattr(self, "tool_system", None)
+        if pipeline is not None and hasattr(pipeline, "clear_context"):
+            pipeline.clear_context()
+
         self.conversation = [
 
             {
 
                 "role": "system",
 
-                "content": system_prompt(self.language),
+                "content": self._system_with_tools(),
 
             }
 
         ]
-
-
 
 
 
