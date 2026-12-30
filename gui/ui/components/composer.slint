@@ -1,0 +1,136 @@
+import { TextEdit, LineEdit } from "std-widgets.slint";
+import { Palette, HudButton, Sizing } from "../theme.slint";
+import { IconButton } from "icon_button.slint";
+
+export component Composer inherits Rectangle {
+    in-out property <string> prompt: "";
+    in property <string> state;
+    in property <string> voice-state: "idle";
+    in property <bool> phase: false;
+    callback edit(string);
+    callback send(string);
+    callback cancel();
+    callback voice-input();
+    callback microphone-finish();
+    callback microphone-cancel();
+    callback screen-action(string,string,string);
+    callback pick-image();
+    callback quick-control(string,string);
+    in-out property <bool> tools-open: false;
+    in-out property <string> target: "";
+    property <bool> can-send: root.state == "Connected" && root.prompt != "";
+    height: root.tools-open && root.state == "Connected" ? 190px : 82px;
+    background: transparent;
+    VerticalLayout {
+        spacing: Sizing.space-2;
+        if root.tools-open && root.state == "Connected": Rectangle {
+            height: 100px;
+            background: Palette.glass;
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: Palette.border;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+                Text { text: "TOOLS"; color: Palette.accent; font-family: Palette.heading-font; font-size: 10px; letter-spacing: 1.2px; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    HudButton { text: "Analyze screen"; clicked => { root.screen-action("vision_screen", "", "Describe this screen"); root.tools-open = false; } }
+                    HudButton { text: "Analyze image"; clicked => { root.pick-image(); root.tools-open = false; } }
+                    HudButton { text: "Installed apps"; clicked => { root.screen-action("list_applications", "", ""); root.tools-open = false; } }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    LineEdit { horizontal-stretch: 1; text <=> root.target; placeholder-text: "App, window title, or URL"; }
+                    HudButton { text: "Open app"; enabled: root.target != ""; clicked => { root.quick-control("app_open", root.target); root.tools-open = false; } }
+                    HudButton { text: "Open site"; enabled: root.target != ""; clicked => { root.quick-control("website", root.target); root.tools-open = false; } }
+                }
+            }
+        }
+        Rectangle {
+            height: 74px;
+            background: Palette.glass;
+            border-radius: Sizing.pill-radius;
+            border-width: 1px;
+            border-color: Palette.border-strong;
+            HorizontalLayout {
+                cross-axis-alignment: center;
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 8px;
+                if root.state == "Connected": IconButton {
+                    icon: root.tools-open ? "close" : "plus";
+                    label: root.tools-open ? "Close tools" : "Open tools";
+                    clicked => { root.tools-open = !root.tools-open; }
+                }
+                TextEdit {
+                    horizontal-stretch: 1;
+                    text <=> root.prompt;
+                    placeholder-text: "Message J.A.R.V.I.S.";
+                    font-family: Palette.body-font;
+                    font-size: 15px;
+                    min-height: 50px;
+                    max-height: 58px;
+                    wrap: word-wrap;
+                    accessible-label: "Message input";
+                    edited => { root.edit(root.prompt); }
+                    key-pressed(event) => {
+                        if event.text == "\n" && !event.modifiers.shift && root.prompt != "" && root.state == "Connected" {
+                            root.send(root.prompt);
+                            accept
+                        } else {
+                            reject
+                        }
+                    }
+                }
+                if root.state == "Connected" && (root.voice-state == "idle" || root.voice-state == "listening"): Rectangle {
+                    width: 40px;
+                    height: 38px;
+                    background: transparent;
+                    if root.voice-state == "listening": Rectangle {
+                        x: 1px;
+                        y: 0px;
+                        width: 38px;
+                        height: 38px;
+                        border-radius: 19px;
+                        background: transparent;
+                        border-width: 1px;
+                        border-color: Palette.accent;
+                        opacity: root.phase ? 0.45 : 0.95;
+                        animate opacity { duration: 600ms; }
+                    }
+                    IconButton {
+                        x: 1px;
+                        y: 1px;
+                        icon: "mic";
+                        label: root.voice-state == "listening" ? "Finish voice input" : "Start voice input";
+                        clicked => {
+                            if root.voice-state == "listening" { root.microphone-finish(); } else { root.voice-input(); }
+                        }
+                    }
+                }
+                if root.voice-state == "listening": HudButton { text: "Cancel"; tooltip: "Cancel voice input"; clicked => { root.microphone-cancel(); } }
+                if root.state == "Working": HudButton { text: "Stop"; tooltip: "Stop the current response"; clicked => { root.cancel(); } }
+                Rectangle {
+                    width: 42px;
+                    height: 42px;
+                    border-radius: 21px;
+                    background: root.can-send ? Palette.accent : Palette.control;
+                    border-width: 1px;
+                    border-color: root.can-send ? Palette.accent : Palette.border;
+                    accessible-role: button;
+                    accessible-label: "Send message";
+                    Text {
+                        text: "↑";
+                        color: root.can-send ? Palette.background : Palette.muted;
+                        font-size: 22px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    send-touch := TouchArea { enabled: root.can-send; clicked => { root.send(root.prompt); } }
+                    if send-touch.has-hover: Tooltip { text: @markdown("Send message"); }
+                }
+            }
+        }
+    }
+}

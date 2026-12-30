@@ -1,7 +1,7 @@
 """Native bridge adapter for the existing authenticated Saarthi client."""
 import threading
-from legacy.app.saarthi.client import SaarthiClient
-from legacy.app.saarthi.config import SaarthiConfig
+from brain.legacy.app.saarthi.client import SaarthiClient
+from brain.legacy.app.saarthi.config import SaarthiConfig
 
 class NativeSaarthi:
     def __init__(self, client=None):

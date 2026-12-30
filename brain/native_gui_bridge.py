@@ -150,6 +150,48 @@ def voice_text(result):
         value = getattr(result, "text", "")
     return str(value or "").strip()
 
+_LEGACY_AGENTS = (
+    ("delegation", "Delegate complex work across agents in parallel: 'delegate ... in parallel'"),
+    ("documents", "Analyze or summarize a file: 'analyze <file path>'"),
+    ("librarian", "Research a GitHub repository: 'research <repo url>'"),
+    ("reviewer", "Review code or a git diff: 'review <file path>'"),
+    ("memory", "Remember or recall facts: 'remember that ...' or 'what do you remember'"),
+    ("session_search", "Search past conversations: 'search past conversations for ...'"),
+    ("code_runner", "Run a short Python snippet: 'run python ...'"),
+    ("scheduler", "Schedule reminders: 'remind me in 10 minutes to ...'"),
+    ("tts_text", "Prepare text for speech: 'speech text ...'"),
+    ("app_discovery", "Find installed apps: 'open <app name>'"),
+    ("locations", "Find folders on this PC: 'where is my ... folder'"),
+    ("files", "File commands: 'list files in ...'"),
+    ("projects", "Explain project files: 'analyze this project'"),
+    ("computer_use", "Desktop control through the backend approval checks"),
+    ("tasks", "Natural-language tasks: 'open notepad'"),
+    ("workflows", "Plan development workflows with approval checks"),
+    ("tool_system", "Checked tool runner"),
+)
+
+def describe_agents(assistant):
+    """Real legacy agent objects attached to the running assistant."""
+    rows = []
+    for attr, hint in _LEGACY_AGENTS:
+        agent = getattr(assistant, attr, None)
+        if agent is None:
+            kind, status = "Unavailable", "Off"
+        else:
+            kind = type(agent).__name__
+            status = "Running" if getattr(agent, "running", False) else "Ready"
+            if attr == "tool_system":
+                registry = getattr(agent, "registry", None)
+                try:
+                    names = list(registry.names())
+                except Exception:
+                    names = []
+                if names:
+                    shown = ", ".join(names[:6])
+                    hint = f"{len(names)} checked tools: {shown}" + (" ..." if len(names) > 6 else "")
+        rows.append({"name": attr.replace("_", " ").title(), "kind": kind, "status": status, "hint": hint})
+    return rows
+
 def wait_for_wake(stop):
     """Wait for one local Hey JARVIS detection; cancellation closes the stream."""
     import numpy as np
@@ -191,9 +233,9 @@ def main(assistant=None, commands=None):
     finish_recording = threading.Event()
     playback_stop = threading.Event()
     pending_memory = {}
-    from native_saarthi import NativeSaarthi
+    from brain.native_saarthi import NativeSaarthi
     saarthi = NativeSaarthi()
-    from native_screen import NativeScreen
+    from brain.native_screen import NativeScreen
     computer = NativeScreen()
     operation = None  # owned by the command loop; only the matching worker uses it
     def run(text, auto_speak=False, approval=None, release=True, playback_stop=None):
@@ -222,7 +264,11 @@ def main(assistant=None, commands=None):
                     try:
                         from voice.speaker import Speaker
                         emit("status", text="Speaking", output="piper")
-                        Speaker().speak(reply, stop_event=playback_stop if playback_stop is not None else stop, output_device=getattr(Settings, "VOICE_OUTPUT_DEVICE", None))
+                        output_device = getattr(Settings, "VOICE_OUTPUT_DEVICE", None)
+                        if output_device is None:
+                            Speaker().speak(reply, stop_event=playback_stop if playback_stop is not None else stop)
+                        else:
+                            Speaker().speak(reply, stop_event=playback_stop if playback_stop is not None else stop, output_device=output_device)
                     except Exception as exc:
                         emit("status", text=f"Speech playback failed: {exc}")
         except Exception as exc:
@@ -259,7 +305,7 @@ def main(assistant=None, commands=None):
                 continue
             if kind == "memory_manage":
                 try:
-                    from managed_memory import MemoryStore
+                    from brain.managed_memory import MemoryStore
                     store = MemoryStore()
                     action = command.get("action", "list")
                     if action == "privacy":
@@ -318,7 +364,7 @@ def main(assistant=None, commands=None):
                 continue
             if kind in ("vision_screen", "vision_image", "list_applications"):
                 try:
-                    from native_screen import NativeScreen
+                    from brain.native_screen import NativeScreen
                     screen = NativeScreen()
                     if kind == "vision_screen": result = screen.analyse_screen(command.get("question") or "Describe this screen")
                     elif kind == "vision_image": result = screen.analyse(command["path"], command.get("question") or "Describe this image")
@@ -329,7 +375,7 @@ def main(assistant=None, commands=None):
                 continue
             if kind == "screen_read":
                 try:
-                    from native_screen import NativeScreen
+                    from brain.native_screen import NativeScreen
                     emit("screen_result", data=NativeScreen().read())
                 except Exception:
                     emit("screen_result", data={"error": "Local screen reading unavailable"})
@@ -345,6 +391,12 @@ def main(assistant=None, commands=None):
                     emit("saarthi_result", data=saarthi.status())
                 except Exception:
                     emit("saarthi_result", data={"ready": False, "error": "Saarthi unavailable or not configured"})
+                continue
+            if kind == "list_agents":
+                try:
+                    emit("agents", agents=describe_agents(assistant))
+                except Exception:
+                    emit("error", text="Agent status could not be read")
                 continue
             if kind == "get_memory":
                 if executor_lock.locked():
@@ -464,7 +516,11 @@ def main(assistant=None, commands=None):
                     try:
                         from voice.speaker import Speaker
                         emit("status", text="Speaking", output="piper")
-                        Speaker().speak(text, stop_event=stop, output_device=getattr(Settings, "VOICE_OUTPUT_DEVICE", None))
+                        output_device = getattr(Settings, "VOICE_OUTPUT_DEVICE", None)
+                        if output_device is None:
+                            Speaker().speak(text, stop_event=stop)
+                        else:
+                            Speaker().speak(text, stop_event=stop, output_device=output_device)
                     except Exception as exc:
                         if not stop.is_set():
                             emit("error", text=str(exc))

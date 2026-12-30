@@ -1,0 +1,13 @@
+import { Palette } from "../theme.slint";
+
+export component GlassPanel inherits Rectangle {
+    in property <bool> active: false;
+    background: Palette.glass;
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: root.active ? Palette.accent : Palette.border;
+    Rectangle {
+        x: 1px; y: 1px; width: parent.width - 2px; height: 1px;
+        background: Palette.highlight;
+    }
+}

@@ -1,0 +1,175 @@
+import { ComboBox, LineEdit, ScrollView, Slider, SpinBox } from "std-widgets.slint";
+import { Palette, Sizing, HudButton } from "../theme.slint";
+import { SettingsSection } from "../components/settings_section.slint";
+
+export component SettingsPage inherits Rectangle {
+    in-out property <string> section: "Appearance";
+    in property <bool> compact: false;
+    in property <bool> reduce-motion: false;
+    in property <bool> auto-speak: false;
+    in property <bool> ready: false;
+    in property <string> lmstudio-models: "";
+    in property <string> ollama-models: "";
+    in property <string> speech-language: "auto";
+    in property <bool> continuous-voice: false;
+    in property <string> voice-state: "idle";
+    callback continuous-voice-start();
+    callback wake-voice-start();
+    callback continuous-voice-stop();
+    callback interrupt-speech();
+    in property <int> voice-speed: 100;
+    in property <int> voice-volume: 100;
+    in property <[string]> audio-input-names;
+    in property <[string]> audio-output-names;
+    in property <[int]> audio-input-ids;
+    in property <[int]> audio-output-ids;
+    in-out property <int> audio-input-row: 0;
+    in-out property <int> audio-output-row: 0;
+    in property <int> audio-device-count: 0;
+    in property <string> saarthi-status: "Not checked";
+    in property <string> memory-text: "";
+    in property <string> managed-rows: "";
+    in property <bool> memory-enabled: false;
+    in property <string> memory-token: "";
+    in property <string> memory-confirmation: "";
+    callback save-motion(bool);
+    callback save-compact(bool);
+    callback save-auto-speak(bool);
+    callback refresh-models();
+    callback refresh-audio();
+    callback select-audio(int,int);
+    callback set-language(string);
+    callback set-voice(int,int);
+    callback refresh-saarthi();
+    callback saarthi-action(string,string,string,string);
+    callback manage-memory(string,string,string,int);
+    callback open-hud();
+    in-out property <bool> advanced-open: false;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: Sizing.space-4;
+        Rectangle {
+            width: 240px;
+            background: Palette.settings-rail;
+            border-radius: Sizing.control-radius;
+            border-width: 1px;
+            border-color: Palette.border;
+            VerticalLayout {
+                alignment: start;
+                padding: Sizing.space-2;
+                spacing: Sizing.space-1;
+                Text { text: "PREFERENCES"; color: Palette.muted; font-family: Palette.heading-font; font-size: 9px; }
+                for name in ["Appearance", "AI Models", "Voice & Responses", "Computer", "Access", "HUD", "Saarthi", "Advanced", "About"]: SettingsSection {
+                    title: name;
+                    active: root.section == name;
+                    clicked => { root.section = name; }
+                }
+            }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                spacing: Sizing.space-3;
+                Text { text: root.section; color: Palette.accent; font-family: Palette.heading-font; font-size: 12px; }
+                if root.section == "Appearance": Rectangle {
+                    height: 152px; background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
+                    VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2;
+                        Text { text: "Appearance"; color: Palette.text; font-size: 15px; }
+                        HudButton { text: root.reduce-motion ? "Reduced motion: On" : "Reduced motion: Off"; clicked => { root.save-motion(!root.reduce-motion); } }
+                        HudButton { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.save-compact(!root.compact); } }
+                    }
+                }
+                if root.section == "AI Models": Rectangle {
+                    background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
+                    VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2;
+                        Text { text: "Local model providers"; color: Palette.text; font-size: 15px; }
+                        if root.lmstudio-models != "": Text { text: "LM Studio: " + root.lmstudio-models; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
+                        if root.ollama-models != "": Text { text: "Ollama: " + root.ollama-models; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
+                        if root.lmstudio-models == "" && root.ollama-models == "": Text { text: "Connect the backend to check local providers."; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
+                        if root.ready: HudButton { text: "Refresh"; clicked => { root.refresh-models(); } }
+                    }
+                }
+                if root.section == "Voice & Responses": VerticalLayout {
+                    spacing: Sizing.space-3;
+                    Rectangle { background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
+                        VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2;
+                            Text { text: "Voice & responses"; color: Palette.text; font-size: 15px; }
+                            HudButton { text: root.auto-speak ? "Speak replies: On" : "Speak replies: Off"; clicked => { root.save-auto-speak(!root.auto-speak); } }
+                            if root.ready: VerticalLayout {
+                                spacing: Sizing.space-2;
+                                Text { text: "Voice modes"; color: Palette.muted; font-size: 12px; }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    HudButton { text: root.continuous-voice ? "Stop voice" : "Voice conversation"; accessible-label: "Voice conversation"; enabled: root.continuous-voice || root.voice-state == "idle"; clicked => { if root.continuous-voice { root.continuous-voice-stop(); } else { root.continuous-voice-start(); } } }
+                                    HudButton { text: "Hey JARVIS"; accessible-label: "Hey JARVIS wake word mode"; enabled: !root.continuous-voice && root.voice-state == "idle"; clicked => { root.wake-voice-start(); } }
+                                    if root.voice-state == "speaking": HudButton { text: "Interrupt"; clicked => { root.interrupt-speech(); } }
+                                }
+                                Text { text: "Speech language"; color: Palette.muted; font-size: 12px; }
+                                ComboBox { model: ["Automatic", "English", "Hindi", "Marathi"]; current-index: root.speech-language == "en" ? 1 : root.speech-language == "hi" ? 2 : root.speech-language == "mr" ? 3 : 0; selected(index) => { root.set-language(index == 1 ? "en" : index == 2 ? "hi" : index == 3 ? "mr" : "auto"); } }
+                                HorizontalLayout { Text { text: "Voice speed"; color: Palette.muted; } Rectangle { horizontal-stretch: 1; } Text { text: root.voice-speed + "%"; color: Palette.text; } }
+                                Slider { minimum: 50; maximum: 200; value: root.voice-speed; changed(value) => { root.set-voice(value, root.voice-volume); } }
+                                HorizontalLayout { Text { text: "Voice volume"; color: Palette.muted; } Rectangle { horizontal-stretch: 1; } Text { text: root.voice-volume + "%"; color: Palette.text; } }
+                                Slider { minimum: 0; maximum: 100; value: root.voice-volume; changed(value) => { root.set-voice(root.voice-speed, value); } }
+                            }
+                            if !root.ready: Text { text: "Connect the backend to change voice settings."; color: Palette.muted; wrap: word-wrap; }
+                        }
+                    }
+                    Rectangle { background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
+                        VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2;
+                            Text { text: "Audio devices"; color: Palette.text; font-size: 15px; }
+                            if root.audio-device-count == 0: Text { text: "No devices found — connect the backend to list devices."; color: Palette.muted; wrap: word-wrap; }
+                            if root.audio-device-count > 0: VerticalLayout { Text { text: "Microphone"; color: Palette.muted; } ComboBox { model: root.audio-input-names; current-index <=> root.audio-input-row; } Text { text: "Speaker"; color: Palette.muted; } ComboBox { model: root.audio-output-names; current-index <=> root.audio-output-row; } }
+                            if root.ready: HorizontalLayout { HudButton { text: "Refresh devices"; clicked => { root.refresh-audio(); } } if root.audio-device-count > 0: HudButton { text: "Apply"; clicked => { root.select-audio(root.audio-input-ids[root.audio-input-row], root.audio-output-ids[root.audio-output-row]); } } }
+                        }
+                    }
+                }
+                if root.section == "Computer": Rectangle {
+                    background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
+                    VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2; Text { text: "Computer control"; color: Palette.text; font-size: 15px; } Text { text: "Computer actions go through the backend's existing permission, review, and approval checks."; color: Palette.muted; wrap: word-wrap; } }
+                }
+                if root.section == "Access": Rectangle {
+                    background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
+                    VerticalLayout { padding: Sizing.space-4; Text { text: "Conversation history and preferences are stored locally on this device."; color: Palette.text; wrap: word-wrap; } }
+                }
+                if root.section == "HUD": Rectangle {
+                    background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
+                    VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2; Text { text: "One HUD window is kept for this session."; color: Palette.text; wrap: word-wrap; } HudButton { text: "Open HUD"; clicked => { root.open-hud(); } } }
+                }
+                if root.section == "Saarthi": Rectangle {
+                    background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
+                    VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2; Text { text: root.saarthi-status; color: Palette.text; wrap: word-wrap; } if root.ready: HudButton { text: "Check connection"; clicked => { root.refresh-saarthi(); } } }
+                }
+                if root.section == "Advanced": VerticalLayout {
+                    spacing: Sizing.space-2;
+                    HudButton { text: root.advanced-open ? "Hide developer controls" : "Show developer controls"; clicked => { root.advanced-open = !root.advanced-open; } }
+                    if root.advanced-open && !root.ready: Text { text: "Connect the backend to use developer controls."; color: Palette.muted; wrap: word-wrap; }
+                    if root.advanced-open && root.ready: Rectangle {
+                        background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
+                        VerticalLayout { padding: Sizing.space-3; spacing: Sizing.space-2;
+                            Text { text: "Managed memory"; color: Palette.accent; }
+                            HudButton { text: root.memory-enabled ? "Disable managed memory" : "Enable managed memory"; clicked => { root.manage-memory("privacy", "", "", root.memory-enabled ? 0 : 1); } }
+                            memory-query := LineEdit { placeholder-text: "Memory text or search"; }
+                            memory-id := SpinBox { minimum: 0; maximum: 1000000; }
+                            HorizontalLayout { HudButton { text: "Search"; clicked => { root.manage-memory("list", memory-query.text, "", 0); } } HudButton { text: "Add"; clicked => { root.manage-memory("prepare", memory-query.text, "add", 0); } } HudButton { text: "Edit"; clicked => { root.manage-memory("prepare", memory-query.text, "edit", memory-id.value); } } HudButton { text: "Delete"; clicked => { root.manage-memory("prepare", memory-query.text, "delete", memory-id.value); } } }
+                            Text { text: root.managed-rows; color: Palette.muted; wrap: word-wrap; }
+                            if root.memory-token != "": Text { text: root.memory-confirmation; color: Palette.warning; wrap: word-wrap; }
+                            if root.memory-token != "": HorizontalLayout { HudButton { text: "Confirm"; clicked => { root.manage-memory("confirm", "", root.memory-token, 0); } } HudButton { text: "Cancel"; clicked => { root.manage-memory("cancel", "", "", 0); } } }
+                            Rectangle { height: 1px; background: Palette.border; }
+                            Text { text: "Saarthi developer controls"; color: Palette.accent; }
+                            sa-id := LineEdit { placeholder-text: "Project or run ID"; }
+                            sa-text := LineEdit { placeholder-text: "Project name or task"; }
+                            HorizontalLayout { HudButton { text: "Projects"; clicked => { root.saarthi-action("projects", "", "", ""); } } HudButton { text: "Submit task"; clicked => { root.saarthi-action("submit", sa-id.text, sa-text.text, ""); } } HudButton { text: "Recent runs"; clicked => { root.saarthi-action("runs", "", "", ""); } } }
+                            HorizontalLayout { HudButton { text: "Progress"; clicked => { root.saarthi-action("progress", sa-id.text, "", ""); } } HudButton { text: "Results"; clicked => { root.saarthi-action("result", sa-id.text, "", ""); } } HudButton { text: "Cancel run"; clicked => { root.saarthi-action("cancel", sa-id.text, "", ""); } } }
+                        }
+                    }
+                }
+                if root.section == "About": Rectangle {
+                    background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
+                    VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2; Text { text: "J.A.R.V.I.S. Rust GUI preview"; color: Palette.text; font-size: 15px; } Text { text: "Python PySide6 remains the full-featured fallback. Parity is not claimed."; color: Palette.muted; wrap: word-wrap; } Text { text: "Version 0.1.0"; color: Palette.dim; font-family: Palette.code-font; font-size: 12px; } Text { text: "Glass is drawn with layered panels and hairlines; Windows acrylic blur is not enabled."; color: Palette.muted; wrap: word-wrap; } }
+                }
+            }
+        }
+    }
+}

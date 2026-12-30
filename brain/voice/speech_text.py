@@ -20,7 +20,7 @@ import html
 import re
 import unicodedata
 
-_TILDE_FENCE = re.compile(r"~~~[^\\n]*\\n?.*?(?:~~~|$)", re.DOTALL)
+_TILDE_FENCE = re.compile(r"~~~[^\n]*\n?.*?(?:~~~|$)", re.DOTALL)
 _FENCE = re.compile(r"```([^\n`]*)\n?(.*?)```", re.DOTALL)
 _FENCE_OPEN = re.compile(r"```([^\n`]*)\n?.*$", re.DOTALL)
 _INLINE_CODE = re.compile(r"`([^`\n]+)`")
@@ -99,7 +99,7 @@ def clean_speech_text(text):
     """
 
     result = str(text if text is not None else "")
-    result = "".join(ch for ch in result if ch not in "\\u200b\\u200e\\u200f\\u202a\\u202b\\u202c\\u202d\\u202e\\u2066\\u2067\\u2068\\u2069\\ufeff")
+    result = "".join(ch for ch in result if ch not in "​‎‏‪‫‬‭‮⁦⁧⁨⁩﻿")
 
     if not result.strip():
         return ""

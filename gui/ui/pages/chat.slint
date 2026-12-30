@@ -1,0 +1,32 @@
+import { Palette, HudButton } from "../theme.slint";
+import { Orb } from "../components/orb.slint";
+
+export component ChatWelcome inherits Rectangle {
+    in property <string> state;
+    in property <bool> phase: false;
+    in property <bool> reduced-motion: false;
+    callback read-screen();
+    callback analyze-screen();
+    callback analyze-image();
+    callback list-applications();
+    background: transparent;
+    VerticalLayout {
+        alignment: center;
+        cross-axis-alignment: center;
+        spacing: 16px;
+        Orb { diameter: 64px; state: root.state; phase: root.phase; reduce-motion: root.reduced-motion; }
+        Text { text: "How can I help?"; color: Palette.text; font-family: Palette.heading-font; font-size: 24px; horizontal-alignment: center; }
+        if root.state == "Connected": HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            HudButton { text: "Read current screen"; clicked => { root.read-screen(); } }
+            HudButton { text: "Analyze screen"; clicked => { root.analyze-screen(); } }
+        }
+        if root.state == "Connected": HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            HudButton { text: "Analyze image"; clicked => { root.analyze-image(); } }
+            HudButton { text: "List installed apps"; clicked => { root.list-applications(); } }
+        }
+    }
+}

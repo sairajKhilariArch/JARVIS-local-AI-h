@@ -1,0 +1,32 @@
+import { Palette, Sizing } from "../theme.slint";
+
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 38px;
+    height: 36px;
+    border-radius: Sizing.control-radius;
+    background: touch.has-hover ? Palette.hover : transparent;
+    border-width: 1px;
+    border-color: touch.has-hover ? Palette.border-strong : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    if root.icon == "hud": Image { source: @image-url("../../assets/icons/hud.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "settings": Image { source: @image-url("../../assets/icons/settings.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "mic": Image { source: @image-url("../../assets/icons/microphone.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "sidebar": Image { source: @image-url("../../assets/icons/sidebar.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "plus": Image { source: @image-url("../../assets/icons/plus.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "close": Image { source: @image-url("../../assets/icons/close.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "chevron-left": Image { source: @image-url("../../assets/icons/chevron-left.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "chevron-right": Image { source: @image-url("../../assets/icons/chevron-right.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "chat": Image { source: @image-url("../../assets/icons/chat.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "code": Image { source: @image-url("../../assets/icons/code.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "activity": Image { source: @image-url("../../assets/icons/activity.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "approvals": Image { source: @image-url("../../assets/icons/approvals.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "saarthi": Image { source: @image-url("../../assets/icons/saarthi.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "edit": Image { source: @image-url("../../assets/icons/edit.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    touch := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    if root.label != "": Tooltip { text: @markdown("\\{root.label}"); }
+}

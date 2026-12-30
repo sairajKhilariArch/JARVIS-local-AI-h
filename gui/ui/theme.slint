@@ -1,27 +1,59 @@
 export global Palette {
     out property <color> background: #05080d;
     out property <color> panel: #0a1622;
-    out property <color> border: #174656;
+    out property <color> glass: #0c1824;
+    out property <color> border: #164656;
+    out property <color> highlight: #20313b;
+    out property <color> control: #0d1d29;
+    out property <color> active: #102632;
+    out property <color> hover: #132735;
+    out property <color> border-strong: #245568;
+    out property <color> warning-panel: #211b10;
+    out property <color> warning-border: #72511b;
+    out property <color> error-panel: #241316;
+    out property <color> error-border: #70333a;
+    out property <color> user-border: #25505e;
+    out property <color> connected-border: #245340;
+    out property <color> offline-border: #26404d;
+    out property <color> topbar: #08111a;
+    out property <color> rail: #080f17;
+    out property <color> settings-rail: #0a121a;
     out property <color> accent: #00d9ff;
     out property <color> secondary: #0a6cff;
     out property <color> warning: #ffb020;
     out property <color> error: #ff4d4d;
+    out property <color> success: #3ddc97;
     out property <color> text: #dceaf1;
     out property <color> muted: #a2bdc9;
+    out property <color> dim: #6f8794;
     out property <color> user: #102d3a;
     out property <string> heading-font: "Orbitron";
-    out property <string> body-font: "Rajdhani";
+    out property <string> body-font: "Inter";
     out property <string> code-font: "JetBrains Mono";
+}
+export global Sizing {
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-5: 24px;
+    out property <length> space-6: 32px;
+    out property <length> panel-radius: 18px;
+    out property <length> card-radius: 14px;
+    out property <length> control-radius: 12px;
+    out property <length> pill-radius: 999px;
+    out property <length> control-height: 36px;
 }
 export component HudButton inherits Rectangle {
     in property <string> text;
     in property <string> tooltip: "";
     in property <bool> enabled: true;
+    in property <bool> primary: false;
     callback clicked();
-    border-radius: 2px;
+    border-radius: Sizing.control-radius;
     border-width: 1px;
-    border-color: !root.enabled ? Palette.border : touch.has-hover ? Palette.accent : Palette.border;
-    background: !root.enabled ? Palette.background : touch.pressed ? Palette.user : touch.has-hover ? Palette.panel : Palette.background;
+    border-color: !root.enabled ? Palette.border : root.primary ? Palette.accent : touch.has-hover ? Palette.accent : Palette.border;
+    background: !root.enabled ? Palette.background : root.primary ? (touch.pressed ? Palette.secondary : Palette.accent) : touch.pressed ? Palette.user : touch.has-hover ? Palette.panel : Palette.background;
     min-width: 44px;
     min-height: 34px;
     preferred-height: 34px;
@@ -41,7 +73,7 @@ export component HudButton inherits Rectangle {
     }
     label := Text {
         text: root.text;
-        color: root.enabled ? Palette.text : Palette.muted;
+        color: !root.enabled ? Palette.muted : root.primary ? Palette.background : Palette.text;
         font-size: 12px;
         width: 100%;
         height: 100%;

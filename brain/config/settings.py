@@ -226,6 +226,9 @@ class Settings:
     # wake-word score while you speak.
     VOICE_INPUT_DEVICE = None
 
+    # Speaker used for spoken replies. None means the Windows default.
+    VOICE_OUTPUT_DEVICE = None
+
     # Print the wake-word score while it is above this value, so you can see
     # that the microphone hears you. Set to 1.0 to turn the printing off.
     WAKE_SCORE_PRINT_THRESHOLD = 0.10

@@ -1,0 +1,82 @@
+import { Palette, Sizing } from "../theme.slint";
+
+component SystemReadout inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <color> indicator: Palette.muted;
+    height: 40px;
+    background: transparent;
+    HorizontalLayout {
+        cross-axis-alignment: center;
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 8px;
+        Text {
+            text: root.label;
+            color: Palette.muted;
+            font-family: Palette.heading-font;
+            font-size: 10px;
+            letter-spacing: 1.2px;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.value;
+            color: Palette.text;
+            font-family: Palette.body-font;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        Rectangle {
+            width: 7px;
+            height: 7px;
+            border-radius: 4px;
+            background: root.indicator;
+        }
+    }
+}
+
+export component SystemPanel inherits Rectangle {
+    in property <string> state;
+    in property <string> voice;
+    in property <string> lmstudio-status;
+    in property <string> ollama-status;
+    in property <int> microphones: 0;
+    in property <string> microphone-name: "";
+    in property <bool> needs-approval: false;
+    in property <string> computer: "Unavailable";
+    width: 264px;
+    background: transparent;
+
+    property <bool> is-working: root.state == "Working" || root.state == "Needs approval";
+    property <string> assistant-value: root.state == "Error" ? "Error" : root.is-working ? "Working" : "Idle";
+    property <color> assistant-color: root.state == "Error" ? Palette.error : root.is-working ? Palette.warning : root.state == "Connected" ? Palette.success : Palette.muted;
+    property <string> connection-value: root.state == "Working" || root.state == "Needs approval" ? "Connected" : root.state;
+    property <color> connection-color: root.state == "Error" ? Palette.error : root.state == "Connected" || root.is-working ? Palette.success : Palette.muted;
+    property <color> voice-color: root.voice == "Listening" || root.voice == "Speaking" ? Palette.accent : Palette.muted;
+    property <color> computer-color: root.computer == "Unavailable" ? Palette.muted : root.computer == "Needs approval" ? Palette.warning : Palette.success;
+
+    VerticalLayout {
+        alignment: start;
+        spacing: 0px;
+        padding-bottom: Sizing.space-2;
+        Text {
+            text: "SYSTEM";
+            color: Palette.accent;
+            font-family: Palette.heading-font;
+            font-size: 12px;
+            letter-spacing: 1.2px;
+            font-weight: 700;
+        }
+        SystemReadout { label: "ASSISTANT"; value: root.assistant-value; indicator: root.assistant-color; }
+        SystemReadout { label: "AI CONNECTION"; value: root.connection-value; indicator: root.connection-color; }
+        if root.lmstudio-status != "": SystemReadout { label: "LM STUDIO"; value: root.lmstudio-status; indicator: Palette.muted; }
+        if root.ollama-status != "": SystemReadout { label: "OLLAMA"; value: root.ollama-status; indicator: Palette.muted; }
+        SystemReadout { label: "VOICE"; value: root.voice; indicator: root.voice-color; }
+        SystemReadout { label: "MICROPHONE"; value: root.microphones == 0 ? "No device" : root.microphone-name; indicator: root.microphones == 0 ? Palette.muted : Palette.success; }
+        SystemReadout { label: "COMPUTER CONTROL"; value: root.computer; indicator: root.computer-color; }
+        if root.needs-approval: SystemReadout { label: "PENDING APPROVALS"; value: "1"; indicator: Palette.warning; }
+    }
+}
