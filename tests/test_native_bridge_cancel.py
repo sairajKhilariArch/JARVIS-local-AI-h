@@ -92,9 +92,9 @@ class BridgeTests(unittest.TestCase):
         class Recognizer:
             def transcribe(self, path):
                 raise AssertionError("must not transcribe")
-        recorder = types.ModuleType("speech.recorder")
+        recorder = types.ModuleType("brain.speech.recorder")
         recorder.VoiceRecorder = Recorder
-        recognizer = types.ModuleType("speech.recognizer")
+        recognizer = types.ModuleType("brain.speech.recognizer")
         recognizer.SpeechRecognizer = Recognizer
         def capture(kind, **fields):
             events.append((kind, fields))
@@ -105,7 +105,7 @@ class BridgeTests(unittest.TestCase):
             if not done.wait(5):
                 raise RuntimeError("continuous worker timeout")
             yield json.dumps({"type": "shutdown"})
-        with patch.dict(sys.modules, {"speech.recorder": recorder, "speech.recognizer": recognizer}), patch.object(bridge, "emit", side_effect=capture):
+        with patch.dict(sys.modules, {"brain.speech.recorder": recorder, "brain.speech.recognizer": recognizer}), patch.object(bridge, "emit", side_effect=capture):
             bridge.main(Assistant(), commands())
         self.assertEqual(sum(kind == "status" and fields.get("text", "").startswith("Voice retry") for kind, fields in events), 3)
         self.assertEqual(sum(kind == "voice_done" for kind, _ in events), 1)
@@ -329,9 +329,9 @@ bridge.main(Fake(), commands())
         class Recorder:
             def record(self, *args, **kwargs):
                 raise RuntimeError("fake microphone disconnected")
-        recorder = types.ModuleType("speech.recorder")
+        recorder = types.ModuleType("brain.speech.recorder")
         recorder.VoiceRecorder = Recorder
-        recognizer = types.ModuleType("speech.recognizer")
+        recognizer = types.ModuleType("brain.speech.recognizer")
         recognizer.SpeechRecognizer = object
         def capture(kind, **fields):
             events.append((kind, fields))
@@ -342,7 +342,7 @@ bridge.main(Fake(), commands())
             if not done.wait(2):
                 raise RuntimeError("voice operation timeout")
             yield json.dumps({"type": "shutdown"})
-        with patch.dict(sys.modules, {"speech.recorder": recorder, "speech.recognizer": recognizer}), patch.object(bridge, "emit", side_effect=capture):
+        with patch.dict(sys.modules, {"brain.speech.recorder": recorder, "brain.speech.recognizer": recognizer}), patch.object(bridge, "emit", side_effect=capture):
             bridge.main(Assistant(), commands())
         self.assertTrue(any(kind == "error" for kind, _ in events))
         self.assertEqual(sum(kind == "voice_done" for kind, _ in events), 1)
@@ -353,7 +353,7 @@ bridge.main(Fake(), commands())
         class Speaker:
             def speak(self, *args, **kwargs):
                 raise RuntimeError("fake speaker disconnected")
-        speaker = types.ModuleType("voice.speaker")
+        speaker = types.ModuleType("brain.voice.speaker")
         speaker.Speaker = Speaker
         def capture(kind, **fields):
             events.append((kind, fields))
@@ -364,7 +364,7 @@ bridge.main(Fake(), commands())
             if not done.wait(2):
                 raise RuntimeError("speaker operation timeout")
             yield json.dumps({"type": "shutdown"})
-        with patch.dict(sys.modules, {"voice.speaker": speaker}), patch.object(bridge, "emit", side_effect=capture):
+        with patch.dict(sys.modules, {"brain.voice.speaker": speaker}), patch.object(bridge, "emit", side_effect=capture):
             bridge.main(Assistant(), commands())
         self.assertTrue(any(kind == "error" for kind, _ in events))
         self.assertEqual(sum(kind == "voice_done" for kind, _ in events), 1)

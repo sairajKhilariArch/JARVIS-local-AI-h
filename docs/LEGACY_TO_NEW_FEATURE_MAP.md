@@ -59,3 +59,24 @@ backend registry, permission rules, and approval tokens as the legacy app.
 The legacy PySide6 app stays installed and unchanged as the fallback for Code
 Studio, terminal/git, pinned chats, and export/import until those surfaces are
 built and verified in the Rust GUI.
+
+## New architecture move (this change)
+
+- The Rust GUI bridge now imports `brain.app.assistant.JARVIS` and the new
+  `brain.app`, `brain.attachments`, `brain.conversations`, `brain.voice` and
+  `brain.speech` packages. It does not call `brain.legacy_bootstrap.install()`
+  or import `brain.legacy`.
+- `brain.app` holds the new application layer: assistant, LLM client and
+  providers, model commands, secure credential store, vision, bounded queue and
+  Saarthi client/config.
+- Direct `brain.legacy` imports remain only in `brain/run.py` (the unchanged
+  PySide6 fallback launcher) and inside `brain/legacy/`.
+- Shared data paths in `brain.config.settings` still point `PROJECT_ROOT` at
+  `brain/legacy` for existing local models, memory and voice files. This keeps
+  existing installs working; moving those data files is a separate step.
+- Voice fixes: recognized words now send automatically like the legacy app;
+  silent recordings show a real "No speech recognized" error; backend errors
+  show in the error card; "Interrupt speech" stops normal spoken replies,
+  continuous voice and direct speech; speech failures show a clear error.
+- WAV recordings have a built-in fallback reader when soundfile cannot open a
+  file, so Whisper does not fail on the PyAV decoder mismatch.

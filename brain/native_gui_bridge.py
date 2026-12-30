@@ -20,9 +20,7 @@ sys.stdout = sys.stderr
 if hasattr(_protocol_stdout, "reconfigure"):
     _protocol_stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 
-from brain.legacy_bootstrap import install
-install()
-from config.settings import Settings
+from brain.config.settings import Settings
 
 _lock = threading.Lock()
 def emit(kind, **fields):
@@ -246,7 +244,7 @@ def wait_for_wake(stop):
     import numpy as np
     import sounddevice as sd
     from openwakeword.model import Model
-    from speech.wake_listener import SAMPLE_RATE, CHUNK_SIZE, THRESHOLD
+    from brain.speech.wake_listener import SAMPLE_RATE, CHUNK_SIZE, THRESHOLD
     model = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16",
                         blocksize=CHUNK_SIZE, device=Settings.VOICE_INPUT_DEVICE) as microphone:
@@ -262,7 +260,7 @@ def wait_for_wake(stop):
 def main(assistant=None, commands=None):
     sys.stdout = sys.stderr
     if assistant is None:
-        from app.assistant import JARVIS
+        from brain.app.assistant import JARVIS
         assistant = JARVIS()
     Settings.TTS_SPEED, Settings.TTS_VOLUME = restore_voice_parameters()
     if commands is None:
@@ -287,7 +285,7 @@ def main(assistant=None, commands=None):
     from brain.native_screen import NativeScreen
     computer = NativeScreen()
     operation = None  # owned by the command loop; only the matching worker uses it
-    def run(text, auto_speak=False, approval=None, release=True, playback_stop=None):
+    def run(text, auto_speak=False, approval=None, release=True, turn_playback=None):
         failed = False
         try:
             previous = ""
@@ -311,15 +309,24 @@ def main(assistant=None, commands=None):
                 emit("speak", text=reply)
                 if auto_speak and reply.strip() and not stop.is_set():
                     try:
-                        from voice.speaker import Speaker
+                        from brain.voice.speaker import Speaker
+                        playback = turn_playback if turn_playback is not None else playback_stop
+                        playback.clear()
                         emit("status", text="Speaking", output="piper")
                         output_device = getattr(Settings, "VOICE_OUTPUT_DEVICE", None)
+                        speaker = Speaker()
                         if output_device is None:
-                            Speaker().speak(reply, stop_event=playback_stop if playback_stop is not None else stop)
+                            spoken = speaker.speak(reply, stop_event=playback)
                         else:
-                            Speaker().speak(reply, stop_event=playback_stop if playback_stop is not None else stop, output_device=output_device)
+                            spoken = speaker.speak(reply, stop_event=playback, output_device=output_device)
+                        if not spoken and not playback.is_set() and not stop.is_set():
+                            emit("error", text="Speech playback failed. Check the voice model and output device.")
+                        elif spoken and not playback.is_set():
+                            emit("status", text="Speech finished")
                     except Exception as exc:
-                        emit("status", text=f"Speech playback failed: {exc}")
+                        emit("error", text=f"Speech playback failed: {exc}")
+            elif auto_speak and playback_stop.is_set():
+                emit("status", text="Speech stopped")
         except Exception as exc:
             failed = True
             if not stop.is_set():
@@ -462,7 +469,7 @@ def main(assistant=None, commands=None):
                 continue
             if kind == "attachment_read":
                 try:
-                    from brain.legacy.app.ui.attachments import (
+                    from brain.attachments import (
                         AttachmentError,
                         check_path,
                         is_image,
@@ -575,6 +582,7 @@ def main(assistant=None, commands=None):
             if kind == "cancel":
                 if executor_lock.locked() and operation in ("text", "speech"):
                     stop.set()
+                    playback_stop.set()
                     emit("status", text="Cancelling", operation=operation)
                 continue
             if kind == "voice_output":
@@ -590,18 +598,21 @@ def main(assistant=None, commands=None):
                     continue
                 operation = "speech"
                 stop.clear()
+                playback_stop.clear()
                 def speak_text(text=text):
                     try:
-                        from voice.speaker import Speaker
+                        from brain.voice.speaker import Speaker
                         emit("status", text="Speaking", output="piper")
                         output_device = getattr(Settings, "VOICE_OUTPUT_DEVICE", None)
                         if output_device is None:
-                            Speaker().speak(text, stop_event=stop)
+                            spoken = Speaker().speak(text, stop_event=playback_stop)
                         else:
-                            Speaker().speak(text, stop_event=stop, output_device=output_device)
+                            spoken = Speaker().speak(text, stop_event=playback_stop, output_device=output_device)
+                        if not spoken and not playback_stop.is_set() and not stop.is_set():
+                            emit("error", text="Speech playback failed. Check the voice model and output device.")
                     except Exception as exc:
                         if not stop.is_set():
-                            emit("error", text=str(exc))
+                            emit("error", text=f"Speech playback failed: {exc}")
                     finally:
                         emit("voice_done", operation="speech")
                         executor_lock.release()
@@ -609,8 +620,8 @@ def main(assistant=None, commands=None):
                 worker.start()
                 continue
             if kind == "interrupt_speech":
-                if operation == "continuous":
-                    playback_stop.set()
+                playback_stop.set()
+                emit("status", text="Speech stopped")
                 continue
             if kind == "continuous_stop":
                 if operation == "continuous":
@@ -626,8 +637,8 @@ def main(assistant=None, commands=None):
                 stop.clear()
                 def conversation_loop():
                     try:
-                        from speech.recorder import VoiceRecorder
-                        from speech.recognizer import SpeechRecognizer
+                        from brain.speech.recorder import VoiceRecorder
+                        from brain.speech.recognizer import SpeechRecognizer
                         if wake_required:
                             emit("status", text="Waiting for Hey JARVIS")
                             if not wait_for_wake(stop):
@@ -657,7 +668,7 @@ def main(assistant=None, commands=None):
                                     playback_stop.clear()
                                     if stop.is_set():
                                         break
-                                    run(text, auto_speak=True, release=False, playback_stop=playback_stop)
+                                    run(text, auto_speak=True, release=False, turn_playback=playback_stop)
                                 except Exception as exc:
                                     if stop.is_set():
                                         break
@@ -694,12 +705,15 @@ def main(assistant=None, commands=None):
                 finish_recording.clear()
                 def listen():
                     try:
-                        from speech.recorder import VoiceRecorder
-                        from speech.recognizer import SpeechRecognizer
+                        from brain.speech.recorder import VoiceRecorder
+                        from brain.speech.recognizer import SpeechRecognizer
                         with tempfile.TemporaryDirectory() as directory:
                             path = Path(directory) / "command.wav"
                             emit("status", text="Listening")
                             if not VoiceRecorder().record(path, stop_event=stop, finish_event=finish_recording):
+                                if stop.is_set():
+                                    return
+                                emit("error", text="No speech recognized. Please try again.")
                                 return
                             if stop.is_set():
                                 return

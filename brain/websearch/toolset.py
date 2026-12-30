@@ -289,7 +289,7 @@ def build_web_registry(
     def open_website(url):
         """Open a link in the default browser and read a static copy of it."""
 
-        from brain.legacy.computer_control.app_launcher import WebsiteOpener
+        from brain.computer_control.app_launcher import WebsiteOpener
         from brain.websearch.pages import fetch_page
 
         opened = WebsiteOpener().open_website(url)

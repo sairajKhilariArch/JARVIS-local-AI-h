@@ -8,10 +8,11 @@ This tracker records source and behavior. Moving files or adding import wrappers
 
 ## Current architecture
 
-- `brain/native_gui_bridge.py` starts `app.assistant.JARVIS` after `brain.legacy_bootstrap.install()`. The Rust GUI therefore still depends on the legacy assistant and module aliases.
-- `brain/main.py` is a separate small NDJSON brain with a 14-tool allowlist. It does not expose the full legacy feature set.
-- Many top-level packages already exist, but several import Settings, tool types, or implementations from `brain.legacy`.
-- The legacy suite under `brain/legacy/tests` is the behavior reference. Existing tests are not evidence that the new runtime is independent of legacy code.
+- The Rust GUI bridge `brain/native_gui_bridge.py` now runs on new-architecture packages only: `brain.app.assistant.JARVIS`, `brain.app.llm_client`, `brain.app.llm_providers`, `brain.app.saarthi`, `brain.app.vision`, `brain.attachments`, `brain.conversations`, `brain.voice`, `brain.speech` and the other `brain/*` packages. It does not call `brain.legacy_bootstrap.install()` or import `brain.legacy`.
+- `brain/run.py` still launches the unchanged PySide6 fallback and uses `brain.legacy_bootstrap` for that fallback.
+- Shared data paths in `brain.config.settings` still point `PROJECT_ROOT` at `brain/legacy` for existing models, memory and voice files (local Piper and Whisper models, memory stores). Moving those data files is a separate migration step so existing installs stay compatible.
+- `brain/main.py` remains the smaller standalone NDJSON brain with its own allowlist.
+- Direct `brain.legacy` imports remain only in `brain/run.py` and under `brain/legacy/` itself.
 
 ## Feature inventory
 
@@ -27,7 +28,7 @@ This tracker records source and behavior. Moving files or adding import wrappers
 | Agents, documents, files, memory, delegation, scheduling and app discovery | `legacy/agents`; agent and workflow tests | `brain/agents` | Not migrated; current package re-exports legacy classes |
 | Development tools: Code Studio, workflows, validation, sandbox, edits, reports and history | `legacy/development`, `legacy/tasks`; code, workflow, validation and history tests | `brain/development`, `brain/tasks` | Partial; packages exist but still import legacy Settings and helpers; new GUI Code Studio is not complete |
 | Saarthi project orchestration, monitoring, submissions and recovery | `legacy/app/saarthi`; Saarthi lifecycle, concurrency, diagnostics, monitoring, progress and recovery tests | `brain/saarthi` | Not migrated; native GUI adapter still imports legacy Saarthi |
-| Desktop UI, HUD, activity, settings, audio device controls and connection lifecycle | `legacy/app/ui`, `legacy/app/main.py`, `legacy/app/wt_bridge`; UI, HUD and lifecycle tests | Rust/Slint GUI plus new protocol services | Partial; see `docs/LEGACY_TO_NEW_FEATURE_MAP.md`. Chat, voice, HUD, Agents, Tools, Tasks, Memory, attachments, image analysis, approvals and message queue are wired. Code Studio, terminal/git, pinned chats and export/import remain gaps. Backend modules still depend on legacy code. |
+| Desktop UI, HUD, activity, settings, audio device controls and connection lifecycle | `legacy/app/ui`, `legacy/app/main.py`, `legacy/app/wt_bridge`; UI, HUD and lifecycle tests | Rust/Slint GUI plus new protocol services | Partial; see `docs/LEGACY_TO_NEW_FEATURE_MAP.md`. The Rust GUI bridge now uses the new `brain.app` and `brain/*` packages without legacy bootstrap. Voice input auto-sends the transcript, voice errors are visible, and interrupt stops normal spoken replies. Code Studio, terminal/git, pinned chats and export/import remain gaps. Shared model/data paths still live under `brain/legacy`. |
 
 ## Migration sequence
 

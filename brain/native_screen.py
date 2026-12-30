@@ -33,7 +33,7 @@ class NativeScreen:
 
     def analyse(self, path, question="Describe this image"):
         path = self.validate_image(path)
-        from brain.legacy.app.vision import VisionClient, ScreenVisionService
+        from brain.app.vision import VisionClient, ScreenVisionService
         model, _status = ScreenVisionService().resolve_model()
         if not model: raise RuntimeError("No local vision model available")
         return VisionClient(model=model).analyse(path, question=question)

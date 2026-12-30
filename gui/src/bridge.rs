@@ -54,6 +54,7 @@ pub enum Event {
     Ready,
     Disconnected,
     Status(String),
+    Error(String),
     Reply(String),
     Delta(String),
     Replace(String),
@@ -210,7 +211,7 @@ fn reader<R: std::io::Read, W: Write>(
             }
             "status" => scoped(&tx, generation, Event::Status(field(&value, "text").into())),
             "error" => {
-                scoped(&tx, generation, Event::Status(field(&value, "text").into()));
+                scoped(&tx, generation, Event::Error(field(&value, "text").into()));
             }
             "text_delta" => {
                 scoped(
@@ -1000,6 +1001,29 @@ mod tests {
     fn tool_calls_are_distinct_from_text() {
         assert_eq!(kind(&json!({"type":"tool_call"})), "tool_call");
         assert_ne!(kind(&json!({"type":"tool_call"})), "speak");
+    }
+    #[test]
+    fn backend_error_is_distinct_from_status() {
+        let input = concat!(
+            r#"{"type":"ready","protocol_version":1}"#,
+            "\n",
+            r#"{"type":"error","text":"No speech recognized"}"#
+        );
+        let (tx, rx) = mpsc::channel();
+        reader(
+            input.as_bytes(),
+            Arc::new(Mutex::new(Vec::<u8>::new())),
+            tx,
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicBool::new(false)),
+            1,
+        );
+        let events: Vec<_> = rx.try_iter().collect();
+        assert!(events.iter().any(|e| matches!(
+            e,
+            Event::Scoped(_, inner)
+                if matches!(inner.as_ref(), Event::Error(text) if text == "No speech recognized")
+        )));
     }
     #[test]
     fn parses_tools_plan_and_attachment_events() {

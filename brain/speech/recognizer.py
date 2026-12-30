@@ -165,6 +165,30 @@ class SpeechRecognizer:
         return result
 
 
+def _read_wav_fallback(audio_path):
+    """Read a PCM WAV file without soundfile or PyAV.
+
+    Recordings made by JARVIS are WAV files. This fallback keeps speech
+    recognition working when soundfile fails to open a valid recording.
+    """
+
+    import wave
+
+    try:
+        with wave.open(str(audio_path), "rb") as stream:
+            channels = stream.getnchannels()
+            rate = stream.getframerate()
+            frames = stream.readframes(stream.getnframes())
+        raw = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+        if channels > 1:
+            raw = raw.reshape(-1, channels)
+        else:
+            raw = raw.reshape(-1, 1)
+        return raw, rate
+    except Exception:
+        return None, 0
+
+
 def load_audio(audio_path, sample_rate=16000):
     """
     The recording as 16 kHz mono samples, or the path when it cannot be read.
@@ -174,6 +198,8 @@ def load_audio(audio_path, sample_rate=16000):
     gets a normal path when soundfile cannot read the file.
     """
 
+    data = None
+    rate = 0
     try:
         import soundfile as sf
 
@@ -181,9 +207,9 @@ def load_audio(audio_path, sample_rate=16000):
             str(audio_path), dtype="float32", always_2d=True
         )
     except Exception:
-        return str(audio_path)
+        data, rate = _read_wav_fallback(audio_path)
 
-    if data.size == 0:
+    if data is None or data.size == 0:
         return str(audio_path)
 
     mono = data.mean(axis=1) if data.shape[1] > 1 else data[:, 0]

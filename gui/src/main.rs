@@ -961,18 +961,53 @@ fn main() -> Result<(), slint::PlatformError> {
                         }
                         Event::VoiceTranscript(t) => {
                             ui.set_voice_state("idle".into());
-                            if !t.trim().is_empty() {
-                                let existing = ui.get_prompt().to_string();
-                                let combined = if existing.trim().is_empty() {
-                                    t
+                            let text = t.trim().to_string();
+                            if !text.is_empty() {
+                                let mut state =
+                                    session_arc.lock().unwrap_or_else(|p| p.into_inner());
+                                if state.can_submit() {
+                                    *state = state.submit();
+                                    *pending.lock().unwrap_or_else(|p| p.into_inner()) =
+                                        Some(text.clone());
+                                    *accepted.lock().unwrap_or_else(|p| p.into_inner()) = false;
+                                    apply_session(&ui, *state);
+                                    ui.set_prompt("".into());
+                                    ui.set_error_message("".into());
+                                    let command = if ui.get_auto_speak() {
+                                        Command::TextWithSpeech(text.clone())
+                                    } else {
+                                        Command::Text(text.clone())
+                                    };
+                                    if let Err(error) = settings_commands.send(command) {
+                                        *state = state.disconnect();
+                                        pending.lock().unwrap_or_else(|p| p.into_inner()).take();
+                                        apply_session(&ui, *state);
+                                        ui.set_error_message(
+                                            format!("Voice send failed: {error}").into(),
+                                        );
+                                        ui.set_status("Backend command queue closed".into());
+                                    } else {
+                                        log_activity(&ui, &activity, "Voice message accepted");
+                                    }
                                 } else {
-                                    format!("{} {}", existing.trim_end(), t)
-                                };
-                                ui.set_prompt(combined.clone().into());
-                                let mut workspace = w.lock().unwrap_or_else(|p| p.into_inner());
-                                workspace.set_draft(combined);
-                                persist(&ui, &workspace);
+                                    let existing = ui.get_prompt().to_string();
+                                    let combined = if existing.trim().is_empty() {
+                                        text
+                                    } else {
+                                        format!("{} {}", existing.trim_end(), text)
+                                    };
+                                    ui.set_prompt(combined.clone().into());
+                                    let mut workspace = w.lock().unwrap_or_else(|p| p.into_inner());
+                                    workspace.set_draft(combined);
+                                    persist(&ui, &workspace);
+                                }
                             }
+                        }
+                        Event::Error(t) => {
+                            ui.set_voice_state("idle".into());
+                            ui.set_error_message(t.clone().into());
+                            ui.set_status(t.clone().into());
+                            log_activity(&ui, &activity, "Backend error");
                         }
                         Event::Status(t) => {
                             match t.as_str() {
@@ -985,6 +1020,9 @@ fn main() -> Result<(), slint::PlatformError> {
                                 }
                                 "Transcribing" => ui.set_voice_state("transcribing".into()),
                                 "Speaking" => ui.set_voice_state("speaking".into()),
+                                "Speech finished" | "Speech stopped" => {
+                                    ui.set_voice_state("idle".into())
+                                }
                                 "Microphone cancelled" | "No speech recognized" => {
                                     ui.set_voice_state("idle".into())
                                 }
@@ -995,20 +1033,21 @@ fn main() -> Result<(), slint::PlatformError> {
                                 *state = state.fail();
                                 apply_session(&ui, *state);
                                 log_activity(&ui, &activity, "Backend connection error");
-                            } else if state.lock().unwrap_or_else(|p| p.into_inner()).label()
-                                == "Working"
-                                && !matches!(
-                                    t.as_str(),
-                                    "Listening" | "Transcribing" | "Speaking" | "Cancelling"
-                                )
-                            {
-                                ui.set_error_message(t.into());
+                            } else {
+                                ui.set_status(t.into());
                             }
                         }
                         Event::Accepted(t) => {
                             *accepted.lock().unwrap_or_else(|p| p.into_inner()) = true;
                             turn.lock().unwrap_or_else(|p| p.into_inner()).discard();
                             ui.set_streaming_text("".into());
+                            {
+                                let mut session = state.lock().unwrap_or_else(|p| p.into_inner());
+                                if session.can_submit() {
+                                    *session = session.submit();
+                                    apply_session(&ui, *session);
+                                }
+                            }
                             log_activity(&ui, &activity, "Request accepted");
                             let mut w = w.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                             w.set_draft(String::new());

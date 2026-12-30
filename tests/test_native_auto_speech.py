@@ -20,7 +20,7 @@ class AutoSpeechTests(unittest.TestCase):
                 if stop_event is None:
                     raise AssertionError("missing cancellation event")
                 spoken.append(text)
-        module = types.ModuleType("voice.speaker")
+        module = types.ModuleType("brain.voice.speaker")
         module.Speaker = Speaker
         def emit(kind, **fields):
             events.append((kind, fields))
@@ -31,7 +31,7 @@ class AutoSpeechTests(unittest.TestCase):
             if not done.wait(3):
                 raise AssertionError("turn timed out")
             yield json.dumps({"type":"shutdown"})
-        with patch.dict(sys.modules, {"voice.speaker":module}), patch.object(bridge,"emit",side_effect=emit):
+        with patch.dict(sys.modules, {"brain.voice.speaker":module}), patch.object(bridge,"emit",side_effect=emit):
             bridge.main(Assistant(),commands())
         return events, spoken
 

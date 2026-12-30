@@ -11,7 +11,7 @@ as "&" and "%", and strips markup, so Piper reads natural sentences.
 import re
 
 from brain.agents.base import Agent
-from brain.legacy.voice.speech_text import clean_speech_text, _normalize_for_speech
+from brain.voice.speech_text import clean_speech_text, _normalize_for_speech
 
 
 class TtsTextAgent(Agent):
