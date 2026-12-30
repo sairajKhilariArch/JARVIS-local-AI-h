@@ -1,0 +1,18 @@
+import { Palette } from "../theme.slint";
+
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 38px; height: 36px;
+    border-radius: 10px;
+    background: touch.has-hover ? Palette.hover : transparent;
+    border-width: 1px;
+    border-color: touch.has-hover ? Palette.border-strong : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    Text { text: root.icon; color: root.enabled ? Palette.text : Palette.dim; font-size: 18px; horizontal-alignment: center; vertical-alignment: center; }
+    touch := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    if root.label != "": Tooltip { text: @markdown("\\{root.label}"); }
+}
