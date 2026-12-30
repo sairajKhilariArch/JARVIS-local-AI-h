@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 from brain.agents.base import Agent
-from brain.legacy.app.ui.store import ConversationStore, DEFAULT_PATH
+from brain.app.ui.store import ConversationStore, DEFAULT_PATH
 from brain.config.settings import Settings
 
 

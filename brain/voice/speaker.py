@@ -16,7 +16,7 @@ from piper import PiperVoice
 
 from brain.config.settings import Settings
 from language.detector import detect_language
-from brain.legacy.speech.languages import language_name
+from brain.speech.languages import language_name
 from brain.voice.speech_text import clean_speech_text
 from brain.voice.voices import VoiceRegistry, VoiceSelectionError
 
@@ -230,7 +230,7 @@ class Speaker:
 
 
 def _code(language):
-    from brain.legacy.speech.languages import resolve_language
+    from brain.speech.languages import resolve_language
 
     return resolve_language(language)
 

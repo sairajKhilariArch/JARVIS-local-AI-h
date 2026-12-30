@@ -344,7 +344,7 @@ class DocumentAgent(Agent):
         model = self.vision_model
         if client is None:
             try:
-                from app.vision import ModelVisionStatus, pick_vision_model, VisionClient
+                from brain.app.vision import ModelVisionStatus, pick_vision_model, VisionClient
 
                 status = ModelVisionStatus().vision_models()
                 model_id, _ = pick_vision_model(
@@ -368,7 +368,7 @@ class DocumentAgent(Agent):
         reader = self.ocr
         if reader is None:
             try:
-                from brain.legacy.computer_control.ocr import OcrEngine
+                from brain.computer_control.ocr import OcrEngine
 
                 reader = OcrEngine()
             except Exception:
@@ -443,7 +443,7 @@ class DocumentAgent(Agent):
             reader = self.ocr
             if reader is None:
                 try:
-                    from brain.legacy.computer_control.ocr import OcrEngine
+                    from brain.computer_control.ocr import OcrEngine
 
                     reader = OcrEngine()
                 except Exception:

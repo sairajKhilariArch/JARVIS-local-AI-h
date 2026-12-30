@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from brain.agents.base import Agent
-from brain.legacy.computer_control.folder_access import FolderAccessError
+from brain.computer_control.folder_access import FolderAccessError
 from brain.config.settings import Settings
 
 

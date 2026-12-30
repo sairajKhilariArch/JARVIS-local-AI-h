@@ -19,7 +19,7 @@ import json
 import time
 from secrets import token_urlsafe
 
-from brain.legacy.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
+from brain.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
 from brain.config.settings import Settings
 from brain.tools.audit import ToolAuditLog
 from brain.tools.executor import ToolExecutor

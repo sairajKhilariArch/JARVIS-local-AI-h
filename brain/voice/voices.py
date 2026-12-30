@@ -8,7 +8,7 @@ does not synthesise or play audio, so it can be tested without a model.
 from pathlib import Path
 
 from brain.config.settings import Settings
-from brain.legacy.speech.languages import language_name, resolve_language
+from brain.speech.languages import language_name, resolve_language
 
 
 class VoiceSelectionError(Exception):
