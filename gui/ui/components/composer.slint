@@ -15,10 +15,12 @@ export component Composer inherits Rectangle {
     callback microphone-cancel();
     callback screen-action(string,string,string);
     callback pick-image();
+    callback attach-file();
     callback quick-control(string,string);
     in-out property <bool> tools-open: false;
     in-out property <string> target: "";
-    property <bool> can-send: root.state == "Connected" && root.prompt != "";
+    property <bool> can-send: (root.state == "Connected" || root.state == "Working" || root.state == "Needs approval") && root.prompt != "";
+    property <bool> busy: root.state == "Working" || root.state == "Needs approval";
     height: root.tools-open && root.state == "Connected" ? 190px : 82px;
     background: transparent;
     VerticalLayout {
@@ -63,6 +65,11 @@ export component Composer inherits Rectangle {
                     label: root.tools-open ? "Close tools" : "Open tools";
                     clicked => { root.tools-open = !root.tools-open; }
                 }
+                if root.state == "Connected": IconButton {
+                    icon: "attach";
+                    label: "Attach text file";
+                    clicked => { root.attach-file(); }
+                }
                 TextEdit {
                     horizontal-stretch: 1;
                     text <=> root.prompt;
@@ -75,7 +82,7 @@ export component Composer inherits Rectangle {
                     accessible-label: "Message input";
                     edited => { root.edit(root.prompt); }
                     key-pressed(event) => {
-                        if event.text == "\n" && !event.modifiers.shift && root.prompt != "" && root.state == "Connected" {
+                        if event.text == "\n" && !event.modifiers.shift && root.prompt != "" && (root.state == "Connected" || root.busy) {
                             root.send(root.prompt);
                             accept
                         } else {
@@ -119,7 +126,7 @@ export component Composer inherits Rectangle {
                     border-width: 1px;
                     border-color: root.can-send ? Palette.accent : Palette.border;
                     accessible-role: button;
-                    accessible-label: "Send message";
+                    accessible-label: root.busy ? "Queue message" : "Send message";
                     Text {
                         text: "↑";
                         color: root.can-send ? Palette.background : Palette.muted;
@@ -128,7 +135,7 @@ export component Composer inherits Rectangle {
                         vertical-alignment: center;
                     }
                     send-touch := TouchArea { enabled: root.can-send; clicked => { root.send(root.prompt); } }
-                    if send-touch.has-hover: Tooltip { text: @markdown("Send message"); }
+                    if send-touch.has-hover: Tooltip { text: @markdown("Send or queue message"); }
                 }
             }
         }

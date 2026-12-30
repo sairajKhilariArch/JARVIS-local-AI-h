@@ -27,7 +27,7 @@ cd brain; python -m pytest tests -q
 | --- | --- |
 | `cargo fmt --manifest-path gui/Cargo.toml -- --check` | Passed after running `cargo fmt` on the GUI Rust sources. |
 | `cargo clippy --manifest-path gui/Cargo.toml --all-targets -- -D warnings` | Passed. |
-| `cargo test --manifest-path gui/Cargo.toml` | Passed: 91 tests. |
+| `cargo test --manifest-path gui/Cargo.toml` | Passed after the legacy feature restoration (queue, tools, task plan, attachment events). |
 | `cargo build --release --manifest-path gui/Cargo.toml` | Passed. |
 | `cd brain && python -m pytest tests -q` with the project virtual environment | Passed: 20 tests. |
 
@@ -60,6 +60,10 @@ The GUI was started on Windows with the Python bridge and reached `Connected` wi
 
 ## Known limits
 
+- See `docs/LEGACY_TO_NEW_FEATURE_MAP.md` for the current legacy to new feature map.
+- Tools, Tasks, Memory pages, text attachments, image analysis dispatch and the
+  message queue were added after this screenshot round; they still need Windows
+  visual checks in the Rust GUI.
 - Computer control remains governed by the existing Python approval and safety checks. The GUI change does not grant additional permissions.
 - The current backend protocol does not report a single active model name, host resource metrics, session duration, or per-message edit/regenerate/reaction actions. The System panel shows the two provider status lines the backend reports.
 - Code workspace remains unavailable in the Rust preview. The Python PySide6 application remains the full-featured fallback.

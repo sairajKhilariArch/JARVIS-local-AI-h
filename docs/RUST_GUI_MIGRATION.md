@@ -38,17 +38,18 @@ Qt feature inventory and the production UI adapter are still outstanding.
 
 ## Known limitations
 
-- Preview launches Rust Body with `--gui-stdio`. Body still supervises the Python brain.
-  All tools and audio are disabled in preview mode; no voice or history.
-- Navigation views other than Chat are placeholders.
-- No native blur, custom window chrome, animation or performance measurements.
-- No dependency lockfile; compilation and Windows runtime not verified here.
-- Build Body with `cargo build --manifest-path body/Cargo.toml`, then GUI with
-  `cargo run --manifest-path gui/Cargo.toml`. Set `JARVIS_GUI_BODY` to override
-  the debug Body executable path. The existing config and Python environment must work.
-- This is not yet a full production IPC adapter: approval UI, tool policy parity,
-  audio, structured errors and reconnect tests remain outstanding.
-- The existing desktop launcher remains the safe fallback.
+See `docs/LEGACY_TO_NEW_FEATURE_MAP.md` for the full legacy to new surface map.
+
+- Chat, history, voice, HUD, Agents, Activity, Approvals, Settings, Tools, Tasks,
+  Memory, text attachments, image analysis, quick controls and message queue are
+  wired to the real backend. Approval and tool safety checks are unchanged.
+- Code Studio editor, terminal/git panels, pinned chats, and export/import are
+  still gaps; the Python PySide6 application remains the full-featured fallback.
+- Glass is drawn with translucent layers; native Windows blur is not enabled.
+- The launcher still defaults to the Python fallback; no parity claim until the
+  remaining gaps and Windows manual acceptance checks pass.
+- Build GUI with `cargo build --release --manifest-path gui/Cargo.toml`. Set
+  `JARVIS_GUI_BODY` to override the Body executable path if needed.
 
 ## Safety and rollback
 

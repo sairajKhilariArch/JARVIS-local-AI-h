@@ -26,6 +26,9 @@ pub enum Command {
     SaarthiAction(String, String, String, String),
     GetMemory,
     ListAgents,
+    ListTools,
+    GetTaskPlan,
+    ReadAttachment(String),
     ManageMemory(String, String, String, i32),
     ListAudioDevices,
     SetAudioDevices(Option<i64>, Option<i64>),
@@ -64,6 +67,10 @@ pub enum Event {
     SaarthiResult(String),
     Memory(String),
     Agents(Vec<(String, String, String, String)>),
+    Tools(Vec<(String, String, String, String)>, Vec<String>),
+    TaskPlan(String),
+    Attachment(String, String),
+    AttachmentError(String),
     ManagedMemory(String),
     MemoryPrivacy(bool),
     MemoryConfirmation(String, String),
@@ -85,6 +92,24 @@ fn kind(value: &Value) -> &str {
 }
 fn field<'a>(value: &'a Value, name: &str) -> &'a str {
     value.get(name).and_then(Value::as_str).unwrap_or("")
+}
+fn parse_rows(value: Option<&Value>) -> Vec<(String, String, String, String)> {
+    value
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .map(|item| {
+                    (
+                        field(item, "name").to_owned(),
+                        field(item, "kind").to_owned(),
+                        field(item, "status").to_owned(),
+                        field(item, "hint").to_owned(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 fn spawn_body() -> Result<Child, String> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -307,25 +332,44 @@ fn reader<R: std::io::Read, W: Write>(
                 scoped(&tx, generation, Event::Memory(field(&value, "text").into()))
             }
             "agents" => {
-                let rows = value
-                    .get("agents")
+                let rows = parse_rows(value.get("agents"));
+                scoped(&tx, generation, Event::Agents(rows));
+            }
+            "tools" => {
+                let rows = parse_rows(value.get("tools"));
+                let recent = value
+                    .get("recent")
                     .and_then(Value::as_array)
                     .map(|items| {
                         items
                             .iter()
-                            .map(|item| {
-                                (
-                                    field(item, "name").to_owned(),
-                                    field(item, "kind").to_owned(),
-                                    field(item, "status").to_owned(),
-                                    field(item, "hint").to_owned(),
-                                )
-                            })
+                            .filter_map(Value::as_str)
+                            .map(str::to_owned)
                             .collect()
                     })
                     .unwrap_or_default();
-                scoped(&tx, generation, Event::Agents(rows));
+                scoped(&tx, generation, Event::Tools(rows, recent));
             }
+            "task_plan" => {
+                scoped(
+                    &tx,
+                    generation,
+                    Event::TaskPlan(field(&value, "text").to_owned()),
+                );
+            }
+            "attachment" => scoped(
+                &tx,
+                generation,
+                Event::Attachment(
+                    field(&value, "name").to_owned(),
+                    field(&value, "text").to_owned(),
+                ),
+            ),
+            "attachment_error" => scoped(
+                &tx,
+                generation,
+                Event::AttachmentError(field(&value, "text").to_owned()),
+            ),
             "settings" => {
                 let language = field(&value, "speech_language");
                 if matches!(language, "auto" | "en" | "hi" | "mr") {
@@ -411,6 +455,9 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                 | Command::SaarthiAction(_, _, _, _)
                 | Command::GetMemory
                 | Command::ListAgents
+                | Command::ListTools
+                | Command::GetTaskPlan
+                | Command::ReadAttachment(_)
                 | Command::ManageMemory(_, _, _, _)
                 | Command::ListAudioDevices
                 | Command::SetAudioDevices(_, _)
@@ -456,6 +503,11 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                             Command::SaarthiStatus => json!({"type":"saarthi_status"}),
                             Command::GetMemory => json!({"type":"get_memory"}),
                             Command::ListAgents => json!({"type":"list_agents"}),
+                            Command::ListTools => json!({"type":"list_tools"}),
+                            Command::GetTaskPlan => json!({"type":"get_task_plan"}),
+                            Command::ReadAttachment(path) => {
+                                json!({"type":"attachment_read","path":path})
+                            }
                             Command::ManageMemory(action, text, token, id) => {
                                 if action == "privacy" {
                                     json!({"type":"memory_manage","action":action,"enabled":id==1})
@@ -948,5 +1000,52 @@ mod tests {
     fn tool_calls_are_distinct_from_text() {
         assert_eq!(kind(&json!({"type":"tool_call"})), "tool_call");
         assert_ne!(kind(&json!({"type":"tool_call"})), "speak");
+    }
+    #[test]
+    fn parses_tools_plan_and_attachment_events() {
+        let input = concat!(
+            r#"{"type":"ready","protocol_version":1}"#,
+            "\n",
+            r#"{"type":"tools","tools":[{"name":"read_files","kind":"files","status":"Allowed","hint":"Reads"}],"recent":["12:00:00 read_files — ok"]}"#,
+            "\n",
+            r#"{"type":"task_plan","text":"Goal: test"}"#,
+            "\n",
+            r#"{"type":"attachment","name":"notes.txt","text":"hello"}"#,
+            "\n",
+            r#"{"type":"attachment_error","text":"Too large"}"#
+        );
+        let (tx, rx) = mpsc::channel();
+        reader(
+            input.as_bytes(),
+            Arc::new(Mutex::new(Vec::<u8>::new())),
+            tx,
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicBool::new(false)),
+            2,
+        );
+        let events: Vec<_> = rx.try_iter().collect();
+        assert!(events.iter().any(|e| matches!(
+            e,
+            Event::Scoped(_, inner)
+                if matches!(inner.as_ref(), Event::Tools(rows, recent)
+                    if rows == &vec![("read_files".into(), "files".into(), "Allowed".into(), "Reads".into())]
+                    && recent.len() == 1)
+        )));
+        assert!(events.iter().any(|e| matches!(
+            e,
+            Event::Scoped(_, inner)
+                if matches!(inner.as_ref(), Event::TaskPlan(text) if text == "Goal: test")
+        )));
+        assert!(events.iter().any(|e| matches!(
+            e,
+            Event::Scoped(_, inner)
+                if matches!(inner.as_ref(), Event::Attachment(name, text)
+                    if name == "notes.txt" && text == "hello")
+        )));
+        assert!(events.iter().any(|e| matches!(
+            e,
+            Event::Scoped(_, inner)
+                if matches!(inner.as_ref(), Event::AttachmentError(text) if text == "Too large")
+        )));
     }
 }

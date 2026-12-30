@@ -1,0 +1,37 @@
+import { ScrollView } from "std-widgets.slint";
+import { Palette, HudButton, Sizing } from "../theme.slint";
+
+export component TasksPage inherits Rectangle {
+    in property <bool> ready: false;
+    in property <string> plan-text: "No task plan loaded.";
+    callback refresh();
+    background: transparent;
+    VerticalLayout {
+        alignment: start;
+        spacing: 14px;
+        HorizontalLayout {
+            cross-axis-alignment: center;
+            spacing: 10px;
+            Text { text: "Tasks"; color: Palette.accent; font-family: Palette.heading-font; font-size: 12px; letter-spacing: 1.2px; }
+            Rectangle { horizontal-stretch: 1; }
+            if root.ready: HudButton { text: "Refresh"; clicked => { root.refresh(); } }
+        }
+        Text { text: "The last checked task plan from the backend. Each step runs through the normal tool permission and approval rules."; color: Palette.muted; font-family: Palette.body-font; font-size: 13px; wrap: word-wrap; }
+        Rectangle {
+            background: Palette.glass;
+            border-radius: Sizing.card-radius;
+            border-width: 1px;
+            border-color: Palette.border;
+            vertical-stretch: 1;
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: Sizing.space-4;
+                    spacing: 8px;
+                    alignment: start;
+                    Text { text: root.plan-text; color: Palette.text; font-family: Palette.code-font; font-size: 13px; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}

@@ -2,6 +2,7 @@ mod activity;
 mod bridge;
 mod history;
 mod markdown;
+mod queue;
 mod session;
 mod settings;
 mod turn;
@@ -9,9 +10,10 @@ mod workspace;
 // Conversation storage is owned by the Rust workspace.
 
 use bridge::{Command, Event};
+use queue::MessageQueue;
 use session::Session;
 use slint::{ComponentHandle, ModelRc, VecModel};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use workspace::Workspace;
 slint::include_modules!();
 
@@ -119,6 +121,65 @@ fn restore_draft(ui: &MainWindow, w: &Arc<Mutex<Workspace>>, text: String) -> bo
     persist(ui, &w);
     true
 }
+fn pick_file(filter: &str) -> String {
+    let safe = filter.replace('\'', "''");
+    let script = format!(
+        "Add-Type -AssemblyName System.Windows.Forms; $d=New-Object System.Windows.Forms.OpenFileDialog; $d.Filter='{safe}'; if($d.ShowDialog() -eq 'OK'){{$d.FileName}}"
+    );
+    match std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-STA", "-Command", &script])
+        .output()
+    {
+        Ok(output) if output.status.success() => {
+            String::from_utf8_lossy(&output.stdout).trim().to_string()
+        }
+        _ => String::new(),
+    }
+}
+fn refresh_queue(ui: &MainWindow, q: &Arc<Mutex<MessageQueue>>) {
+    let q = q.lock().unwrap_or_else(|p| p.into_inner());
+    ui.set_queue_count(q.len() as i32);
+    ui.set_queue_preview(q.preview().into());
+}
+fn flush_queue(
+    ui: &MainWindow,
+    state: &Arc<Mutex<Session>>,
+    queue: &Arc<Mutex<MessageQueue>>,
+    commands: &mpsc::Sender<Command>,
+    pending: &Arc<Mutex<Option<String>>>,
+    accepted: &Arc<Mutex<bool>>,
+) -> bool {
+    let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
+    if !state.can_submit() {
+        return false;
+    }
+    let Some(text) = queue.lock().unwrap_or_else(|p| p.into_inner()).pop() else {
+        return false;
+    };
+    *state = state.submit();
+    *pending.lock().unwrap_or_else(|p| p.into_inner()) = Some(text.clone());
+    *accepted.lock().unwrap_or_else(|p| p.into_inner()) = false;
+    apply_session(ui, *state);
+    let command = if ui.get_auto_speak() {
+        Command::TextWithSpeech(text.clone())
+    } else {
+        Command::Text(text.clone())
+    };
+    if commands.send(command).is_err() {
+        *state = state.disconnect();
+        pending.lock().unwrap_or_else(|p| p.into_inner()).take();
+        queue
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .push_front(text);
+        apply_session(ui, *state);
+        ui.set_status("Backend command queue closed".into());
+        refresh_queue(ui, queue);
+        return false;
+    }
+    refresh_queue(ui, queue);
+    true
+}
 fn main() -> Result<(), slint::PlatformError> {
     let ui = MainWindow::new()?;
     if let Ok(size) = std::env::var("JARVIS_GUI_WINDOW_SIZE") {
@@ -191,6 +252,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let retry = Arc::new(Mutex::new(false));
     let accepted = Arc::new(Mutex::new(false));
     let generation = Arc::new(Mutex::new(0u64));
+    let queue = Arc::new(Mutex::new(MessageQueue::default()));
     log_activity(&ui, &activity, "GUI started");
     let weak = ui.as_weak();
     let a = activity.clone();
@@ -280,6 +342,47 @@ fn main() -> Result<(), slint::PlatformError> {
     let privacy_commands = commands.clone();
     ui.on_refresh_memory(move || {
         let _ = privacy_commands.send(Command::GetMemory);
+        let _ = privacy_commands.send(Command::ManageMemory(
+            "list".into(),
+            String::new(),
+            String::new(),
+            0,
+        ));
+    });
+    let tool_commands = commands.clone();
+    ui.on_refresh_tools(move || {
+        let _ = tool_commands.send(Command::ListTools);
+    });
+    let task_commands = commands.clone();
+    ui.on_refresh_tasks(move || {
+        let _ = task_commands.send(Command::GetTaskPlan);
+    });
+    let attach_commands = commands.clone();
+    let attach_ui = ui.as_weak();
+    ui.on_attach_file(move || {
+        if attach_ui.upgrade().is_none() {
+            return;
+        }
+        let commands = attach_commands.clone();
+        std::thread::spawn(move || {
+            let path = pick_file(
+                "Text and code|*.txt;*.md;*.py;*.json;*.rs;*.js;*.ts;*.html;*.css;*.toml;*.yaml;*.yml;*.log;*.csv;*.bat;*.sh;*.sql|All files|*.*",
+            );
+            if !path.is_empty() {
+                let _ = commands.send(Command::ReadAttachment(path));
+            }
+        });
+    });
+    let clear_queue_commands = queue.clone();
+    let clear_queue_ui = ui.as_weak();
+    ui.on_clear_queue(move || {
+        if let Some(ui) = clear_queue_ui.upgrade() {
+            clear_queue_commands
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .clear();
+            refresh_queue(&ui, &clear_queue_commands);
+        }
     });
     let quick_commands = commands.clone();
     ui.on_quick_control(move |op, target| {
@@ -308,7 +411,27 @@ fn main() -> Result<(), slint::PlatformError> {
         ));
     });
     let picker_ui = ui.as_weak();
-    ui.on_pick_image(move||{if picker_ui.upgrade().is_some(){let weak=picker_ui.clone();std::thread::spawn(move||{let result=std::process::Command::new("powershell.exe").args(["-NoProfile","-STA","-Command","Add-Type -AssemblyName System.Windows.Forms; $d=New-Object System.Windows.Forms.OpenFileDialog; $d.Filter=\u{27}Images|*.png;*.jpg;*.jpeg;*.webp\u{27}; if($d.ShowDialog() -eq \u{27}OK\u{27}){$d.FileName}"]).output();if let Ok(output)=result{if output.status.success(){let path=String::from_utf8_lossy(&output.stdout).trim().to_owned();if !path.is_empty(){let _=weak.upgrade_in_event_loop(move|ui|ui.set_image_path_value(path.into()));}}}});}});
+    let picker_commands = commands.clone();
+    ui.on_pick_image(move || {
+        if picker_ui.upgrade().is_none() {
+            return;
+        }
+        let weak = picker_ui.clone();
+        let commands = picker_commands.clone();
+        std::thread::spawn(move || {
+            let path = pick_file("Images|*.png;*.jpg;*.jpeg;*.webp");
+            if path.is_empty() {
+                return;
+            }
+            let shown = path.clone();
+            let _ = weak.upgrade_in_event_loop(move |ui| ui.set_image_path_value(shown.into()));
+            let _ = commands.send(Command::ScreenAction(
+                "vision_image".into(),
+                path,
+                "Describe this image".into(),
+            ));
+        });
+    });
     let vision_commands = commands.clone();
     ui.on_screen_action(move |action, path, question| {
         let _ = vision_commands.send(Command::ScreenAction(
@@ -471,16 +594,38 @@ fn main() -> Result<(), slint::PlatformError> {
         let _ = cancel.send(Command::Cancel);
     });
     let weak = ui.as_weak();
+    let queue_send = queue.clone();
+    let activity_send = activity.clone();
     ui.on_send(move |text| {
+        let text = text.to_string();
         if text.trim().is_empty() {
             return;
         }
         let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
-        if !state.can_submit() {
+        let can_queue = matches!(*state, Session::Working | Session::NeedsApproval);
+        if !state.can_submit() && !can_queue {
+            return;
+        }
+        if can_queue {
+            drop(state);
+            queue_send
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .push(text);
+            if let Some(ui) = weak.upgrade() {
+                {
+                    let mut w = workspace_for_send.lock().unwrap_or_else(|p| p.into_inner());
+                    w.set_draft(String::new());
+                    persist(&ui, &w);
+                }
+                ui.set_prompt("".into());
+                refresh_queue(&ui, &queue_send);
+                log_activity(&ui, &activity_send, "Message queued");
+            }
             return;
         }
         *state = state.submit();
-        *pending_send.lock().unwrap_or_else(|p| p.into_inner()) = Some(text.to_string());
+        *pending_send.lock().unwrap_or_else(|p| p.into_inner()) = Some(text.clone());
         *accepted_send.lock().unwrap_or_else(|p| p.into_inner()) = false;
         if let Some(ui) = weak.upgrade() {
             apply_session(&ui, *state);
@@ -492,9 +637,9 @@ fn main() -> Result<(), slint::PlatformError> {
             .map(|ui| ui.get_auto_speak())
             .unwrap_or(false)
         {
-            Command::TextWithSpeech(text.to_string())
+            Command::TextWithSpeech(text.clone())
         } else {
-            Command::Text(text.to_string())
+            Command::Text(text.clone())
         };
         if send.send(command).is_err() {
             *state = state.disconnect();
@@ -504,7 +649,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 .take();
             if let Some(ui) = weak.upgrade() {
                 apply_session(&ui, *state);
-                restore_draft(&ui, &workspace_for_send, text.to_string());
+                restore_draft(&ui, &workspace_for_send, text);
                 ui.set_status("Backend command queue closed".into());
             }
         }
@@ -575,6 +720,8 @@ fn main() -> Result<(), slint::PlatformError> {
             let w = w.clone();
             let turn = turn.clone();
             let state = session.clone();
+            let session_arc = session.clone();
+            let queue_events = queue.clone();
             let pending = pending.clone();
             let activity = activity.clone();
             let generation = generation.clone();
@@ -605,15 +752,38 @@ fn main() -> Result<(), slint::PlatformError> {
                             let _ = settings_commands.send(Command::ListAudioDevices);
                             let _ = settings_commands.send(Command::ListModels);
                             let _ = settings_commands.send(Command::ListAgents);
+                            let _ = settings_commands.send(Command::ListTools);
+                            let _ = settings_commands.send(Command::GetTaskPlan);
                             log_activity(&ui, &activity, "Backend ready");
                             let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
                             *state = state.connected();
                             apply_session(&ui, *state);
+                            drop(state);
+                            refresh_queue(&ui, &queue_events);
+                            flush_queue(
+                                &ui,
+                                &session_arc,
+                                &queue_events,
+                                &settings_commands,
+                                &pending,
+                                &accepted,
+                            );
                         }
                         Event::Disconnected => {
                             ui.set_continuous_voice(false);
                             ui.set_audio_device_count(0);
                             ui.set_agents(ModelRc::new(VecModel::from(Vec::<AgentRow>::new())));
+                            ui.set_tools(ModelRc::new(VecModel::from(Vec::<ToolRow>::new())));
+                            ui.set_tool_recent(ModelRc::new(VecModel::from(Vec::<
+                                slint::SharedString,
+                            >::new(
+                            ))));
+                            ui.set_task_plan_text("No task plan loaded.".into());
+                            queue_events
+                                .lock()
+                                .unwrap_or_else(|p| p.into_inner())
+                                .clear();
+                            refresh_queue(&ui, &queue_events);
                             ui.set_memory_text("".into());
                             ui.set_managed_rows("".into());
                             ui.set_memory_token("".into());
@@ -695,6 +865,46 @@ fn main() -> Result<(), slint::PlatformError> {
                                 })
                                 .collect::<Vec<_>>(),
                         ))),
+                        Event::Tools(rows, recent) => {
+                            ui.set_tools(ModelRc::new(VecModel::from(
+                                rows.into_iter()
+                                    .map(|(name, kind, status, hint)| ToolRow {
+                                        name: name.into(),
+                                        kind: kind.into(),
+                                        status: status.into(),
+                                        hint: hint.into(),
+                                    })
+                                    .collect::<Vec<_>>(),
+                            )));
+                            ui.set_tool_recent(ModelRc::new(VecModel::from(
+                                recent
+                                    .into_iter()
+                                    .map(slint::SharedString::from)
+                                    .collect::<Vec<_>>(),
+                            )));
+                        }
+                        Event::TaskPlan(text) => ui.set_task_plan_text(text.into()),
+                        Event::Attachment(name, text) => {
+                            let block =
+                                format!("[Attached file: {name}]\n{text}\n[End of attachment]");
+                            let existing = ui.get_prompt().to_string();
+                            let combined = if existing.trim().is_empty() {
+                                block
+                            } else {
+                                format!("{}\n\n{block}", existing.trim_end())
+                            };
+                            ui.set_prompt(combined.clone().into());
+                            let mut workspace = w.lock().unwrap_or_else(|p| p.into_inner());
+                            workspace.set_draft(combined);
+                            persist(&ui, &workspace);
+                            ui.set_status(format!("Attached {name}").into());
+                            log_activity(&ui, &activity, "Text file attached");
+                        }
+                        Event::AttachmentError(text) => {
+                            ui.set_error_message(text.clone().into());
+                            ui.set_status(text.clone().into());
+                            log_activity(&ui, &activity, "Attachment refused");
+                        }
                         Event::MemoryPrivacy(enabled) => {
                             ui.set_memory_enabled(enabled);
                             ui.set_managed_rows("".into());
@@ -866,6 +1076,15 @@ fn main() -> Result<(), slint::PlatformError> {
                                 }
                                 .into(),
                             );
+                            drop(state);
+                            flush_queue(
+                                &ui,
+                                &session_arc,
+                                &queue_events,
+                                &settings_commands,
+                                &pending,
+                                &accepted,
+                            );
                         }
                         Event::Done => {
                             ui.set_voice_state("idle".into());
@@ -884,6 +1103,15 @@ fn main() -> Result<(), slint::PlatformError> {
                             }
                             ui.set_streaming_text("".into());
                             apply_session(&ui, *state);
+                            drop(state);
+                            flush_queue(
+                                &ui,
+                                &session_arc,
+                                &queue_events,
+                                &settings_commands,
+                                &pending,
+                                &accepted,
+                            );
                         }
                     }
                 }

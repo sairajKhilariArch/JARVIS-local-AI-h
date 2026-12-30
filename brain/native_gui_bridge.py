@@ -7,6 +7,7 @@ import os
 import tempfile
 import sys
 import threading
+import time
 import urllib.request
 from pathlib import Path
 
@@ -191,6 +192,54 @@ def describe_agents(assistant):
                     hint = f"{len(names)} checked tools: {shown}" + (" ..." if len(names) > 6 else "")
         rows.append({"name": attr.replace("_", " ").title(), "kind": kind, "status": status, "hint": hint})
     return rows
+
+def describe_tools(assistant):
+    """Real registered tools and recent audit records from the backend."""
+    rows = []
+    recent = []
+    pipeline = getattr(assistant, "tool_system", None)
+    registry = getattr(pipeline, "registry", None)
+    try:
+        tools = registry.tools() if registry is not None else ()
+    except Exception:
+        tools = ()
+    for tool in tools:
+        permissions = ", ".join(str(p) for p in (getattr(tool, "permissions", ()) or ())) or "no scope"
+        kind = f"{getattr(tool, 'category', 'general')} · {permissions}"
+        status = "Needs approval" if getattr(tool, "destructive", False) else "Allowed"
+        description = " ".join(str(getattr(tool, "description", "")).split())[:300]
+        rows.append({"name": str(getattr(tool, "name", "")), "kind": kind, "status": status, "hint": description})
+    audit = getattr(pipeline, "audit", None)
+    records = list(getattr(audit, "records", ()) or ())[-12:]
+    for record in reversed(records):
+        try:
+            when = time.strftime("%H:%M:%S", time.localtime(float(getattr(record, "time", 0) or 0)))
+        except Exception:
+            when = ""
+        message = " ".join(str(getattr(record, "message", "")).split())[:160]
+        line = f"{when} {getattr(record, 'tool', '')} — {getattr(record, 'status', '')}".strip()
+        recent.append(line + (f": {message}" if message else ""))
+    return rows, recent
+
+def describe_task_plan(assistant):
+    """Text for the last real task plan, or an honest empty state."""
+    planner = getattr(assistant, "planner", None)
+    plan = getattr(planner, "_last_plan", None) if planner is not None else None
+    if plan is None:
+        return "No task plan yet. Ask in Chat for two or more actions, for example: open notepad then open calculator."
+    lines = [f"Goal: {getattr(plan, 'goal', '')}", f"Status: {getattr(plan, 'status', '')}", ""]
+    marks = {"done": "done", "failed": "failed", "waiting": "waiting", "skipped": "skipped", "running": "running"}
+    for number, step in enumerate(getattr(plan, "steps", ()) or (), 1):
+        state = marks.get(str(getattr(step, "status", "")), "pending")
+        detail = " ".join(str(getattr(step, "message", "")).split())[:240]
+        reason = " ".join(str(getattr(step, "reason", "")).split())[:160]
+        line = f"{number}. [{state}] {getattr(step, 'tool', '')}"
+        if reason:
+            line += f" — {reason}"
+        if detail:
+            line += f" ({detail})"
+        lines.append(line)
+    return "\n".join(lines)
 
 def wait_for_wake(stop):
     """Wait for one local Hey JARVIS detection; cancellation closes the stream."""
@@ -397,6 +446,35 @@ def main(assistant=None, commands=None):
                     emit("agents", agents=describe_agents(assistant))
                 except Exception:
                     emit("error", text="Agent status could not be read")
+                continue
+            if kind == "list_tools":
+                try:
+                    rows, recent = describe_tools(assistant)
+                    emit("tools", tools=rows, recent=recent)
+                except Exception:
+                    emit("error", text="Tool status could not be read")
+                continue
+            if kind == "get_task_plan":
+                try:
+                    emit("task_plan", text=describe_task_plan(assistant))
+                except Exception:
+                    emit("task_plan", text="Task plan could not be read.")
+                continue
+            if kind == "attachment_read":
+                try:
+                    from brain.legacy.app.ui.attachments import (
+                        AttachmentError,
+                        check_path,
+                        is_image,
+                        read_text_file,
+                    )
+                    resolved, ext, size = check_path(command.get("path"))
+                    if is_image(ext):
+                        raise AttachmentError("Use Analyze image for pictures. Text and code files attach here.")
+                    block = read_text_file(resolved, ext, size)
+                    emit("attachment", name=resolved.name, text=block)
+                except Exception as exc:
+                    emit("attachment_error", text=str(exc) or "Attachment failed")
                 continue
             if kind == "get_memory":
                 if executor_lock.locked():

@@ -27,7 +27,7 @@ This tracker records source and behavior. Moving files or adding import wrappers
 | Agents, documents, files, memory, delegation, scheduling and app discovery | `legacy/agents`; agent and workflow tests | `brain/agents` | Not migrated; current package re-exports legacy classes |
 | Development tools: Code Studio, workflows, validation, sandbox, edits, reports and history | `legacy/development`, `legacy/tasks`; code, workflow, validation and history tests | `brain/development`, `brain/tasks` | Partial; packages exist but still import legacy Settings and helpers; new GUI Code Studio is not complete |
 | Saarthi project orchestration, monitoring, submissions and recovery | `legacy/app/saarthi`; Saarthi lifecycle, concurrency, diagnostics, monitoring, progress and recovery tests | `brain/saarthi` | Not migrated; native GUI adapter still imports legacy Saarthi |
-| Desktop UI, HUD, activity, settings, audio device controls and connection lifecycle | `legacy/app/ui`, `legacy/app/main.py`, `legacy/app/wt_bridge`; UI, HUD and lifecycle tests | Rust/Slint GUI plus new protocol services | Partial; Rust shell exists, feature parity and Windows acceptance remain open |
+| Desktop UI, HUD, activity, settings, audio device controls and connection lifecycle | `legacy/app/ui`, `legacy/app/main.py`, `legacy/app/wt_bridge`; UI, HUD and lifecycle tests | Rust/Slint GUI plus new protocol services | Partial; see `docs/LEGACY_TO_NEW_FEATURE_MAP.md`. Chat, voice, HUD, Agents, Tools, Tasks, Memory, attachments, image analysis, approvals and message queue are wired. Code Studio, terminal/git, pinned chats and export/import remain gaps. Backend modules still depend on legacy code. |
 
 ## Migration sequence
 

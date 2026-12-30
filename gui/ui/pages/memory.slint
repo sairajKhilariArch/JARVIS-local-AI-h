@@ -1,0 +1,67 @@
+import { LineEdit, ScrollView, SpinBox } from "std-widgets.slint";
+import { Palette, HudButton, Sizing } from "../theme.slint";
+
+export component MemoryPage inherits Rectangle {
+    in property <bool> ready: false;
+    in property <string> memory-text: "";
+    in property <string> managed-rows: "";
+    in property <bool> memory-enabled: false;
+    in property <string> memory-token: "";
+    in property <string> memory-confirmation: "";
+    callback refresh();
+    callback manage-memory(string, string, string, int);
+    background: transparent;
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: 14px;
+            HorizontalLayout {
+                cross-axis-alignment: center;
+                spacing: 10px;
+                Text { text: "Memory"; color: Palette.accent; font-family: Palette.heading-font; font-size: 12px; letter-spacing: 1.2px; }
+                Rectangle { horizontal-stretch: 1; }
+                if root.ready: HudButton { text: "Refresh"; clicked => { root.refresh(); } }
+            }
+            if !root.ready: Text { text: "Connect the backend to read and manage memory."; color: Palette.muted; font-family: Palette.body-font; font-size: 13px; wrap: word-wrap; }
+            Rectangle {
+                background: Palette.glass;
+                border-radius: Sizing.card-radius;
+                border-width: 1px;
+                border-color: Palette.border;
+                VerticalLayout {
+                    padding: Sizing.space-4;
+                    spacing: Sizing.space-2;
+                    Text { text: "Curated memory files"; color: Palette.text; font-size: 15px; }
+                    Text { text: root.memory-text == "" ? "No memory content was loaded." : root.memory-text; color: Palette.muted; font-family: Palette.code-font; font-size: 12px; wrap: word-wrap; }
+                }
+            }
+            Rectangle {
+                background: Palette.glass;
+                border-radius: Sizing.card-radius;
+                border-width: 1px;
+                border-color: Palette.border;
+                VerticalLayout {
+                    padding: Sizing.space-4;
+                    spacing: Sizing.space-2;
+                    Text { text: "Managed memory"; color: Palette.text; font-size: 15px; }
+                    HudButton { text: root.memory-enabled ? "Disable managed memory" : "Enable managed memory"; enabled: root.ready; clicked => { root.manage-memory("privacy", "", "", root.memory-enabled ? 0 : 1); } }
+                    memory-query := LineEdit { placeholder-text: "Memory text or search"; enabled: root.ready; }
+                    memory-id := SpinBox { minimum: 0; maximum: 1000000; enabled: root.ready; }
+                    HorizontalLayout { spacing: 6px;
+                        HudButton { text: "Search"; enabled: root.ready; clicked => { root.manage-memory("list", memory-query.text, "", 0); } }
+                        HudButton { text: "Add"; enabled: root.ready; clicked => { root.manage-memory("prepare", memory-query.text, "add", 0); } }
+                        HudButton { text: "Edit"; enabled: root.ready; clicked => { root.manage-memory("prepare", memory-query.text, "edit", memory-id.value); } }
+                        HudButton { text: "Delete"; enabled: root.ready; clicked => { root.manage-memory("prepare", memory-query.text, "delete", memory-id.value); } }
+                    }
+                    Text { text: root.managed-rows; color: Palette.muted; font-family: Palette.code-font; font-size: 12px; wrap: word-wrap; }
+                    if root.memory-token != "": Text { text: root.memory-confirmation; color: Palette.warning; font-size: 13px; wrap: word-wrap; }
+                    if root.memory-token != "": HorizontalLayout { spacing: 6px;
+                        HudButton { text: "Confirm"; clicked => { root.manage-memory("confirm", "", root.memory-token, 0); } }
+                        HudButton { text: "Cancel"; clicked => { root.manage-memory("cancel", "", "", 0); } }
+                    }
+                }
+            }
+        }
+    }
+}
