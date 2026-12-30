@@ -380,6 +380,10 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_refresh_models(move || {
         let _ = model_commands.send(Command::ListModels);
     });
+    let agent_commands = commands.clone();
+    ui.on_refresh_agents(move || {
+        let _ = agent_commands.send(Command::ListAgents);
+    });
     let voice_parameters = commands.clone();
     ui.on_set_voice_parameters(move |speed, volume| {
         let _ = voice_parameters.send(Command::SetVoiceParameters(speed, volume));
@@ -600,6 +604,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             let _ = settings_commands.send(Command::GetSettings);
                             let _ = settings_commands.send(Command::ListAudioDevices);
                             let _ = settings_commands.send(Command::ListModels);
+                            let _ = settings_commands.send(Command::ListAgents);
                             log_activity(&ui, &activity, "Backend ready");
                             let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
                             *state = state.connected();
@@ -608,6 +613,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         Event::Disconnected => {
                             ui.set_continuous_voice(false);
                             ui.set_audio_device_count(0);
+                            ui.set_agents(ModelRc::new(VecModel::from(Vec::<AgentRow>::new())));
                             ui.set_memory_text("".into());
                             ui.set_managed_rows("".into());
                             ui.set_memory_token("".into());
@@ -679,6 +685,16 @@ fn main() -> Result<(), slint::PlatformError> {
                             ui.set_saarthi_status(saarthi_label(&data).into());
                         }
                         Event::Memory(text) => ui.set_memory_text(text.into()),
+                        Event::Agents(rows) => ui.set_agents(ModelRc::new(VecModel::from(
+                            rows.into_iter()
+                                .map(|(name, kind, status, hint)| AgentRow {
+                                    name: name.into(),
+                                    kind: kind.into(),
+                                    status: status.into(),
+                                    hint: hint.into(),
+                                })
+                                .collect::<Vec<_>>(),
+                        ))),
                         Event::MemoryPrivacy(enabled) => {
                             ui.set_memory_enabled(enabled);
                             ui.set_managed_rows("".into());

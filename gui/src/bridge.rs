@@ -25,6 +25,7 @@ pub enum Command {
     SaarthiStatus,
     SaarthiAction(String, String, String, String),
     GetMemory,
+    ListAgents,
     ManageMemory(String, String, String, i32),
     ListAudioDevices,
     SetAudioDevices(Option<i64>, Option<i64>),
@@ -62,6 +63,7 @@ pub enum Event {
     ScreenResult(String),
     SaarthiResult(String),
     Memory(String),
+    Agents(Vec<(String, String, String, String)>),
     ManagedMemory(String),
     MemoryPrivacy(bool),
     MemoryConfirmation(String, String),
@@ -304,6 +306,26 @@ fn reader<R: std::io::Read, W: Write>(
             "memory_snapshot" => {
                 scoped(&tx, generation, Event::Memory(field(&value, "text").into()))
             }
+            "agents" => {
+                let rows = value
+                    .get("agents")
+                    .and_then(Value::as_array)
+                    .map(|items| {
+                        items
+                            .iter()
+                            .map(|item| {
+                                (
+                                    field(item, "name").to_owned(),
+                                    field(item, "kind").to_owned(),
+                                    field(item, "status").to_owned(),
+                                    field(item, "hint").to_owned(),
+                                )
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                scoped(&tx, generation, Event::Agents(rows));
+            }
             "settings" => {
                 let language = field(&value, "speech_language");
                 if matches!(language, "auto" | "en" | "hi" | "mr") {
@@ -388,6 +410,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                 | Command::SaarthiStatus
                 | Command::SaarthiAction(_, _, _, _)
                 | Command::GetMemory
+                | Command::ListAgents
                 | Command::ManageMemory(_, _, _, _)
                 | Command::ListAudioDevices
                 | Command::SetAudioDevices(_, _)
@@ -432,6 +455,7 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                             }
                             Command::SaarthiStatus => json!({"type":"saarthi_status"}),
                             Command::GetMemory => json!({"type":"get_memory"}),
+                            Command::ListAgents => json!({"type":"list_agents"}),
                             Command::ManageMemory(action, text, token, id) => {
                                 if action == "privacy" {
                                     json!({"type":"memory_manage","action":action,"enabled":id==1})
@@ -751,6 +775,26 @@ mod tests {
         assert!(
             matches!(&events[1],Event::Scoped(11,inner) if matches!(inner.as_ref(),Event::Status(s) if s=="Python JARVIS ready"))
         );
+    }
+    #[test]
+    fn agent_rows_keep_real_backend_data() {
+        let data = concat!(
+            r#"{"type":"ready","protocol_version":1}"#,
+            "\n",
+            r#"{"type":"agents","agents":[{"name":"Memory","kind":"MemoryAgent","status":"Ready","hint":"Remember facts"}]}"#
+        );
+        let (tx, rx) = mpsc::channel();
+        reader(
+            data.as_bytes(),
+            Arc::new(Mutex::new(Vec::<u8>::new())),
+            tx,
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicBool::new(false)),
+            13,
+        );
+        assert!(rx.try_iter().any(|e| matches!(e, Event::Scoped(13, inner)
+            if matches!(inner.as_ref(), Event::Agents(rows)
+                if rows.len() == 1 && rows[0].0 == "Memory" && rows[0].2 == "Ready"))));
     }
     #[test]
     fn voice_transcript_preserves_unicode() {

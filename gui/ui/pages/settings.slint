@@ -11,6 +11,12 @@ export component SettingsPage inherits Rectangle {
     in property <string> lmstudio-models: "";
     in property <string> ollama-models: "";
     in property <string> speech-language: "auto";
+    in property <bool> continuous-voice: false;
+    in property <string> voice-state: "idle";
+    callback continuous-voice-start();
+    callback wake-voice-start();
+    callback continuous-voice-stop();
+    callback interrupt-speech();
     in property <int> voice-speed: 100;
     in property <int> voice-volume: 100;
     in property <[string]> audio-input-names;
@@ -93,6 +99,13 @@ export component SettingsPage inherits Rectangle {
                             HudButton { text: root.auto-speak ? "Speak replies: On" : "Speak replies: Off"; clicked => { root.save-auto-speak(!root.auto-speak); } }
                             if root.ready: VerticalLayout {
                                 spacing: Sizing.space-2;
+                                Text { text: "Voice modes"; color: Palette.muted; font-size: 12px; }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    HudButton { text: root.continuous-voice ? "Stop voice" : "Voice conversation"; accessible-label: "Voice conversation"; enabled: root.continuous-voice || root.voice-state == "idle"; clicked => { if root.continuous-voice { root.continuous-voice-stop(); } else { root.continuous-voice-start(); } } }
+                                    HudButton { text: "Hey JARVIS"; accessible-label: "Hey JARVIS wake word mode"; enabled: !root.continuous-voice && root.voice-state == "idle"; clicked => { root.wake-voice-start(); } }
+                                    if root.voice-state == "speaking": HudButton { text: "Interrupt"; clicked => { root.interrupt-speech(); } }
+                                }
                                 Text { text: "Speech language"; color: Palette.muted; font-size: 12px; }
                                 ComboBox { model: ["Automatic", "English", "Hindi", "Marathi"]; current-index: root.speech-language == "en" ? 1 : root.speech-language == "hi" ? 2 : root.speech-language == "mr" ? 3 : 0; selected(index) => { root.set-language(index == 1 ? "en" : index == 2 ? "hi" : index == 3 ? "mr" : "auto"); } }
                                 HorizontalLayout { Text { text: "Voice speed"; color: Palette.muted; } Rectangle { horizontal-stretch: 1; } Text { text: root.voice-speed + "%"; color: Palette.text; } }
