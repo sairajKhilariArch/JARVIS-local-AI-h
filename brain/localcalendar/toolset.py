@@ -11,9 +11,9 @@ from datetime import datetime
 from brain.localcalendar.errors import CalendarError
 from brain.localcalendar.service import CalendarService
 from brain.config.settings import Settings
-from brain.legacy.tools.errors import InvalidArguments, ToolFailed
-from brain.legacy.tools.registry import Tool, ToolRegistry
-from brain.legacy.tools.schema import Parameter
+from brain.tools.errors import InvalidArguments, ToolFailed
+from brain.tools.registry import Tool, ToolRegistry
+from brain.tools.schema import Parameter
 
 
 PERMISSION = "calendar"
