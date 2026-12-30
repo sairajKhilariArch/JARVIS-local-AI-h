@@ -37,7 +37,7 @@ class MemoryAgent(Agent):
             memory_dir = getattr(Settings, "MEMORY_DIR", None)
         if memory_dir is None:
             try:
-                memory_dir = Path(__file__).resolve().parents[1] / "memory"
+                memory_dir = Path(getattr(Settings, "PROJECT_ROOT", Path(__file__).resolve().parents[1])) / "memory"
             except Exception:
                 memory_dir = Path("memory")
         self.memory_dir = Path(memory_dir)

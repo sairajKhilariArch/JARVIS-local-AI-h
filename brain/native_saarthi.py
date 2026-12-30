@@ -1,4 +1,4 @@
-"""Native bridge adapter for the existing authenticated Saarthi client."""
+"""Native bridge adapter for the canonical authenticated Saarthi client."""
 import threading
 from brain.app.saarthi.client import SaarthiClient
 from brain.app.saarthi.config import SaarthiConfig

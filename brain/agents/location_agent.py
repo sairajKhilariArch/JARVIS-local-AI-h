@@ -725,7 +725,7 @@ class LocationAgent(Agent):
         if self._roots_override:
             return [str(root) for root in self._roots_override]
 
-        candidates = [Path.home(), Path(__file__).resolve().parents[1]]
+        candidates = [Path.home(), Path(getattr(Settings, "PROJECT_ROOT", Path(__file__).resolve().parents[1]))]
 
         for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
             candidates.append(Path(f"{letter}:\\"))

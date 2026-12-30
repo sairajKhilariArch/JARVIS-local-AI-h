@@ -1,4 +1,4 @@
-"""Native GUI adapter for the existing Python assistant.
+"""Native GUI adapter for the canonical brain application.
 
 NDJSON is the transport; stdout must contain protocol messages only.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-# Capture the protocol channel before importing legacy code.
+# Capture the protocol channel before importing the application.
 _protocol_stdout = sys.stdout
 sys.stdout = sys.stderr
 if hasattr(_protocol_stdout, "reconfigure"):
