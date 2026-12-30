@@ -415,7 +415,6 @@ def main(assistant=None, commands=None):
                 except Exception:
                     emit("error", text="Audio device is unavailable")
                     continue
-                from config.settings import Settings
                 try:
                     save_audio_settings(input_device, output_device)
                 except OSError:
@@ -426,7 +425,6 @@ def main(assistant=None, commands=None):
                 emit("audio_devices", input_device=input_device, output_device=output_device)
                 continue
             if kind == "set_speech_language":
-                from config.settings import Settings
                 language = command.get("language")
                 if language not in ("auto", "en", "hi", "mr"):
                     emit("error", text="Unsupported speech language")
