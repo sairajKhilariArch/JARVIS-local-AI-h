@@ -8,8 +8,9 @@ export component ApprovalCard inherits Rectangle {
     callback approve();
     callback deny();
     width: 100%;
+    height: card-body.preferred-height;
     background: Palette.warning-panel; border-width: 1px; border-color: Palette.warning-border; border-radius: 14px;
-    VerticalLayout {
+    card-body := VerticalLayout {
         padding: 12px; spacing: 8px;
         VerticalLayout {
             spacing: 8px;
@@ -18,8 +19,8 @@ export component ApprovalCard inherits Rectangle {
             Text { text: root.message; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
             if root.pending: HorizontalLayout {
                 spacing: 8px;
-                HudButton { text: "Approve once"; clicked => { root.approve(); } }
-                HudButton { text: "Deny"; clicked => { root.deny(); } }
+                HudButton { text: "Approve once"; primary: true; clicked => { root.approve(); } }
+                HudButton { text: "Deny"; tooltip: "Deny this action"; clicked => { root.deny(); } }
             }
         }
     }

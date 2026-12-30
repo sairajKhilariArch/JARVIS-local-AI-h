@@ -3,9 +3,10 @@ import { Palette } from "../theme.slint";
 export component ErrorCard inherits Rectangle {
     in property <string> message;
     width: 100%;
+    height: card-body.preferred-height;
     background: Palette.error-panel;
     border-width: 1px;
     border-color: Palette.error-border;
     border-radius: 14px;
-    VerticalLayout { padding: 12px; spacing: 6px; Text { text: "REQUEST ERROR"; color: Palette.error; font-family: Palette.heading-font; font-size: 10px; } Text { text: root.message; color: Palette.text; font-size: 13px; wrap: word-wrap; } }
+    card-body := VerticalLayout { padding: 12px; spacing: 6px; Text { text: "REQUEST ERROR"; color: Palette.error; font-family: Palette.heading-font; font-size: 10px; } Text { text: root.message; color: Palette.text; font-size: 13px; wrap: word-wrap; } }
 }
