@@ -1,8 +1,7 @@
-"""Launch the full JARVIS desktop application.
+"""Launch the canonical JARVIS desktop application.
 
-This starts the original app: the Qt window, the HUD, the voice system,
-LM Studio, the computer tools and Saarthi. All of that code lives in
-brain/legacy/ and is unchanged.
+This starts the Qt window, HUD, voice system, local model client, computer
+tools, and Saarthi through packages under brain/.
 
 Run with:
     python brain/run.py
