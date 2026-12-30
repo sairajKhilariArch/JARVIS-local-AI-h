@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::{fs, path::PathBuf};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -23,16 +23,6 @@ fn decode(bytes: &[u8]) -> Result<Vec<Message>, String> {
 pub fn load() -> Result<Vec<Message>, String> {
     let p = path().ok_or("No local state directory")?;
     match fs::read(p) { Ok(b) => decode(&b), Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]), Err(e) => Err(e.to_string()) }
-}
-pub fn save(messages: &[Message]) -> Result<(), String> {
-    let p = path().ok_or("No local state directory")?;
-    fs::create_dir_all(p.parent().ok_or("Invalid history path")?).map_err(|e| e.to_string())?;
-    let entries: Vec<Value> = messages.iter().map(|m| json!({"role":m.role,"content":m.content})).collect();
-    let bytes = serde_json::to_vec_pretty(&json!({"version":1,"messages":entries})).map_err(|e| e.to_string())?;
-    let tmp=p.with_extension("tmp");
-    fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
-    if p.exists(){fs::remove_file(&p).map_err(|e|e.to_string())?;}
-    fs::rename(tmp,p).map_err(|e|e.to_string())
 }
 #[cfg(test)]
 mod tests {

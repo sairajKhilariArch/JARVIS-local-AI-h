@@ -1,4 +1,7 @@
 import { ComboBox, LineEdit, ScrollView, SpinBox, TextEdit } from "std-widgets.slint";
+import "../assets/fonts/orbitron/Orbitron-Variable.ttf";
+import "../assets/fonts/rajdhani/Rajdhani-Regular.ttf";
+import "../assets/fonts/jetbrainsmono/JetBrainsMono-Variable.ttf";
 export struct ChatMessage { role: string, content: string, display: string }
 
 import { Palette, HudButton } from "theme.slint";
@@ -6,22 +9,32 @@ component ReactorIndicator inherits Rectangle {
     in property <bool> active;
     in property <bool> online;
     in property <bool> connecting;
+    in property <bool> error;
+    in property <bool> listening;
+    in property <bool> speaking;
     in property <bool> phase;
     in property <bool> reduced-motion;
     width: 48px; height: 48px;
     background: Palette.background;
     border-radius: 24px;
     border-width: active ? 3px : 1px;
-    border-color: active ? (phase ? Palette.warning : Palette.accent) : online ? Palette.accent : connecting ? Palette.warning : Palette.border;
+    border-color: error ? (phase ? Palette.error : Palette.warning) : speaking ? Palette.accent : listening ? Palette.secondary : active ? (phase ? Palette.warning : Palette.accent) : online ? (phase ? Palette.accent : Palette.border) : connecting ? Palette.warning : Palette.border;
     animate border-color { duration: root.reduced-motion ? 0ms : 280ms; }
     Rectangle {
         x: 6px; y: 6px; width: 36px; height: 36px;
         border-radius: 18px; background: Palette.panel;
-        border-width: 1px; border-color: online ? Palette.accent : connecting ? Palette.warning : Palette.border;
+        border-width: 1px; border-color: error ? Palette.error : speaking ? Palette.accent : listening ? Palette.secondary : online ? (phase ? Palette.border : Palette.accent) : connecting ? Palette.warning : Palette.border;
+        Rectangle {
+            x: root.active && !root.reduced-motion && root.phase ? 30px : 6px;
+            y: root.active && !root.reduced-motion && root.phase ? 6px : 30px;
+            width: 4px; height: 4px; border-radius: 2px; background: Palette.accent;
+            animate x { duration: root.reduced-motion ? 0ms : 450ms; }
+            animate y { duration: root.reduced-motion ? 0ms : 450ms; }
+        }
         Rectangle {
             x: 7px; y: 7px; width: 22px; height: 22px;
-            border-radius: 11px; background: active ? Palette.warning : online ? Palette.accent : connecting ? Palette.warning : Palette.muted;
-            Text { text: active ? "…" : connecting ? "!" : "J"; color: Palette.background; font-size: 13px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+            border-radius: 11px; background: error ? Palette.error : speaking ? Palette.accent : listening ? Palette.secondary : active ? Palette.warning : online ? Palette.accent : connecting ? Palette.warning : Palette.muted;
+            Text { text: root.error ? "!" : root.speaking ? "))" : root.listening ? "MIC" : root.active ? "..." : root.connecting ? "!" : "J"; color: Palette.background; font-size: root.listening ? 8px : 13px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
         }
     }
 }
@@ -43,7 +56,7 @@ component MessageBubble inherits Rectangle {
  HudButton { text: "Copy"; accessible-label: "Copy message"; clicked => { root.copy(root.message.content); } }
 }
 Rectangle { height: 1px; background: Palette.border; }
-        Text { text: message.display; color: Palette.text; font-size: 14px; wrap: word-wrap; }
+ Text { text: message.display; color: Palette.text; font-family: Palette.body-font; font-size: 14px; wrap: word-wrap; }
     }
 }
 export component HudWindow inherits Window {
@@ -59,14 +72,16 @@ export component HudWindow inherits Window {
     callback connect();
     in property <bool> locked;
     in property <bool> reduced-motion;
+    in property <bool> error;
+    in property <string> voice-state;
     VerticalLayout {
         padding: 12px; spacing: 8px;
         HorizontalLayout {
             spacing: 12px;
-            ReactorIndicator { active: root.busy; online: root.ready; connecting: root.locked && !root.ready; phase: root.phase; reduced-motion: root.reduced-motion; }
+            ReactorIndicator { active: root.busy; online: root.ready; connecting: root.locked && !root.ready; error: root.error; listening: root.voice-state == "listening" || root.voice-state == "transcribing"; speaking: root.voice-state == "speaking"; phase: root.phase; reduced-motion: root.reduced-motion; }
             VerticalLayout {
                 Text { text: "J.A.R.V.I.S."; color: Palette.accent; font-size: 18px; font-weight: 700; }
-                Text { text: root.busy ? "PROCESSING" : root.ready ? "ONLINE" : root.locked ? "CONNECTING" : "OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; }
+                Text { text: root.error ? "ERROR" : root.busy ? "PROCESSING" : root.ready ? "ONLINE" : root.locked ? "CONNECTING" : "OFFLINE"; color: root.error ? Palette.error : root.busy ? Palette.warning : root.ready ? Palette.accent : Palette.muted; }
             }
             Rectangle { horizontal-stretch: 1; }
             HudButton { text: "Connect"; enabled: !root.locked && !root.ready; clicked => { root.connect(); } }
@@ -104,6 +119,7 @@ export component MainWindow inherits Window {
     in-out property <bool> reduce-motion: false;
     callback save-motion(bool);
     in-out property <bool> ready: false;
+    in-out property <string> connection-state: "Offline";
     callback connect();
     callback open-hud();
     callback send(string);
@@ -157,6 +173,7 @@ export component MainWindow inherits Window {
     in-out property <int> voice-volume: 100;
     callback set-voice-parameters(int,int);
     in-out property <bool> auto-speak: false;
+    in-out property <bool> advanced-open: false;
     callback save-auto-speak(bool);
     callback voice-input();
     callback voice-output(string);
@@ -169,27 +186,27 @@ export component MainWindow inherits Window {
     callback delete-chat();
     callback rename-chat(string);
     VerticalLayout {
-        x: 0px; y: 0px; width: root.width; height: root.height;
+        x: 0px; y: 0px;
         padding: root.compact ? 8px : 16px; spacing: root.compact ? 6px : 10px;
         HorizontalLayout {
             spacing: 10px;
-            ReactorIndicator { active: root.busy; online: root.ready; connecting: root.locked && !root.ready; phase: root.reactor-phase; reduced-motion: root.reduce-motion; }
+            ReactorIndicator { active: root.busy; online: root.ready; connecting: root.connection-state == "Connecting"; error: root.connection-state == "Error"; listening: root.voice-state == "listening" || root.voice-state == "transcribing"; speaking: root.voice-state == "speaking"; phase: root.reactor-phase; reduced-motion: root.reduce-motion; }
             VerticalLayout {
                 spacing: 0px;
-                Text { text: "J.A.R.V.I.S."; color: Palette.text; font-size: 22px; font-weight: 700; }
-                Text { text: root.compact ? "LOCAL / RUST PREVIEW" : "LOCAL COMMAND INTERFACE / RUST PREVIEW"; color: Palette.muted; font-size: 10px; }
+                Text { text: "J.A.R.V.I.S."; color: Palette.text; font-family: Palette.heading-font; font-size: 22px; font-weight: 700; }
+                Text { text: root.compact ? "LOCAL JARVIS" : "LOCAL ASSISTANT / WINDOWS"; color: Palette.muted; font-size: 10px; }
             }
             Rectangle { horizontal-stretch: 1; }
-            Text { text: root.busy ? "LOCAL • PROCESSING" : root.ready ? "LOCAL • CONNECTED" : root.locked ? "LOCAL • CONNECTING" : "LOCAL • OFFLINE"; color: root.busy ? Palette.warning : root.ready ? Palette.accent : root.locked ? Palette.warning : Palette.muted; font-size: 12px; font-weight: 700; }
+            Text { text: "LOCAL • " + root.connection-state; color: root.connection-state == "Error" ? Palette.error : root.connection-state == "Busy" || root.connection-state == "Connecting" ? Palette.warning : root.ready ? Palette.accent : Palette.muted; font-size: 12px; font-weight: 700; }
             HudButton { text: "HUD"; clicked => { root.open-hud(); } }
             if root.page == "Chat": HudButton { text: root.archive-open ? "Hide archive" : "Show archive"; clicked => { root.archive-open = !root.archive-open; } }
-            HudButton { text: root.ready ? "Body online" : root.locked ? "Connecting…" : "Connect Body"; enabled: !root.locked && !root.ready; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
+            HudButton { text: root.connection-state == "Connected" ? "Body online" : root.connection-state == "Connecting" ? "Connecting…" : root.connection-state == "Error" ? "Retry Body" : "Connect Body"; enabled: root.connection-state == "Offline" || root.connection-state == "Error"; accessible-label: "Connect local backend"; clicked => { root.connect(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
         HorizontalLayout {
             spacing: 10px;
             Rectangle {
-                width: root.compact ? 115px : 145px; background: Palette.panel; border-radius: 2px;
+                width: root.compact ? 170px : 190px; background: Palette.panel; border-radius: 2px;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
                     Text { text: "WORKSPACES"; color: Palette.muted; font-size: 10px; font-weight: 700; }
@@ -198,38 +215,47 @@ export component MainWindow inherits Window {
                     }
                     Rectangle { height: 1px; background: Palette.border; }
                     Text { text: "INTEGRATIONS"; color: Palette.muted; font-size: 10px; font-weight: 700; }
-                    HorizontalLayout { image-path := LineEdit { text <=> root.image-path-value; placeholder-text: "Local image path"; }
-                        HudButton { text: "Browse…"; clicked => { root.pick-image(); } } image-question := LineEdit { placeholder-text: "Question about image"; } }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                    image-path := LineEdit { text <=> root.image-path-value; placeholder-text: "Local image path"; }
+                    HudButton { text: "Browse image"; clicked => { root.pick-image(); } }
+                    image-question := LineEdit { placeholder-text: "Question about image"; }
                     HorizontalLayout {
-                        HudButton { text: "Analyze image"; clicked => { root.screen-action("vision_image",image-path.text,image-question.text); } }
-                        HudButton { text: "Analyze screen"; clicked => { root.screen-action("vision_screen","",image-question.text); } }
-                        HudButton { text: "Installed apps"; clicked => { root.screen-action("list_applications","",""); } }
+                        HudButton { text: "Analyze image"; enabled: root.connection-state == "Connected"; clicked => { root.screen-action("vision_image",image-path.text,image-question.text); } }
+                        HudButton { text: "Analyze screen"; enabled: root.connection-state == "Connected"; clicked => { root.screen-action("vision_screen","",image-question.text); } }
                     }
-                    HorizontalLayout { control-op := LineEdit { placeholder-text: "Action: website, window_focus, mouse_move, keyboard_type, file_list..."; } control-args := LineEdit { placeholder-text: "Arguments JSON"; } }
+                    HudButton { text: "Installed apps"; enabled: root.connection-state == "Connected"; clicked => { root.screen-action("list_applications","",""); } }
+                    control-op := LineEdit { placeholder-text: "Action name"; }
+                    control-args := LineEdit { placeholder-text: "Arguments JSON"; }
                     control-target := LineEdit { placeholder-text: "Window title, app name, URL, or text"; }
                     HorizontalLayout {
-                        HudButton { text: "Open app"; clicked => { root.quick-control("app_open",control-target.text); } }
-                        HudButton { text: "Open website"; clicked => { root.quick-control("website",control-target.text); } }
-                        HudButton { text: "Focus window"; clicked => { root.quick-control("window_focus",control-target.text); } }
-                        HudButton { text: "Minimize"; clicked => { root.quick-control("window_minimize",control-target.text); } }
-                        HudButton { text: "Maximize"; clicked => { root.quick-control("window_maximize",control-target.text); } }
+                        HudButton { text: "Open app"; enabled: root.connection-state == "Connected"; clicked => { root.quick-control("app_open",control-target.text); } }
+                        HudButton { text: "Open site"; enabled: root.connection-state == "Connected"; clicked => { root.quick-control("website",control-target.text); } }
                     }
-                    HudButton { text: "Review computer action"; clicked => { root.computer-action("prepare",control-op.text,control-args.text,false); } }
+                    HorizontalLayout {
+                        HudButton { text: "Focus"; enabled: root.connection-state == "Connected"; clicked => { root.quick-control("window_focus",control-target.text); } }
+                        HudButton { text: "Minimize"; enabled: root.connection-state == "Connected"; clicked => { root.quick-control("window_minimize",control-target.text); } }
+                        HudButton { text: "Maximize"; enabled: root.connection-state == "Connected"; clicked => { root.quick-control("window_maximize",control-target.text); } }
+                    }
+                    HudButton { text: "Review computer action"; enabled: root.connection-state == "Connected"; clicked => { root.computer-action("prepare",control-op.text,control-args.text,false); } }
                     if root.computer-token != "" : HorizontalLayout {
                         Text { text: root.computer-preview; wrap: word-wrap; }
-                        HudButton { text: "Confirm"; clicked => { root.computer-action("resolve","",root.computer-token,true); root.computer-token = ""; } }
-                        HudButton { text: "Reject"; clicked => { root.computer-action("resolve","",root.computer-token,false); root.computer-token = ""; } }
+                        HudButton { text: "Confirm"; enabled: root.connection-state == "Connected"; clicked => { root.computer-action("resolve","",root.computer-token,true); root.computer-token = ""; } }
+                        HudButton { text: "Reject"; enabled: root.connection-state == "Connected"; clicked => { root.computer-action("resolve","",root.computer-token,false); root.computer-token = ""; } }
                     }
-                    HudButton { text: "Read current screen (local OCR)"; clicked => { root.read-screen(); } }
+                    HudButton { text: "Read current screen (local OCR)"; enabled: root.connection-state == "Connected"; clicked => { root.read-screen(); } }
                     Text { text: root.screen-result; wrap: word-wrap; }
+                        }
+                    }
                     for item in ["Saarthi", "Approvals"]: HudButton {
-                        text: root.page == item ? "• " + item : item; clicked => { root.page = item; root.confirm-delete = false; root.title-draft = ""; }
+                        text: root.page == item ? "• " + item : item; clicked => { root.page = item; root.confirm-delete = false; root.title-draft = ""; if item == "Saarthi" && root.ready { root.refresh-saarthi(); } }
                     }
                     Rectangle { vertical-stretch: 1; }
                     HudButton { text: root.page == "Settings" ? "• Settings" : "Settings"; clicked => { root.page = "Settings"; root.confirm-delete = false; root.title-draft = ""; } }
                 }
             }
-            if root.page == "Chat" && root.archive-open: Rectangle {
+            if root.page == "Chat" && root.archive-open && root.width >= 900px: Rectangle {
                 width: root.compact ? 145px : 190px; background: Palette.panel; border-radius: 8px;
                 VerticalLayout {
                     padding: 8px; spacing: 6px;
@@ -261,7 +287,7 @@ export component MainWindow inherits Window {
                 background: Palette.panel; border-radius: 8px; border-width: 1px; border-color: Palette.border;
                 VerticalLayout {
                     padding: root.compact ? 8px : 14px; spacing: root.compact ? 6px : 10px;
-                    Text { text: root.page; color: Palette.accent; font-size: 22px; }
+                    Text { text: root.page; color: Palette.accent; font-family: Palette.heading-font; font-size: 22px; }
                     if root.page == "Chat": ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
@@ -290,66 +316,93 @@ export component MainWindow inherits Window {
                     if root.page == "Settings": ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
-                        alignment: start; spacing: 10px;
-                        Text { text: "APPEARANCE / LOCAL PREFERENCES"; color: Palette.accent; font-size: 16px; font-weight: 700; }
-                        Text { text: "Appearance controls are saved locally. Audio device choices are session-only."; color: Palette.muted; wrap: word-wrap; }
+                        alignment: start; spacing: 8px;
+                        Text { text: "AI MODELS"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        Text { text: "Model status: unavailable — the current backend protocol does not report a model name or LM Studio state."; color: Palette.muted; wrap: word-wrap; }
+                        Text { text: "LM Studio status: unavailable — it is not reported by the current backend protocol."; color: Palette.muted; wrap: word-wrap; }
                         Rectangle { height: 1px; background: Palette.border; }
-                        HudButton { text: root.reduce-motion ? "Reduced motion: On" : "Reduced motion: Off"; clicked => { root.reduce-motion = !root.reduce-motion; root.save-motion(root.reduce-motion); } }
-                        Text { text: "Reduce decorative animation. This setting is saved locally."; color: Palette.muted; wrap: word-wrap; }
-                        HudButton { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.compact = !root.compact; root.save-compact(root.compact); } }
-                        Rectangle { height: 1px; background: Palette.border; }
+                        Text { text: "VOICE & RESPONSES"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        HudButton { text: root.auto-speak ? "Automatic spoken replies: On" : "Automatic spoken replies: Off"; clicked => { root.auto-speak = !root.auto-speak; root.save-auto-speak(root.auto-speak); } }
                         HudButton { text: "Speech language: " + (root.speech-language == "auto" ? "Automatic" : root.speech-language == "en" ? "English" : root.speech-language == "hi" ? "Hindi" : "Marathi"); enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.set-speech-language(root.speech-language == "auto" ? "en" : root.speech-language == "en" ? "hi" : root.speech-language == "hi" ? "mr" : "auto"); } }
-                        Text { text: "Automatic detection or explicit language applies to this backend session."; color: Palette.muted; wrap: word-wrap; }
-                        Text { text: "LOCAL AUDIO / MEMORY"; color: Palette.accent; font-size: 14px; font-weight: 700; }
                         HudButton { text: "Voice speed: " + root.voice-speed + "%"; enabled: root.ready && !root.locked && !root.continuous-voice; clicked => { root.voice-speed = root.voice-speed >= 150 ? 75 : root.voice-speed + 25; root.set-voice-parameters(root.voice-speed, root.voice-volume); } }
                         HudButton { text: "Voice volume: " + root.voice-volume + "%"; enabled: root.ready && !root.locked && !root.continuous-voice; clicked => { root.voice-volume = root.voice-volume <= 25 ? 100 : root.voice-volume - 25; root.set-voice-parameters(root.voice-speed, root.voice-volume); } }
-                        Text { text: "Microphone"; color: Palette.muted; }
-                        ComboBox { model: root.audio-input-names; current-index <=> root.audio-input-row; }
-                        Text { text: "Speaker"; color: Palette.muted; }
-                        ComboBox { model: root.audio-output-names; current-index <=> root.audio-output-row; }
-                        HudButton { text: "Apply audio devices"; enabled: root.ready && root.audio-input-row < root.audio-input-ids.length && root.audio-output-row < root.audio-output-ids.length; clicked => { root.select-audio-devices(root.audio-input-ids[root.audio-input-row],root.audio-output-ids[root.audio-output-row]); } }
-                        HudButton { text: root.ready ? "Refresh audio devices (" + root.audio-device-count + ")" : "Refresh audio devices"; enabled: root.ready; clicked => { root.refresh-audio-devices(); } }
-                        HudButton { text: root.memory-enabled ? "Disable managed memory" : "Enable managed memory"; clicked => { root.manage-memory("privacy", "", "", root.memory-enabled ? 0 : 1); } }
-                        HorizontalLayout { input := LineEdit { placeholder-text: "Search or memory text"; } id-input := SpinBox { minimum: 0; maximum: 1000000; } }
-                        HorizontalLayout {
-                            HudButton { text: "Search"; clicked => { root.manage-memory("list", input.text, "", 0); } }
-                            HudButton { text: "Add"; clicked => { root.manage-memory("prepare", input.text, "add", 0); } }
-                            HudButton { text: "Edit"; clicked => { root.manage-memory("prepare", input.text, "edit", id-input.value); } }
-                            HudButton { text: "Delete"; clicked => { root.manage-memory("prepare", input.text, "delete", id-input.value); } }
+                        if !root.ready: Text { text: "Connect Body to list microphone and speaker devices."; color: Palette.muted; wrap: word-wrap; }
+                        if root.ready && root.audio-device-count == 0: Text { text: "No devices found."; color: Palette.muted; }
+                        if root.ready && root.audio-device-count > 0: VerticalLayout {
+                            Text { text: "Microphone"; color: Palette.muted; }
+                            ComboBox { model: root.audio-input-names; current-index <=> root.audio-input-row; }
+                            Text { text: "Speaker"; color: Palette.muted; }
+                            ComboBox { model: root.audio-output-names; current-index <=> root.audio-output-row; }
+                            HudButton { text: "Apply audio devices"; enabled: root.audio-input-row < root.audio-input-ids.length && root.audio-output-row < root.audio-output-ids.length; clicked => { root.select-audio-devices(root.audio-input-ids[root.audio-input-row],root.audio-output-ids[root.audio-output-row]); } }
                         }
-                        if root.memory-token != "" : HorizontalLayout {
-                            Text { text: root.memory-confirmation; }
-                            HudButton { text: "Confirm"; clicked => { root.manage-memory("confirm", "", root.memory-token, 0); root.memory-token = ""; } }
-                            HudButton { text: "Cancel"; clicked => { root.manage-memory("cancel", "", "", 0); root.memory-token = ""; } }
+                        HudButton { text: "Refresh audio devices"; enabled: root.connection-state == "Connected"; clicked => { root.refresh-audio-devices(); } }
+                        Rectangle { height: 1px; background: Palette.border; }
+                        Text { text: "COMPUTER / PERMISSIONS"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        Text { text: "Computer actions go through the Python backend's existing safety and approval checks. This screen cannot grant or bypass permission."; color: Palette.muted; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: Palette.border; }
+                        Text { text: "ACCESS"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        Text { text: "Conversation history and preferences are stored locally. Account and cloud access are not reported by this build."; color: Palette.muted; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: Palette.border; }
+                        Text { text: "HUD"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        HudButton { text: "Open HUD"; clicked => { root.open-hud(); } }
+                        Rectangle { height: 1px; background: Palette.border; }
+                        Text { text: "SAARTHI"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        HudButton { text: "Check Saarthi connection"; enabled: root.connection-state == "Connected"; clicked => { root.refresh-saarthi(); } }
+                        Text { text: root.saarthi-status; color: Palette.muted; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: Palette.border; }
+                        Text { text: "BARS"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        Text { text: "CPU, RAM, GPU, VRAM, session time, and model readouts are hidden because this backend does not provide those values."; color: Palette.muted; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: Palette.border; }
+                        Text { text: "ABOUT"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        Text { text: "Rust/Slint preview. Python PySide6 remains the full-featured fallback; parity is not claimed."; color: Palette.muted; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: Palette.border; }
+                        Text { text: "APPEARANCE"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                        HudButton { text: root.reduce-motion ? "Reduced motion: On" : "Reduced motion: Off"; clicked => { root.reduce-motion = !root.reduce-motion; root.save-motion(root.reduce-motion); } }
+                        HudButton { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.compact = !root.compact; root.save-compact(root.compact); } }
+                        Text { text: "Preferences are saved locally. The current build uses opaque panels without Windows acrylic or mica blur."; color: Palette.muted; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: Palette.border; }
+                        HudButton { text: root.advanced-open ? "Hide Advanced / Developer" : "Show Advanced / Developer"; clicked => { root.advanced-open = !root.advanced-open; } }
+                        if root.advanced-open: VerticalLayout {
+                            Text { text: "MANAGED MEMORY"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                            HudButton { text: root.memory-enabled ? "Disable managed memory" : "Enable managed memory"; enabled: root.connection-state == "Connected"; clicked => { root.manage-memory("privacy", "", "", root.memory-enabled ? 0 : 1); } }
+                            HorizontalLayout { input := LineEdit { placeholder-text: "Search or memory text"; } id-input := SpinBox { minimum: 0; maximum: 1000000; } }
+                            HorizontalLayout {
+                                HudButton { text: "Search"; enabled: root.connection-state == "Connected"; clicked => { root.manage-memory("list", input.text, "", 0); } }
+                                HudButton { text: "Add"; enabled: root.connection-state == "Connected"; clicked => { root.manage-memory("prepare", input.text, "add", 0); } }
+                                HudButton { text: "Edit"; enabled: root.connection-state == "Connected"; clicked => { root.manage-memory("prepare", input.text, "edit", id-input.value); } }
+                                HudButton { text: "Delete"; enabled: root.connection-state == "Connected"; clicked => { root.manage-memory("prepare", input.text, "delete", id-input.value); } }
+                            }
+                            if root.memory-token != "" : HorizontalLayout {
+                                Text { text: root.memory-confirmation; wrap: word-wrap; }
+                                HudButton { text: "Confirm"; clicked => { root.manage-memory("confirm", "", root.memory-token, 0); root.memory-token = ""; } }
+                                HudButton { text: "Cancel"; clicked => { root.manage-memory("cancel", "", "", 0); root.memory-token = ""; } }
+                            }
+                            Text { text: root.managed-rows; wrap: word-wrap; }
+                            HudButton { text: "Read local memory"; enabled: root.connection-state == "Connected"; clicked => { root.refresh-memory(); } }
+                            ScrollView { height: 100px; Text { text: root.memory-text == "" ? "Not loaded. Memory stays on this device." : root.memory-text; color: Palette.muted; wrap: word-wrap; } }
+                            Text { text: "SAARTHI DEVELOPER CONTROLS"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                            sa-id := LineEdit { placeholder-text: "Project / run ID"; }
+                            sa-text := LineEdit { placeholder-text: "Project name / coding task"; }
+                            HorizontalLayout {
+                                HudButton { text: "Projects"; enabled: root.connection-state == "Connected"; clicked => { root.saarthi-action("projects","","",""); } }
+                                HudButton { text: "Create"; enabled: root.connection-state == "Connected"; clicked => { root.saarthi-action("create","",sa-text.text,""); } }
+                                HudButton { text: "Activate"; enabled: root.connection-state == "Connected"; clicked => { root.saarthi-action("activate",sa-id.text,"",""); } }
+                            }
+                            VerticalLayout {
+                                HudButton { text: "Submit task"; enabled: root.connection-state == "Connected"; clicked => { root.saarthi-action("submit",sa-id.text,sa-text.text,""); } }
+                                HudButton { text: "Recent runs"; enabled: root.connection-state == "Connected"; clicked => { root.saarthi-action("runs","","",""); } }
+                                HudButton { text: root.watch-run ? "Stop watching" : "Watch progress"; enabled: root.connection-state == "Connected"; clicked => { root.watched-run = sa-id.text; root.watch-run = !root.watch-run; } }
+                                HudButton { text: "Progress"; enabled: root.connection-state == "Connected"; clicked => { root.saarthi-action("progress",sa-id.text,"",""); } }
+                                HudButton { text: "Results"; enabled: root.connection-state == "Connected"; clicked => { root.saarthi-action("result",sa-id.text,"",""); } }
+                                HudButton { text: "Run details"; enabled: root.connection-state == "Connected"; clicked => { root.saarthi-action("run",sa-id.text,"",""); } }
+                                HudButton { text: "Cancel run"; enabled: root.connection-state == "Connected"; clicked => { root.saarthi-action("cancel",sa-id.text,"",""); } }
+                            }
+                            if root.saarthi-token != "" : HorizontalLayout {
+                                Text { text: root.saarthi-preview; wrap: word-wrap; }
+                                HudButton { text: "Confirm"; clicked => { root.saarthi-action("confirm","","",root.saarthi-token); root.saarthi-token = ""; } }
+                                HudButton { text: "Reject"; clicked => { root.saarthi-action("reject","","",""); root.saarthi-token = ""; } }
+                            }
                         }
-                        Text { text: root.managed-rows; wrap: word-wrap; }
-                        HorizontalLayout { sa-id := LineEdit { placeholder-text: "Project / run ID"; } sa-text := LineEdit { placeholder-text: "Project name / coding task"; } }
-                        HorizontalLayout {
-                            HudButton { text: "Projects"; clicked => { root.saarthi-action("projects","","",""); } }
-                            HudButton { text: "Create"; clicked => { root.saarthi-action("create","",sa-text.text,""); } }
-                            HudButton { text: "Activate"; clicked => { root.saarthi-action("activate",sa-id.text,"",""); } }
-                        }
-                        HorizontalLayout {
-                            HudButton { text: "Submit task"; clicked => { root.saarthi-action("submit",sa-id.text,sa-text.text,""); } }
-                            HudButton { text: "Recent runs"; clicked => { root.saarthi-action("runs","","",""); } }
-                            HudButton { text: root.watch-run ? "Stop watching" : "Watch progress"; clicked => { root.watched-run = sa-id.text; root.watch-run = !root.watch-run; } }
-                            HudButton { text: "Progress"; clicked => { root.saarthi-action("progress",sa-id.text,"",""); } }
-                            HudButton { text: "Results"; clicked => { root.saarthi-action("result",sa-id.text,"",""); } }
-                            HudButton { text: "Run details"; clicked => { root.saarthi-action("run",sa-id.text,"",""); } }
-                            HudButton { text: "Cancel run"; clicked => { root.saarthi-action("cancel",sa-id.text,"",""); } }
-                        }
-                        if root.saarthi-token != "" : HorizontalLayout {
-                            Text { text: root.saarthi-preview; wrap: word-wrap; }
-                            HudButton { text: "Confirm"; clicked => { root.saarthi-action("confirm","","",root.saarthi-token); root.saarthi-token = ""; } }
-                            HudButton { text: "Reject"; clicked => { root.saarthi-action("reject","","",""); root.saarthi-token = ""; } }
-                        }
-                        HudButton { text: "Check Saarthi connection"; clicked => { root.refresh-saarthi(); } }
-                        Text { text: root.saarthi-status; wrap: word-wrap; }
-                        HudButton { text: "Read local memory"; enabled: root.ready; clicked => { root.refresh-memory(); } }
-                        ScrollView { height: 100px; Text { text: root.memory-text == "" ? "Not loaded. Memory stays on this device." : root.memory-text; color: Palette.muted; wrap: word-wrap; } }
-                        Text { text: "CAPABILITY BOUNDARIES"; color: Palette.accent; font-size: 14px; font-weight: 700; }
-                        Text { text: "Model and voice model settings remain in the existing desktop application. Audio device choices apply to the connected backend session."; color: Palette.muted; wrap: word-wrap; }
-                        Text { text: "Storage: local settings and plaintext conversation history."; color: Palette.muted; wrap: word-wrap; }
                         }
                     }
                     if root.page == "Activity": VerticalLayout {
@@ -357,8 +410,8 @@ export component MainWindow inherits Window {
                         Text { text: "SYSTEM / BACKEND DIAGNOSTICS"; color: Palette.accent; font-size: 16px; font-weight: 700; }
                         Rectangle { height: 1px; background: Palette.border; }
                         Text { text: root.status; color: Palette.text; wrap: word-wrap; }
-                        Text { text: root.busy ? "TURN / ACTIVE" : root.locked ? "TURN / CONNECTING" : root.ready ? "TURN / IDLE" : "TURN / OFFLINE"; color: root.locked ? Palette.warning : Palette.muted; }
-                        HorizontalLayout { HudButton { text: "Connect / reconnect"; enabled: !root.locked && !root.ready; clicked => { root.connect(); } } HudButton { text: "Clear activity"; clicked => { root.clear-activity(); } } }
+                        Text { text: root.connection-state == "Busy" ? "TURN / ACTIVE" : root.connection-state == "Connecting" ? "TURN / CONNECTING" : root.connection-state == "Connected" ? "TURN / IDLE" : root.connection-state == "Error" ? "TURN / ERROR" : "TURN / OFFLINE"; color: root.connection-state == "Error" ? Palette.error : root.connection-state == "Connecting" || root.connection-state == "Busy" ? Palette.warning : Palette.muted; }
+                        HorizontalLayout { HudButton { text: root.connection-state == "Error" ? "Retry connection" : "Connect / reconnect"; enabled: root.connection-state == "Offline" || root.connection-state == "Error"; clicked => { root.connect(); } } HudButton { text: "Clear activity"; clicked => { root.clear-activity(); } } }
                         Text { text: "EVENT LOG / " + root.activity.length + " entries"; color: Palette.accent; font-size: 12px; }
                         Text { text: "Lifecycle diagnostics only; prompt and response text are not recorded here."; color: Palette.muted; font-size: 11px; wrap: word-wrap; }
                         ScrollView { vertical-stretch: 1; VerticalLayout { alignment: start; spacing: 6px; if root.activity.length == 0: Text { text: "No activity recorded."; color: Palette.muted; } for entry in root.activity: Rectangle {
@@ -379,7 +432,13 @@ export component MainWindow inherits Window {
                             if root.approval-token != "": HudButton { text: "Approve once"; enabled: root.ready && !root.locked; clicked => { root.resolve-approval(true); } }
                             if root.approval-token != "": HudButton { text: "Deny"; enabled: root.ready && !root.locked; clicked => { root.resolve-approval(false); } }
                         }
-                        if root.page != "Approvals": Text { text: root.page == "Code" ? "CODE STUDIO / NOT CONNECTED\nFile browsing and editing are not available in this Rust preview." : "SAARTHI / NOT CONNECTED\nNo Saarthi integration is wired into this Rust preview."; color: Palette.muted; wrap: word-wrap; vertical-alignment: center; }
+                    if root.page == "Code": Text { text: "CODE STUDIO\nNot available in this build."; color: Palette.muted; font-family: Palette.code-font; wrap: word-wrap; vertical-alignment: center; }
+                    if root.page == "Saarthi": VerticalLayout {
+                        spacing: 10px;
+                        Text { text: "SAARTHI CONNECTION"; color: Palette.accent; font-size: 16px; font-weight: 700; }
+                        Text { text: root.saarthi-status; color: Palette.text; wrap: word-wrap; }
+                        HudButton { text: "Check connection"; enabled: root.connection-state == "Connected"; clicked => { root.refresh-saarthi(); } }
+                    }
                     }
                     if root.page == "Chat": Rectangle {
                         background: Palette.background; border-width: 1px; border-color: root.ready ? Palette.accent : Palette.border; border-radius: 4px;
@@ -388,30 +447,66 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 Text { text: "OPERATOR INPUT"; color: Palette.accent; font-size: 10px; font-weight: 700; }
                                 Rectangle { horizontal-stretch: 1; }
-                                Text { text: root.busy ? "REQUEST ACTIVE" : root.ready ? "TEXT CHANNEL READY" : "OFFLINE / DRAFT AVAILABLE"; color: root.locked ? Palette.warning : Palette.muted; font-size: 10px; }
+                            Text { text: root.connection-state == "Busy" ? "REQUEST ACTIVE" : root.connection-state == "Connected" ? "TEXT CHANNEL READY" : root.connection-state == "Connecting" ? "CONNECTING" : root.connection-state == "Error" ? "CONNECTION ERROR" : "OFFLINE / DRAFT AVAILABLE"; color: root.connection-state == "Busy" || root.connection-state == "Connecting" || root.connection-state == "Error" ? Palette.warning : Palette.muted; font-size: 10px; }
                             }
                             HorizontalLayout {
                                 spacing: 8px;
-                                HorizontalLayout {
-                                    HudButton { text: root.auto-speak ? "Auto voice: On" : "Auto voice: Off"; clicked => { root.auto-speak = !root.auto-speak; root.save-auto-speak(root.auto-speak); } }
-                                    HudButton { text: "Speak draft"; enabled: root.ready && !root.locked && root.voice-state == "idle" && root.prompt != ""; clicked => { root.voice-output(root.prompt); } }
-                                    HudButton { text: "Interrupt reply"; enabled: root.continuous-voice && root.voice-state == "speaking"; clicked => { root.interrupt-speech(); } }
-                                    HudButton { text: "Hey JARVIS mode"; enabled: root.ready && !root.continuous-voice && !root.locked && root.voice-state == "idle"; clicked => { root.wake-voice-start(); } }
-                                    HudButton { text: root.continuous-voice ? "Stop conversation" : "Voice conversation"; enabled: root.ready && (root.continuous-voice || (!root.locked && root.voice-state == "idle")); clicked => { if root.continuous-voice { root.continuous-voice-stop(); } else { root.continuous-voice-start(); } } }
-                                    HudButton { text: root.voice-state == "idle" ? "Mic" : "Mic busy"; enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.voice-input(); } }
-                                    HudButton { text: "Stop mic"; enabled: root.voice-state == "listening"; clicked => { root.microphone-finish(); } }
-                                    HudButton { text: "Cancel mic"; enabled: root.voice-state == "listening" || root.voice-state == "transcribing"; clicked => { root.microphone-cancel(); } }
+                                VerticalLayout {
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        spacing: 4px;
+                                        HudButton { text: root.auto-speak ? "Auto: On" : "Auto: Off"; accessible-label: "Automatic spoken replies"; clicked => { root.auto-speak = !root.auto-speak; root.save-auto-speak(root.auto-speak); } }
+                                        HudButton { text: "Speak"; accessible-label: "Speak draft"; enabled: root.ready && !root.locked && root.voice-state == "idle" && root.prompt != ""; clicked => { root.voice-output(root.prompt); } }
+                                        HudButton { text: "Interrupt"; accessible-label: "Interrupt reply"; enabled: root.continuous-voice && root.voice-state == "speaking"; clicked => { root.interrupt-speech(); } }
+                                        HudButton { text: "Wake"; accessible-label: "Hey JARVIS mode"; enabled: root.ready && !root.continuous-voice && !root.locked && root.voice-state == "idle"; clicked => { root.wake-voice-start(); } }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 4px;
+                                        HudButton { text: root.continuous-voice ? "Stop voice" : "Voice"; accessible-label: "Voice conversation"; enabled: root.ready && (root.continuous-voice || (!root.locked && root.voice-state == "idle")); clicked => { if root.continuous-voice { root.continuous-voice-stop(); } else { root.continuous-voice-start(); } } }
+                                        HudButton { text: root.voice-state == "idle" ? "Mic" : "Mic busy"; enabled: root.ready && !root.locked && root.voice-state == "idle"; clicked => { root.voice-input(); } }
+                                        HudButton { text: "Stop"; accessible-label: "Stop microphone"; enabled: root.voice-state == "listening"; clicked => { root.microphone-finish(); } }
+                                        HudButton { text: "Cancel"; accessible-label: "Cancel microphone"; enabled: root.voice-state == "listening" || root.voice-state == "transcribing"; clicked => { root.microphone-cancel(); } }
+                                    }
                                 }
-                                TextEdit { text <=> root.prompt; enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; edited => { root.edit-draft(root.prompt); } }
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    HudButton { text: "Attach"; enabled: false; tooltip: "Unavailable: the current backend protocol does not support chat attachments."; accessible-label: "Attach unavailable: chat attachments are not supported by the current backend protocol"; }
+                                    HudButton { text: "Screen"; enabled: root.connection-state == "Connected"; accessible-label: "Analyze current screen"; clicked => { root.screen-action("vision_screen","",""); } }
+                                    HudButton { text: "Build"; enabled: false; tooltip: "Unavailable: the current backend protocol has no Build mode command."; accessible-label: "Build mode unavailable: mode selection is not supported by the current backend protocol"; }
+                                    HudButton { text: "Plan"; enabled: false; tooltip: "Unavailable: the current backend protocol has no Plan mode command."; accessible-label: "Plan mode unavailable: mode selection is not supported by the current backend protocol"; }
+                                    HudButton { text: "Mission"; enabled: false; tooltip: "Unavailable: the current backend protocol has no Mission mode command."; accessible-label: "Mission mode unavailable: mode selection is not supported by the current backend protocol"; }
+                                    HudButton { text: "Skills"; enabled: false; tooltip: "Unavailable: the current backend protocol has no Skills mode command."; accessible-label: "Skills mode unavailable: mode selection is not supported by the current backend protocol"; }
+                                }
+                                Text { text: "Attach and mode controls are disabled because the current backend protocol does not support them."; color: Palette.muted; font-size: 10px; wrap: word-wrap; }
+                                TextEdit { text <=> root.prompt; font-family: Palette.body-font; enabled: !root.locked; min-height: 72px; wrap: word-wrap; accessible-label: "Message input"; edited => { root.edit-draft(root.prompt); } }
                                 HudButton {
-                                    text: root.busy ? "Cancel" : root.locked ? "Working…" : "Send"; accessible-label: "Send message";
-                                    enabled: root.busy || (root.ready && !root.locked && root.voice-state == "idle" && root.prompt != "" && root.prompt != " ");
-                                    clicked => { if root.busy { root.cancel(); } else { root.send(root.prompt); } }
+                                    text: root.connection-state == "Busy" ? "Cancel" : root.connection-state == "Connecting" ? "Connecting…" : root.connection-state == "Error" ? "Retry" : root.connection-state == "Offline" ? "Connect" : "Send"; accessible-label: "Send message or connect to Body";
+                                    enabled: root.connection-state == "Busy" || root.connection-state == "Offline" || root.connection-state == "Error" || (root.connection-state == "Connected" && root.voice-state == "idle" && root.prompt != "" && root.prompt != " ");
+                                    clicked => { if root.connection-state == "Busy" { root.cancel(); } else if root.connection-state == "Offline" || root.connection-state == "Error" { root.connect(); } else if root.connection-state == "Connected" { root.send(root.prompt); } }
                                 }
                             }
-                            Text { text: root.ready ? "Local Python JARVIS • Optional voice replies." : "Draft text is available offline. Connect Body to send."; color: Palette.muted; font-size: 10px; }
+                            Text { text: root.ready ? "Local Python JARVIS • Optional voice replies." : "Draft text is available offline. Connect Body to send."; color: Palette.muted; font-size: 10px; wrap: word-wrap; }
                         }
                     }
+                }
+            }
+            if root.width >= 1000px: Rectangle {
+                width: 180px; background: Palette.panel; border-width: 1px; border-color: Palette.border;
+                VerticalLayout {
+                    padding: 10px; spacing: 8px;
+                    Text { text: "SYSTEM"; color: Palette.accent; font-size: 14px; font-weight: 700; }
+                    Rectangle { height: 1px; background: Palette.border; }
+                    Text { text: "ASSISTANT"; color: Palette.muted; font-size: 10px; }
+                    Text { text: root.connection-state; color: root.connection-state == "Error" ? Palette.error : root.busy ? Palette.warning : Palette.text; wrap: word-wrap; }
+                    Text { text: "AI CONNECTION"; color: Palette.muted; font-size: 10px; }
+                    Text { text: "Python Body: " + root.connection-state; color: Palette.text; wrap: word-wrap; }
+                    Text { text: "Model status: unavailable"; color: Palette.muted; wrap: word-wrap; }
+                    Text { text: "VOICE"; color: Palette.muted; font-size: 10px; }
+                    Text { text: root.voice-state == "idle" ? "Idle" : root.voice-state == "listening" ? "Listening" : root.voice-state == "transcribing" ? "Transcribing" : root.voice-state == "speaking" ? "Speaking" : root.voice-state; color: Palette.text; wrap: word-wrap; }
+                    Text { text: "MICROPHONE"; color: Palette.muted; font-size: 10px; }
+                    Text { text: !root.ready ? "Connect Body to check" : root.audio-device-count == 0 ? "No devices found" : root.audio-device-count + " devices reported"; color: Palette.text; wrap: word-wrap; }
+                    Text { text: "COMPUTER CONTROL"; color: Palette.muted; font-size: 10px; }
+                    Text { text: root.ready ? "Backend available; approval checks stay active." : "Offline"; color: Palette.text; wrap: word-wrap; }
                 }
             }
         }
@@ -424,7 +519,6 @@ export component MainWindow inherits Window {
                 Text { text: root.status; color: Palette.text; font-size: 12px; wrap: word-wrap; }
                 Rectangle { horizontal-stretch: 1; }
                 Text { text: root.reduce-motion ? "MOTION OFF" : "MOTION ON"; color: Palette.muted; font-size: 10px; }
-                Text { text: "TEXT ONLY"; color: Palette.muted; font-size: 10px; }
             }
         }
     }
