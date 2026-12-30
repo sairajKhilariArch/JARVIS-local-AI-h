@@ -1,4 +1,6 @@
-from brain.legacy.agents.document_agent import *
-from brain.legacy.agents.document_agent import DocumentAgent as FileAnalyzer
+"""Compatibility alias for brain.agents.file_analyzer."""
 
-__all__ = ["DocumentAgent", "FileAnalyzer"]
+import importlib as _importlib
+import sys as _sys
+
+_sys.modules[__name__] = _importlib.import_module("brain.agents.file_analyzer")

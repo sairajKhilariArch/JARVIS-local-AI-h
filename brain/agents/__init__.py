@@ -1,25 +1,25 @@
 """Agents that live in their own modules and can be registered."""
 
-from brain.legacy.agents.base import Agent
-from brain.legacy.agents.code_reviewer_agent import (
+from brain.agents.base import Agent
+from brain.agents.code_reviewer_agent import (
     CodeReviewAgent,
     CodeReviewerAgent,
     ReviewAgent,
     ReviewerAgent,
 )
-from brain.legacy.agents.delegation_agent import (
+from brain.agents.delegation_agent import (
     DelegationAgent,
     ParallelAgent,
     SubagentAgent,
     TaskDelegationAgent,
 )
-from brain.legacy.agents.code_runner_agent import (
+from brain.agents.code_runner_agent import (
     CodeExecutionAgent,
     CodeRunnerAgent,
     ExecuteCodeAgent,
     PythonRunnerAgent,
 )
-from brain.legacy.agents.document_agent import (
+from brain.agents.document_agent import (
     AnalysisAgent,
     DocumentAgent,
     DocumentAnalyzer,
@@ -36,43 +36,43 @@ from brain.legacy.agents.document_agent import (
     PdfReader,
     ReaderAgent,
 )
-from brain.legacy.agents.file_agent import FileAgent
-from brain.legacy.agents.memory_agent import (
+from brain.agents.file_agent import FileAgent
+from brain.agents.memory_agent import (
     HermesMemoryAgent,
     MemoryAgent,
     PersistentMemoryAgent,
 )
-from brain.legacy.agents.scheduler_agent import (
+from brain.agents.scheduler_agent import (
     CronAgent,
     CronJobAgent,
     ReminderAgent,
     SchedulerAgent,
     TaskSchedulerAgent,
 )
-from brain.legacy.agents.session_search_agent import (
+from brain.agents.session_search_agent import (
     ConversationSearchAgent,
     HistorySearchAgent,
     PastChatAgent,
     SessionSearchAgent,
 )
-from brain.legacy.agents.tts_text_agent import (
+from brain.agents.tts_text_agent import (
     SpeechTextAgent,
     TtsAgent,
     TtsTextAgent,
     VoiceTextAgent,
 )
-from brain.legacy.agents.librarian_agent import (
+from brain.agents.librarian_agent import (
     GitHubAgent,
     LibrarianAgent,
     RepoAgent,
     RepoResearcherAgent,
 )
-from brain.legacy.agents.location_agent import LocationAgent
-from brain.legacy.agents.app_discovery_agent import (
+from brain.agents.location_agent import LocationAgent
+from brain.agents.app_discovery_agent import (
     AppDiscoveryAgent,
     ApplicationDiscoveryAgent,
 )
-from brain.legacy.agents.registry import AGENT_CLASSES, build_agents, get_agent
+from brain.agents.registry import AGENT_CLASSES, build_agents, get_agent
 
 __all__ = [
     "Agent",
