@@ -1,6 +1,6 @@
-"""Compatibility alias for the canonical brain.tools.__init__ module."""
+"""Compatibility alias for the canonical brain.tools package."""
 
 import importlib as _importlib
 import sys as _sys
 
-_sys.modules[__name__] = _importlib.import_module("brain.tools.__init__")
+_sys.modules[__name__] = _importlib.import_module("brain.tools")
