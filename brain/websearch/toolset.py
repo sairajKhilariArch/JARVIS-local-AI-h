@@ -15,9 +15,9 @@ run, and no API key is ever written into a reply or the audit log.
 import re
 
 from brain.config.settings import Settings
-from brain.legacy.tools.errors import InvalidArguments, ToolFailed
-from brain.legacy.tools.registry import Tool, ToolRegistry
-from brain.legacy.tools.schema import Parameter
+from brain.tools.errors import InvalidArguments, ToolFailed
+from brain.tools.registry import Tool, ToolRegistry
+from brain.tools.schema import Parameter
 from brain.websearch.errors import WebSearchError
 from brain.websearch.pages import fetch_page
 from brain.websearch.provider import is_safe_url

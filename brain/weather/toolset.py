@@ -13,9 +13,9 @@ import re
 from datetime import date
 
 from brain.config.settings import Settings
-from brain.legacy.tools.errors import InvalidArguments, ToolFailed
-from brain.legacy.tools.registry import Tool, ToolRegistry
-from brain.legacy.tools.schema import Parameter
+from brain.tools.errors import InvalidArguments, ToolFailed
+from brain.tools.registry import Tool, ToolRegistry
+from brain.tools.schema import Parameter
 from brain.weather.errors import LocationAmbiguous, WeatherError
 from brain.weather.service import WeatherService
 
