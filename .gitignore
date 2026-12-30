@@ -272,5 +272,8 @@ __pycache__/
 # Generated audio
 *.wav
 
+# Runtime logs stay local
+/logs/
+
 # Local secrets
 .env
