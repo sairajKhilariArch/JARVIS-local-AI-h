@@ -155,6 +155,9 @@ export component MainWindow inherits Window {
     in-out property <string> memory-token: "";
     in-out property <string> memory-confirmation: "";
     callback refresh-audio-devices();
+    callback refresh-models();
+    in-out property <string> lmstudio-models: "Connect to Body to check";
+    in-out property <string> ollama-models: "Connect to Body to check";
     callback select-audio-devices(int,int);
     in-out property <int> audio-device-count: 0;
     in-out property <[int]> audio-input-ids;
@@ -318,8 +321,9 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                         alignment: start; spacing: 8px;
                         Text { text: "AI MODELS"; color: Palette.accent; font-size: 14px; font-weight: 700; }
-                        Text { text: "Model status: unavailable — the current backend protocol does not report a model name or LM Studio state."; color: Palette.muted; wrap: word-wrap; }
-                        Text { text: "LM Studio status: unavailable — it is not reported by the current backend protocol."; color: Palette.muted; wrap: word-wrap; }
+                        HudButton { text: "Refresh local models"; enabled: root.ready; clicked => { root.refresh-models(); } }
+                        Text { text: "LM STUDIO: " + root.lmstudio-models; color: Palette.muted; wrap: word-wrap; }
+                        Text { text: "OLLAMA: " + root.ollama-models; color: Palette.muted; wrap: word-wrap; }
                         Rectangle { height: 1px; background: Palette.border; }
                         Text { text: "VOICE & RESPONSES"; color: Palette.accent; font-size: 14px; font-weight: 700; }
                         HudButton { text: root.auto-speak ? "Automatic spoken replies: On" : "Automatic spoken replies: Off"; clicked => { root.auto-speak = !root.auto-speak; root.save-auto-speak(root.auto-speak); } }

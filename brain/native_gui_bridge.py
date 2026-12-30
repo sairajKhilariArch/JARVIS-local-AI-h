@@ -7,6 +7,7 @@ import os
 import tempfile
 import sys
 import threading
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,6 +28,34 @@ def emit(kind, **fields):
     with _lock:
         _protocol_stdout.write(json.dumps({"type": kind, **fields}, ensure_ascii=False) + "\n")
         _protocol_stdout.flush()
+
+def list_local_models():
+    """Report models currently served by LM Studio and Ollama."""
+    def get_json(url):
+        with urllib.request.urlopen(url, timeout=2.5) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    lm_base = str(getattr(Settings, "LM_STUDIO_BASE_URL", "http://127.0.0.1:1234/v1") or "").rstrip("/")
+    lm_url = lm_base + "/models" if lm_base.endswith("/v1") else lm_base + "/v1/models"
+    try:
+        data = get_json(lm_url)
+        items = data.get("data", []) if isinstance(data, dict) else []
+        lm_models = [str(item.get("id", "")).strip() for item in items if isinstance(item, dict) and str(item.get("id", "")).strip()]
+        lm_status = ", ".join(lm_models) if lm_models else "Connected; no models reported"
+    except Exception as error:
+        lm_status = f"Unavailable ({type(error).__name__})"
+
+    ollama_base = str(os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434") or "http://127.0.0.1:11434").rstrip("/")
+    if "://" not in ollama_base:
+        ollama_base = "http://" + ollama_base
+    try:
+        data = get_json(ollama_base + "/api/tags")
+        items = data.get("models", []) if isinstance(data, dict) else []
+        ollama_models = [str(item.get("name", "")).strip() for item in items if isinstance(item, dict) and str(item.get("name", "")).strip()]
+        ollama_status = ", ".join(ollama_models) if ollama_models else "Connected; no models installed"
+    except Exception as error:
+        ollama_status = f"Unavailable ({type(error).__name__})"
+    emit("provider_models", lmstudio=lm_status, ollama=ollama_status)
 
 def audio_settings_path():
     base = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "state"))
@@ -354,6 +383,9 @@ def main(assistant=None, commands=None):
                     Settings.VOICE_INPUT_DEVICE = Settings.VOICE_OUTPUT_DEVICE = None
                 emit("settings", supported_languages=["en", "hi", "mr"], speech_language=("auto" if Settings.SPEECH_AUTO_DETECT else Settings.SPEECH_DEFAULT_LANGUAGE),
                      input_device=Settings.VOICE_INPUT_DEVICE, output_device=Settings.VOICE_OUTPUT_DEVICE)
+                continue
+            if kind == "list_models":
+                list_local_models()
                 continue
             if kind == "list_audio_devices":
                 try:
