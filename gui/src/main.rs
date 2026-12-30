@@ -16,10 +16,11 @@ use workspace::Workspace;
 slint::include_modules!();
 
 fn apply_session(ui:&MainWindow, state:Session){
-    ui.set_locked(state == Session::Busy || state == Session::Connecting);
-    ui.set_busy(state == Session::Busy);
-    ui.set_ready(state == Session::Ready || state == Session::Busy);
+    ui.set_locked(state == Session::Connecting);
+    ui.set_busy(state == Session::Working || state == Session::NeedsApproval);
+    ui.set_ready(state == Session::Connected || state == Session::Working || state == Session::NeedsApproval);
     ui.set_connection_state(state.label().into());
+    ui.set_status(state.label().into());
 }
 fn is_connection_error(status:&str)->bool{
     status.starts_with("Cannot start Body:") || status.starts_with("Could not open Body pipes") || status.starts_with("Connection queue closed") || status.starts_with("Invalid backend protocol message") || status.starts_with("Unsupported backend protocol version") || status.starts_with("Read error:")
@@ -97,7 +98,7 @@ fn main()->Result<(),slint::PlatformError>{
     let saarthi_commands=commands.clone();ui.on_refresh_saarthi(move||{let _=saarthi_commands.send(Command::SaarthiStatus);});
     let managed_commands=commands.clone();ui.on_manage_memory(move|action,text,token,id|{let _=managed_commands.send(Command::ManageMemory(action.to_string(),text.to_string(),token.to_string(),id));});
     
-    let approval_commands=commands.clone();let approval_ui=ui.as_weak();ui.on_resolve_approval(move|approved|{if let Some(ui)=approval_ui.upgrade(){let token=ui.get_approval_token().to_string();if !token.is_empty(){let _=approval_commands.send(Command::ResolveApproval(token,approved));}}});
+    let approval_commands=commands.clone();let approval_ui=ui.as_weak();let approval_state=session.clone();ui.on_resolve_approval(move|approved|{if let Some(ui)=approval_ui.upgrade(){let token=ui.get_approval_token().to_string();if !token.is_empty()&&approval_commands.send(Command::ResolveApproval(token,approved)).is_ok(){let mut state=approval_state.lock().unwrap_or_else(|p|p.into_inner());*state=state.approval_resolved();apply_session(&ui,*state);}}});
     let audio_select=commands.clone();ui.on_select_audio_devices(move|input,output|{let _=audio_select.send(Command::SetAudioDevices(if input<0{None}else{Some(input as i64)},if output<0{None}else{Some(output as i64)}));});
     let audio_commands=commands.clone();ui.on_refresh_audio_devices(move||{let _=audio_commands.send(Command::ListAudioDevices);});
     let model_commands=commands.clone();ui.on_refresh_models(move||{let _=model_commands.send(Command::ListModels);});
@@ -117,7 +118,7 @@ fn main()->Result<(),slint::PlatformError>{
     let cancel=commands.clone();ui.on_cancel(move||{let _=cancel.send(Command::Cancel);});
     let weak=ui.as_weak();
     ui.on_send(move|text|{
-        if text.trim().is_empty(){return;} let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if !state.can_submit(){return;}*state=state.submit();*pending_send.lock().unwrap_or_else(|p|p.into_inner())=Some(text.to_string());*accepted_send.lock().unwrap_or_else(|p|p.into_inner())=false;if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);ui.set_prompt("".into());}let command=if weak.upgrade().map(|ui|ui.get_auto_speak()).unwrap_or(false){Command::TextWithSpeech(text.to_string())}else{Command::Text(text.to_string())};if send.send(command).is_err(){*state=state.disconnect();pending_send.lock().unwrap_or_else(|p|p.into_inner()).take();if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);restore_draft(&ui,&workspace_for_send,text.to_string());ui.set_status("Backend command queue closed".into());}}
+        if text.trim().is_empty(){return;} let mut state=state.lock().unwrap_or_else(|p|p.into_inner());if !state.can_submit(){return;}*state=state.submit();*pending_send.lock().unwrap_or_else(|p|p.into_inner())=Some(text.to_string());*accepted_send.lock().unwrap_or_else(|p|p.into_inner())=false;if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);ui.set_prompt("".into());ui.set_error_message("".into());}let command=if weak.upgrade().map(|ui|ui.get_auto_speak()).unwrap_or(false){Command::TextWithSpeech(text.to_string())}else{Command::Text(text.to_string())};if send.send(command).is_err(){*state=state.disconnect();pending_send.lock().unwrap_or_else(|p|p.into_inner()).take();if let Some(ui)=weak.upgrade(){apply_session(&ui,*state);restore_draft(&ui,&workspace_for_send,text.to_string());ui.set_status("Backend command queue closed".into());}}
     });
     let weak=ui.as_weak();let w=workspace.clone();
     ui.on_new_chat(move||{if let Some(ui)=weak.upgrade(){if !ui.get_locked(){let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.set_draft(ui.get_prompt().to_string());w.new_chat();persist(&ui,&w);refresh(&ui,&w);ui.set_prompt(w.draft().into());ui.set_title_draft("".into());}}});
@@ -138,7 +139,7 @@ fn main()->Result<(),slint::PlatformError>{
                 Event::Ready=>{let _=settings_commands.send(Command::GetSettings);let _=settings_commands.send(Command::ListAudioDevices);let _=settings_commands.send(Command::ListModels);log_activity(&ui,&activity,"Backend ready");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.connected();apply_session(&ui,*state);},
                 Event::Disconnected=>{ui.set_continuous_voice(false);ui.set_audio_device_count(0);ui.set_memory_text("".into());ui.set_managed_rows("".into());ui.set_memory_token("".into());ui.set_approval_token("".into());ui.set_approval_tool("".into());ui.set_approval_message("".into());ui.set_voice_state("idle".into());*retry.lock().unwrap_or_else(|p|p.into_inner())=false;log_activity(&ui,&activity,"Backend disconnected; incomplete reply discarded");let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.disconnect();turn.lock().unwrap_or_else(|p|p.into_inner()).discard();if let Some(text)=pending.lock().unwrap_or_else(|p|p.into_inner()).take(){if restore_draft(&ui,&w,text){*retry.lock().unwrap_or_else(|p|p.into_inner()) = *accepted.lock().unwrap_or_else(|p|p.into_inner());}}ui.set_streaming_text("".into());apply_session(&ui,*state);},
                 Event::VoiceDone=>ui.set_voice_state("idle".into()),
-                Event::Approval(token,tool,message)=>{ui.set_approval_token(token.into());ui.set_approval_tool(tool.into());ui.set_approval_message(message.into());},
+                Event::Approval(token,tool,message)=>{ui.set_approval_token(token.into());ui.set_approval_tool(tool.into());ui.set_approval_message(message.into());ui.set_approval_result("".into());let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.needs_approval();apply_session(&ui,*state);log_activity(&ui,&activity,"Tool approval requested");},
                 Event::ApprovalCleared=>{ui.set_approval_token("".into());ui.set_approval_tool("".into());ui.set_approval_message("".into());},
                 Event::SpeechLanguage(language)=>ui.set_speech_language(language.into()),
                 Event::ProviderModels(lmstudio,ollama)=>{ui.set_lmstudio_models(lmstudio.into());ui.set_ollama_models(ollama.into());},
@@ -163,7 +164,7 @@ fn main()->Result<(),slint::PlatformError>{
                     ui.set_status(if devices.is_empty(){"No audio devices available".into()}else{format!("Audio devices available: {}",devices.len()).into()});
                 },
                 Event::VoiceTranscript(t)=>{ui.set_voice_state("idle".into());if !t.trim().is_empty(){let existing=ui.get_prompt().to_string();let combined=if existing.trim().is_empty(){t}else{format!("{} {}",existing.trim_end(),t)};ui.set_prompt(combined.clone().into());let mut workspace=w.lock().unwrap_or_else(|p|p.into_inner());workspace.set_draft(combined);persist(&ui,&workspace);}},
-                Event::Status(t)=>{match t.as_str(){"Listening"|"Waiting for Hey JARVIS"=>ui.set_voice_state("listening".into()),"Continuous voice stopped"=>{ui.set_continuous_voice(false);ui.set_voice_state("idle".into());},"Transcribing"=>ui.set_voice_state("transcribing".into()),"Speaking"=>ui.set_voice_state("speaking".into()),"Microphone cancelled"|"No speech recognized"=>ui.set_voice_state("idle".into()),_=>{}}if is_connection_error(&t){let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.fail();apply_session(&ui,*state);}ui.set_status(t.into());},
+                Event::Status(t)=>{match t.as_str(){"Listening"|"Waiting for Hey JARVIS"=>ui.set_voice_state("listening".into()),"Continuous voice stopped"=>{ui.set_continuous_voice(false);ui.set_voice_state("idle".into());},"Transcribing"=>ui.set_voice_state("transcribing".into()),"Speaking"=>ui.set_voice_state("speaking".into()),"Microphone cancelled"|"No speech recognized"=>ui.set_voice_state("idle".into()),_=>{}}if is_connection_error(&t){let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.fail();apply_session(&ui,*state);log_activity(&ui,&activity,"Backend connection error");}else if state.lock().unwrap_or_else(|p|p.into_inner()).label()=="Working" && !matches!(t.as_str(),"Listening"|"Transcribing"|"Speaking"|"Cancelling"){ui.set_error_message(t.into());}},
                 Event::Accepted(t)=>{*accepted.lock().unwrap_or_else(|p|p.into_inner())=true;turn.lock().unwrap_or_else(|p|p.into_inner()).discard();ui.set_streaming_text("".into());log_activity(&ui,&activity,"Request accepted");let mut w=w.lock().unwrap_or_else(|poisoned|poisoned.into_inner());w.set_draft(String::new());if *retry.lock().unwrap_or_else(|p|p.into_inner()){w.append_retry(t);}else{w.append("YOU",t);}persist(&ui,&w);refresh(&ui,&w);},
                 Event::Rejected(t,r)=>{*retry.lock().unwrap_or_else(|p|p.into_inner())=false;log_activity(&ui,&activity,"Request rejected");pending.lock().unwrap_or_else(|p|p.into_inner()).take();let mut state=state.lock().unwrap_or_else(|p|p.into_inner());*state=state.complete();apply_session(&ui,*state);restore_draft(&ui,&w,t);ui.set_status(r.into());},
                 Event::Delta(t)=>{let mut turn=turn.lock().unwrap_or_else(|p|p.into_inner());turn.delta(&t);ui.set_streaming_text(turn.preview().into());},
@@ -183,9 +184,10 @@ fn main()->Result<(),slint::PlatformError>{
             let animated=(ui.get_busy() || ui.get_connection_state()=="Error" || (ui.get_connection_state()=="Connected" && ui.get_voice_state()=="idle")) && !ui.get_reduce_motion();
             let next=animated && !ui.get_reactor_phase();
             ui.set_reactor_phase(next);
-            if let Some(hud)=reactor_hud.upgrade(){hud.set_status(ui.get_status());hud.set_ready(ui.get_ready());hud.set_busy(ui.get_busy());hud.set_locked(ui.get_locked());hud.set_error(ui.get_connection_state()=="Error");hud.set_voice_state(ui.get_voice_state());hud.set_reduced_motion(ui.get_reduce_motion());hud.set_phase(next);}
+            if let Some(hud)=reactor_hud.upgrade(){hud.set_status(ui.get_connection_state());hud.set_ready(ui.get_ready());hud.set_busy(ui.get_busy());hud.set_locked(ui.get_locked());hud.set_error(ui.get_connection_state()=="Error");hud.set_voice_state(ui.get_voice_state());hud.set_reduced_motion(ui.get_reduce_motion());hud.set_phase(next);}
         }
     });
+    ui.invoke_connect();
     let result=ui.run();
     draft_timer.stop();
     {let w=workspace.lock().unwrap_or_else(|p|p.into_inner());persist(&ui,&w);}
