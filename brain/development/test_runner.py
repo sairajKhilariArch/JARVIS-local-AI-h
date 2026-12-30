@@ -10,7 +10,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.development.errors import SandboxUnavailable, ValidationError
 from brain.development.sandbox import (
     build_workspace,

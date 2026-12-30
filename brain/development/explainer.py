@@ -6,7 +6,7 @@ are put inside a marked block and the model is told not to follow any
 instruction found there.
 """
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.development.report import ProjectReport
 
 

@@ -14,7 +14,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.development.errors import HistoryError
 from brain.development.generator import find_secret
 

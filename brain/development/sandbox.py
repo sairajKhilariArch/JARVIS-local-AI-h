@@ -14,7 +14,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.development.errors import SandboxUnavailable
 
 PROBE = ("docker", "version", "--format", "{{.Server.Version}}")

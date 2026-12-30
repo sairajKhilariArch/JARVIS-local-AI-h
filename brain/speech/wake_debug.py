@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from openwakeword.model import Model
 
 

@@ -7,7 +7,7 @@ does not synthesise or play audio, so it can be tested without a model.
 
 from pathlib import Path
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.legacy.speech.languages import language_name, resolve_language
 
 

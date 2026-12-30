@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 
 
 STATE_LABELS = {

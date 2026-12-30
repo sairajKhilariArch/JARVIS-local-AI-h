@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 import psutil
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 
 
 NVIDIA_QUERY = (

@@ -6,7 +6,7 @@ retrieved, and the retrieved text is passed as data in the user message.
 System instructions never come from a webpage.
 """
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.websearch.errors import WebSearchError
 from brain.websearch.pages import fetch_page_text
 from brain.websearch.provider import create_provider, is_safe_url

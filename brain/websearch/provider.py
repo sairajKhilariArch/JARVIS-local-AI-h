@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import requests
 
-from brain.legacy.config.settings import Settings
+from brain.config.settings import Settings
 from brain.websearch.errors import WebSearchError
 
 
