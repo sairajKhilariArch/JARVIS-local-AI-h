@@ -1,0 +1,11 @@
+import { Palette } from "../theme.slint";
+
+export component ConversationRow inherits Rectangle {
+    in property <string> title;
+    in property <bool> active: false;
+    callback clicked();
+    height: 36px; width: 100%; border-radius: 8px;
+    background: root.active ? Palette.active : touch.has-hover ? Palette.control : transparent;
+    Text { x: 10px; y: 0px; width: parent.width - 20px; height: parent.height; text: root.title; color: root.active ? Palette.text : Palette.muted; font-size: 13px; vertical-alignment: center; overflow: elide; }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
