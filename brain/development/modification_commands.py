@@ -252,7 +252,7 @@ class ModificationController:
 
         # A request to create a new file in a named folder belongs to the
         # file tools, not to the code modifier (which edits existing files).
-        from brain.legacy.computer_control.control_commands import _looks_like_file_write
+        from brain.computer_control.control_commands import _looks_like_file_write
 
         if _looks_like_file_write(text):
             return None

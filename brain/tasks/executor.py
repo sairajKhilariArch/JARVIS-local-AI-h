@@ -6,7 +6,7 @@ the same validation, confirmation and permission checks run as for a normal
 command.  Nothing here builds a shell command or runs model text.
 """
 
-from brain.legacy.computer_control.app_launcher import AppLauncher, WebsiteOpener
+from brain.computer_control.app_launcher import AppLauncher, WebsiteOpener
 from brain.tasks.schema import TaskError
 
 

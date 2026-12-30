@@ -1,13 +1,13 @@
 """Natural-language task understanding and execution."""
 
-from tasks.controller import TaskController, looks_like_command
-from tasks.executor import TaskExecutor
-from tasks.planner import (
+from brain.tasks.controller import TaskController, looks_like_command
+from brain.tasks.executor import TaskExecutor
+from brain.tasks.planner import (
     TaskPlan,
     TaskPlanner,
     looks_like_plan_request,
 )
-from tasks.schema import (
+from brain.tasks.schema import (
     ACTIONS,
     ActionSpec,
     NeedsClarification,
@@ -15,7 +15,7 @@ from tasks.schema import (
     action_spec,
     validate_parameters,
 )
-from tasks.understand import TaskUnderstander
+from brain.tasks.understand import TaskUnderstander
 
 __all__ = [
     "ACTIONS",

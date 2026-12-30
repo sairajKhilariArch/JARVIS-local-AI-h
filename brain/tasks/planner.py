@@ -18,7 +18,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from brain.legacy.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
+from brain.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
 from brain.config.settings import Settings
 
 MAX_GOAL = 500
