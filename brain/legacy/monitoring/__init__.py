@@ -1,7 +1,7 @@
 """Read-only system monitoring for JARVIS."""
 
-from monitoring.commands import MonitorController, parse_monitor_command
-from monitoring.provider import (
+from brain.monitoring.commands import MonitorController, parse_monitor_command
+from brain.monitoring.provider import (
     BatteryInfo,
     CPUInfo,
     GPUInfo,

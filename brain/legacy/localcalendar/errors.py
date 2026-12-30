@@ -1,9 +1,6 @@
-"""Errors that carry a message JARVIS can simply say out loud."""
+"""Compatibility alias for brain.localcalendar.errors."""
 
+import importlib as _importlib
+import sys as _sys
 
-class CalendarError(Exception):
-    """Calendar could not read, save or find an event."""
-
-
-class EventNotFound(CalendarError):
-    """No event matches the given id or title."""
+_sys.modules[__name__] = _importlib.import_module("brain.localcalendar.errors")

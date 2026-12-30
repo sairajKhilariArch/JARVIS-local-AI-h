@@ -1,4 +1,6 @@
-"""Errors that carry a message JARVIS can simply say out loud."""
+"""Compatibility alias for brain.websearch.errors."""
 
-class WebSearchError(Exception):
-    """A web request failed in a way the user should hear about."""
+import importlib as _importlib
+import sys as _sys
+
+_sys.modules[__name__] = _importlib.import_module("brain.websearch.errors")
