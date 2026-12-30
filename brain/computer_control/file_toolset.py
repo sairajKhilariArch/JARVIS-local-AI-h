@@ -34,9 +34,7 @@ def _checked(function):
         except FileAccessError as error:
             raise InvalidArguments(str(error)) from error
         except OSError as error:
-            raise ToolFailed(
-                "Windows refused the file action, or the folder is in use."
-            ) from error
+            raise ToolFailed(f"File action failed: {error}") from error
 
     wrapper.__name__ = getattr(function, "__name__", "tool")
 
@@ -185,9 +183,11 @@ def build_file_registry(registry=None, manager=None, permission=PERMISSION):
 
     registry.register(Tool(
         name="write_file",
-        description="Create a new text file inside an allowed folder such as "
-                    "Documents or Downloads. It never overwrites an existing "
-                    "file; if the name is already taken it says so instead.",
+        description="Create and save a new text file inside an allowed folder "
+                    "such as Documents or Downloads. Use this when the user asks "
+                    "to create, write, or save a file. It never overwrites an "
+                    "existing file; if the name is already taken it says so "
+                    "instead.",
         handler=_checked(write_file),
         parameters=(
             Parameter(
@@ -201,14 +201,18 @@ def build_file_registry(registry=None, manager=None, permission=PERMISSION):
             Parameter(
                 "name",
                 "string",
-                "The file name, for example snake.html",
+                "The exact file name with extension. If the user names a file "
+                "such as game.py, use that exact name. If no name is given, "
+                "choose a name with an extension that matches the content.",
                 min_length=1,
                 max_length=200,
             ),
             Parameter(
                 "content",
                 "string",
-                "The full text to put in the file",
+                "The full text to put in the file. If the user refers to "
+                "earlier output such as 'that code' or 'the code you created', "
+                "use the most recent matching assistant output from this chat.",
                 min_length=0,
                 max_length=200000,
             ),

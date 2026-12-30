@@ -666,7 +666,7 @@ class FileManager:
             target.write_text(str(text), encoding="utf-8")
         except OSError as error:
             raise FileAccessError(
-                f"I could not save '{target.name}'."
+                f"I could not save '{target.name}': {error}"
             ) from error
 
         return target
