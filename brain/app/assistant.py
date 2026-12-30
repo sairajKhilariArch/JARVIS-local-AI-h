@@ -98,6 +98,8 @@ from brain.development.modification_commands import (
 
 from brain.development.workflow_commands import WorkflowController
 
+from brain.chat_history import history_limit_messages, recent_history
+
 from brain.language.detector import detect_language
 
 from brain.language.prompts import (
@@ -1327,18 +1329,22 @@ class JARVIS:
 
 
 
+    def _system_with_tools(self):
+        """System prompt with the real registered tools and parameters."""
+
+        registry = getattr(
+            getattr(self, "tool_system", None), "registry", None
+        )
+        tools = registry.json_schemas() if registry is not None else None
+        return system_prompt(self.language, tools=tools)
+
     def _trim_conversation(self):
 
-        """Keep the system message and the most recent turns."""
+        """Keep the system message and the recent turns of this chat."""
 
-
-
-        limit = int(getattr(Settings, "CHAT_HISTORY_MESSAGES", 40))
-
-
+        limit = history_limit_messages()
 
         if len(self.conversation) > limit + 1:
-
             self.conversation = [self.conversation[0]] + self.conversation[-limit:]
 
 
@@ -1562,7 +1568,7 @@ class JARVIS:
 
             file_tools_reply = self.tool_system.handle(
 
-                message, history=self.conversation[1:]
+                message, history=recent_history(self.conversation[1:])
 
             )
 
@@ -1708,7 +1714,7 @@ class JARVIS:
 
             tools_reply = self.tool_system.handle(
 
-                message, history=self.conversation[1:]
+                message, history=recent_history(self.conversation[1:])
 
             )
 

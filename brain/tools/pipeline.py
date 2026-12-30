@@ -16,16 +16,18 @@ and the normal assistant answer runs as before.
 """
 
 import json
+import re
 import time
 from secrets import token_urlsafe
 
+from brain.chat_history import recent_history
 from brain.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
 from brain.config.settings import Settings
 from brain.tools.audit import ToolAuditLog
 from brain.tools.executor import ToolExecutor
 from brain.tools.permissions import PermissionPolicy
 from brain.tools.registry import ToolRegistry
-from brain.tools.selection import ToolSelector
+from brain.tools.selection import ToolRequest, ToolSelector
 
 
 CANCELLED = "Okay, I cancelled that."
@@ -401,15 +403,8 @@ class ToolPipeline:
 
         messages = [{"role": "system", "content": ANSWER_SYSTEM}]
 
-        for item in list(history or [])[-6:]:
-            if not isinstance(item, dict):
-                continue
-
-            role = item.get("role")
-            content = item.get("content")
-
-            if role in {"user", "assistant"} and isinstance(content, str):
-                messages.append({"role": role, "content": content[:2000]})
+        for item in recent_history(history):
+            messages.append(item)
 
         messages.append({
             "role": "user",

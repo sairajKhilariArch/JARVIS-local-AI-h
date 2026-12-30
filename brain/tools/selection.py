@@ -15,6 +15,7 @@ answer is refused; it never becomes a call.
 import json
 import re
 
+from brain.chat_history import recent_history
 from brain.config.settings import Settings
 from brain.tools.registry import Tool
 
@@ -145,9 +146,7 @@ class ToolSelector:
             self.mode = AUTO
 
         self.history_messages = (
-            int(history_messages)
-            if history_messages is not None
-            else int(Settings.TOOL_HISTORY_MESSAGES)
+            int(history_messages) if history_messages is not None else None
         )
         self._native_unavailable = False
 
@@ -267,24 +266,7 @@ class ToolSelector:
         return messages
 
     def _recent_history(self, history):
-        items = []
-
-        for message in list(history or [])[-self.history_messages:]:
-            if not isinstance(message, dict):
-                continue
-
-            role = message.get("role")
-            content = message.get("content")
-
-            if role not in {"user", "assistant"}:
-                continue
-
-            if not isinstance(content, str) or not content.strip():
-                continue
-
-            items.append({"role": role, "content": content[:2000]})
-
-        return items
+        return recent_history(history, self.history_messages)
 
 
 def describe_tool_schemas(tools):
