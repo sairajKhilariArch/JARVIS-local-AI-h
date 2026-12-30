@@ -1,5 +1,6 @@
-"""Errors that carry a message JARVIS can simply say out loud."""
+"""Compatibility alias for brain.news.errors."""
 
+import importlib as _importlib
+import sys as _sys
 
-class NewsError(Exception):
-    """News could not be retrieved or summarised."""
+_sys.modules[__name__] = _importlib.import_module("brain.news.errors")

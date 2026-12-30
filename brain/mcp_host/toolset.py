@@ -2,8 +2,8 @@
 
 import re
 
-from brain.legacy.tools.errors import ToolFailed
-from brain.legacy.tools.registry import Tool, ToolRegistry
+from brain.tools.errors import ToolFailed
+from brain.tools.registry import Tool, ToolRegistry
 
 
 NAME_LIMIT = 40

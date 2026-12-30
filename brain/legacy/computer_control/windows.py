@@ -1,30 +1,6 @@
-﻿"""
-Windows-specific file and folder opening.
+"""Compatibility alias for brain.computer_control.windows."""
 
-This is the only place that knows how Windows starts a file with its
-default application.
-"""
+import importlib as _importlib
+import sys as _sys
 
-import os
-
-from brain.legacy.computer_control.launcher import LaunchResult, PlatformOpener
-
-
-class WindowsOpener(PlatformOpener):
-    name = "windows"
-
-    def open_path(self, path):
-        """Open a file with its default app, or a folder in Explorer."""
-
-        name = os.path.basename(str(path)) or str(path)
-
-        try:
-            if not hasattr(os, "startfile"):
-                return LaunchResult(False, "I cannot open files here.")
-
-            os.startfile(str(path))
-
-            return LaunchResult(True, f"Opening {name}.")
-
-        except OSError:
-            return LaunchResult(False, f"I could not open {name}.")
+_sys.modules[__name__] = _importlib.import_module("brain.computer_control.windows")

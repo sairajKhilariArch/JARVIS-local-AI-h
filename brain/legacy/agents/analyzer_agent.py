@@ -1,21 +1,6 @@
-"""Compatibility shim. The implementation lives in agents.document_agent."""
+"""Compatibility alias for brain.agents.analyzer_agent."""
 
-from brain.legacy.agents.document_agent import (
-    DocumentAgent,
-    FileAnalysisAgent,
-    FileReaderAgent,
-    DocumentReaderAgent,
-    FileAnalyserAgent,
-    AnalysisAgent,
-    ReaderAgent,
-)
+import importlib as _importlib
+import sys as _sys
 
-__all__ = [
-    "DocumentAgent",
-    "FileAnalysisAgent",
-    "FileReaderAgent",
-    "DocumentReaderAgent",
-    "FileAnalyserAgent",
-    "AnalysisAgent",
-    "ReaderAgent",
-]
+_sys.modules[__name__] = _importlib.import_module("brain.agents.analyzer_agent")

@@ -1,7 +1,7 @@
 """Language detection and reply-language prompts for JARVIS."""
 
-from language.detector import Detection, detect_language
-from language.prompts import (
+from brain.language.detector import Detection, detect_language
+from brain.language.prompts import (
     CLARIFICATION_MESSAGE,
     SUPPORTED_LANGUAGES,
     system_prompt,

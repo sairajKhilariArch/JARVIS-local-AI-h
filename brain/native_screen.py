@@ -1,7 +1,7 @@
 """On-demand native screenshot and local OCR; never captures in background."""
 from pathlib import Path
-from legacy.computer_control.screen import ScreenCapture
-from legacy.computer_control.ocr import OcrEngine
+from brain.computer_control.screen import ScreenCapture
+from brain.computer_control.ocr import OcrEngine
 
 class NativeScreen:
     def capture(self):
@@ -33,7 +33,7 @@ class NativeScreen:
 
     def analyse(self, path, question="Describe this image"):
         path = self.validate_image(path)
-        from legacy.app.vision import VisionClient, ScreenVisionService
+        from brain.legacy.app.vision import VisionClient, ScreenVisionService
         model, _status = ScreenVisionService().resolve_model()
         if not model: raise RuntimeError("No local vision model available")
         return VisionClient(model=model).analyse(path, question=question)
@@ -47,7 +47,7 @@ class NativeScreen:
 
     @staticmethod
     def applications():
-        from legacy.computer_control.app_directory import scan_installed_applications
+        from brain.computer_control.app_directory import scan_installed_applications
         return scan_installed_applications()
 
     def __init__(self):
@@ -104,14 +104,14 @@ class NativeScreen:
             return {"cancelled": True}
         action, args, _deadline = item
         if action == "app_open":
-            from legacy.computer_control.app_launcher import AppLauncher
+            from brain.computer_control.app_launcher import AppLauncher
             return {"result": str(AppLauncher().open_app(args["name"]))}
         if action == "browser_open":
             from urllib.parse import urlsplit
             parts = urlsplit(args["url"])
             if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
                 raise ValueError("Only HTTP(S) websites allowed")
-            from legacy.computer_control.app_launcher import BrowserLauncher
+            from brain.computer_control.app_launcher import BrowserLauncher
             return {"result": str(BrowserLauncher().open(args["url"], browser=args.get("browser")))}
         if action == "website":
             from urllib.parse import urlsplit
@@ -122,13 +122,13 @@ class NativeScreen:
                 raise ValueError("Only HTTP(S) websites allowed")
             return {"opened": webbrowser.open(url)}
         if action.startswith("window_"):
-            from legacy.computer_control.window_manager import WindowManager
+            from brain.computer_control.window_manager import WindowManager
             manager = WindowManager()
             window = manager.find(args["title"])
             if window is None: raise ValueError("Window not found")
             return {"result": str(getattr(manager, action[7:])(window))}
         if action.startswith("mouse_"):
-            from legacy.computer_control.mouse import MouseControl
+            from brain.computer_control.mouse import MouseControl
             mouse = MouseControl()
             if action == "mouse_move": return {"result": str(mouse.move(args["x"], args["y"]))}
             if action == "mouse_drag": return {"result": str(mouse.drag(args["x"], args["y"], button=args.get("button", "left")))}
@@ -136,19 +136,19 @@ class NativeScreen:
             if action == "mouse_double": return {"result": str(mouse.double_click(button=args.get("button", "left")))}
             return {"result": str(mouse.click(args.get("x"), args.get("y"), button=args.get("button", "left")))}
         if action == "file_delete":
-            from legacy.computer_control.files import FileManager
+            from brain.computer_control.files import FileManager
             return {"result": str(FileManager().recycle(args["path"]))}
         if action == "keyboard_shortcut":
-            from legacy.computer_control.keyboard import KeyboardControl
+            from brain.computer_control.keyboard import KeyboardControl
             keys = args["keys"].split("+")
             keyboard = KeyboardControl()
             if keyboard.needs_confirmation(keys): raise ValueError("Restricted shortcut")
             return {"result": str(keyboard.hotkey(keys))}
         if action == "keyboard_type":
-            from legacy.computer_control.keyboard import KeyboardControl
+            from brain.computer_control.keyboard import KeyboardControl
             value = KeyboardControl().type_text(args["text"])
             return {"characters": len(value)}
-        from legacy.computer_control.files import FileManager
+        from brain.computer_control.files import FileManager
         manager = FileManager()
         if action == "file_list": return {"entries": manager.list_directory(args["path"])}
         if action == "file_copy": return {"result": str(manager.copy(args["source"], args["destination"]))}

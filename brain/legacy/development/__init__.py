@@ -1,10 +1,10 @@
 """Read-only project understanding for JARVIS."""
 
-from development.commands import ProjectController, parse_project_command
-from development.errors import ProjectError
-from development.report import ProjectReport
-from development.scanner import ProjectScanner, scan_project
-from development.service import ProjectService
+from brain.development.commands import ProjectController, parse_project_command
+from brain.development.errors import ProjectError
+from brain.development.report import ProjectReport
+from brain.development.scanner import ProjectScanner, scan_project
+from brain.development.service import ProjectService
 
 __all__ = [
     "ProjectController",

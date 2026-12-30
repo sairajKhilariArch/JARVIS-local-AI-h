@@ -1,17 +1,17 @@
 """Registry of the agents JARVIS can run."""
 
-from brain.legacy.agents.document_agent import DocumentAgent
-from brain.legacy.agents.file_agent import FileAgent
-from brain.legacy.agents.code_reviewer_agent import CodeReviewerAgent
-from brain.legacy.agents.librarian_agent import LibrarianAgent
-from brain.legacy.agents.memory_agent import MemoryAgent
-from brain.legacy.agents.code_runner_agent import CodeRunnerAgent
-from brain.legacy.agents.delegation_agent import DelegationAgent
-from brain.legacy.agents.scheduler_agent import SchedulerAgent
-from brain.legacy.agents.session_search_agent import SessionSearchAgent
-from brain.legacy.agents.tts_text_agent import TtsTextAgent
-from brain.legacy.agents.location_agent import LocationAgent
-from brain.legacy.agents.app_discovery_agent import AppDiscoveryAgent
+from brain.agents.document_agent import DocumentAgent
+from brain.agents.file_agent import FileAgent
+from brain.agents.code_reviewer_agent import CodeReviewerAgent
+from brain.agents.librarian_agent import LibrarianAgent
+from brain.agents.memory_agent import MemoryAgent
+from brain.agents.code_runner_agent import CodeRunnerAgent
+from brain.agents.delegation_agent import DelegationAgent
+from brain.agents.scheduler_agent import SchedulerAgent
+from brain.agents.session_search_agent import SessionSearchAgent
+from brain.agents.tts_text_agent import TtsTextAgent
+from brain.agents.location_agent import LocationAgent
+from brain.agents.app_discovery_agent import AppDiscoveryAgent
 
 
 AGENT_CLASSES = {
