@@ -1,5 +1,6 @@
-"""Compatibility import path; the file agent lives in agents/file_agent.py."""
+"""Compatibility alias for brain.computer_control.background_agent."""
 
-from agents.file_agent import FileAgent as BackgroundAgent
+import importlib as _importlib
+import sys as _sys
 
-__all__ = ["BackgroundAgent"]
+_sys.modules[__name__] = _importlib.import_module("brain.computer_control.background_agent")

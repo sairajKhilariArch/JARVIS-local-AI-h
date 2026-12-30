@@ -1,40 +1,6 @@
-﻿"""
-Platform abstraction for opening files and folders.
+"""Compatibility alias for brain.computer_control.launcher."""
 
-Only the modules in this package know about an operating system, so Linux
-and macOS support can be added later without touching the parser.
-"""
+import importlib as _importlib
+import sys as _sys
 
-import platform
-from dataclasses import dataclass
-
-
-UNSUPPORTED_MESSAGE = (
-    "Opening files and folders is only supported on Windows for now."
-)
-
-
-@dataclass
-class LaunchResult:
-    success: bool
-    message: str
-
-
-class PlatformOpener:
-    """Fallback opener for platforms that are not implemented yet."""
-
-    name = "unsupported"
-
-    def open_path(self, path):
-        return LaunchResult(False, UNSUPPORTED_MESSAGE)
-
-
-def create_opener():
-    """The opener for the current operating system."""
-
-    if platform.system() == "Windows":
-        from brain.legacy.computer_control.windows import WindowsOpener
-
-        return WindowsOpener()
-
-    return PlatformOpener()
+_sys.modules[__name__] = _importlib.import_module("brain.computer_control.launcher")
