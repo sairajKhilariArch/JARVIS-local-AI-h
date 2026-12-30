@@ -19,7 +19,7 @@ cd brain; python -m pytest tests -q
 - Settings groups AI Models, Voice & Responses, Computer / Permissions, Access, HUD, Saarthi, Bars, About, and Appearance. Saarthi developer actions and managed-memory controls are collapsed under Advanced / Developer.
 - Voice, screen analysis, Saarthi, and approvals use existing protocol commands. Copy remains the only per-message action because the backend has no regenerate, reaction, edit, or delete-message command.
 - Attach and Build, Plan, Mission, and Skills are disabled with accessible reasons because the current protocol has no matching commands. Screen analysis and Speak use existing commands.
-- Model and LM Studio status, CPU, RAM, GPU, VRAM, and session time are not provided by the current backend and are shown as unavailable or omitted. Microphone and speaker lists show a connection hint or an empty-device message.
+- CPU, RAM, GPU, VRAM, and session time are not provided by the current backend. The Settings page queries LM Studio and Ollama for model lists when the Body is ready; provider reachability depends on their local servers being available. Microphone and speaker lists show a connection hint or an empty-device message.
 - Code Studio says it is not available in this build. Saarthi shows the response from `saarthi_status` and exposes the existing action command. Approvals show the requested tool and message and resolve through `resolve_approval`.
 - The palette uses opaque panels with cyan borders. Windows acrylic or mica blur is not enabled. Orbitron, Rajdhani, and JetBrains Mono font files are bundled with their SIL Open Font License texts; the app does not fetch fonts at runtime.
 - The Python PySide6 fallback and launcher paths are unchanged. No GUI parity with the Python application is claimed.
@@ -30,17 +30,16 @@ cd brain; python -m pytest tests -q
 | --- | --- |
 | `cargo fmt --manifest-path gui/Cargo.toml -- --check` | Failed. The GUI Rust sources have broad existing formatting diffs; no repository-wide formatting-only rewrite was applied. |
 | `cargo clippy --manifest-path gui/Cargo.toml --all-targets -- -D warnings` | Passed. |
-| `cargo test --manifest-path gui/Cargo.toml` | Passed: 86 tests. |
+| `cargo test --manifest-path gui/Cargo.toml` | Passed: 88 tests. |
 | `cargo build --release --manifest-path gui/Cargo.toml` | Passed. |
 | `cargo build --manifest-path body/Cargo.toml` | Passed. |
-| `cd brain; python -m pytest tests -q` | Failed with the system Python because `pytest` is not installed there. |
-| Same Python tests using the existing project virtual environment | Passed: 20 tests. |
+| `python -m pytest brain/tests -q` using the project virtual environment | Passed: 20 tests. Pytest emitted a cache permission warning; test results were successful. |
 
-The Windows runtime checks below were not performed in this checkout.
+The built GUI was started on Windows and the main window reached `Connected` with the Python Body. The Activity page showed `Backend ready`, `Connection requested`, and `GUI started`. The Settings page reported LM Studio and Ollama unavailable; a direct check of the configured LM Studio endpoint (`127.0.0.1:1234/v1/models`) timed out. Provider model listing therefore remains unverified against a live model server.
 
 ## Manual Windows checks still required
 
-- Start the GUI and confirm that Body reaches Connected. Disconnect or make Body fail to start and confirm the Error state and retry controls.
+- Disconnect or make Body fail to start and confirm the Error state and retry controls.
 - Send a message, cancel a running request, and confirm the composer controls for each state.
 - Inspect 720 × 480 and 1100 × 720 windows. Check sidebar, archive, System panel, composer, buttons, and long labels at 100% and 150% scaling.
 - Open and hide the HUD repeatedly and confirm there is only one HUD window. Check idle, connecting, busy, voice, error, and reduced-motion states.
