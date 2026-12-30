@@ -1,58 +1,29 @@
-# Rust GUI migration plan
+# Rust GUI and brain migration
 
-## Scope
+## Goal
 
-Add an independent Rust + Slint GUI under `gui/`. The existing Python brain,
-Rust body, desktop launcher and security mechanisms remain authoritative.
+Move the desktop application to a Rust + Slint interface and place the complete Python feature set in canonical packages under `brain/`. Keep behavior, permission checks, local data, and Windows fallback paths working throughout the migration.
 
-## Starting point
+## Current architecture
 
-The existing Rust Body supervises the Python brain using NDJSON. The legacy
-desktop launcher starts the full Qt application. README documents chat,
-voice, tools, Code Studio, settings, activity and optional Saarthi. The full
-Qt feature inventory and the production UI adapter are still outstanding.
+- The Rust GUI starts `brain/native_gui_bridge.py`.
+- The bridge composes `brain.app.assistant.JARVIS` and canonical packages under `brain/`.
+- `python brain/run.py` starts the Python desktop app through `brain.app.main`.
+- Compatibility modules remain under `brain/legacy/` for old imports and the existing regression suite. Production modules under `brain/` no longer import from that tree.
+- `brain/main.py` remains a separate, reduced NDJSON brain. It is not the runtime launched by the Rust GUI and does not yet have full feature parity.
 
-## Current draft implementation
+## Migrated feature groups
 
-- Separate Slint shell with sidebar and placeholder views.
-- Experimental text-only connection through Rust Body using opt-in NDJSON stdio.
-- Worker thread for process and protocol I/O; UI updates on the event loop.
-- Body denies all tools in GUI preview mode; one text turn at a time.
-- Windows CI build/test workflow, not yet confirmed passing.
-- No launcher switch and no modification to existing backend.
+Canonical packages now contain settings, tool contracts and policy, agents, information services, speech and voice, computer control, development tools, MCP, and app composition. Pull requests are stacked in the repository’s migration series. Compatibility aliases preserve old call paths while the test suite and remaining assets move.
 
-## Milestones
+## Remaining work
 
-| Phase | Deliverable | Exit criterion |
-| --- | --- | --- |
-| 0 | Inventory current UI and backend contracts | Every feature mapped to source and tests |
-| 1 | Independent Slint shell | Builds and runs on Windows |
-| 2 | Reusable theme, controls and responsive layout | Keyboard and resize smoke tests |
-| 3 | Production Body adapter | Tested against actual protocol and policy |
-| 4 | Chat and history | Text and voice share existing conversation state |
-| 5 | Code Studio and Activity | Real backend results only |
-| 6 | Voice and HUD | Existing microphone ownership and state preserved |
-| 7 | Settings, Saarthi and approvals | Explicit confirmations retained |
-| 8 | Regression and performance | Feature parity and Windows validation |
-| 9 | Documentation and release | Build, rollback and troubleshooting instructions |
+1. Keep the stacked migration changes together and review their import and behavior changes.
+2. Run the complete Python regression suite against the canonical packages, including failure, cancellation, approval, persistence, speech, and computer-control cases.
+3. Migrate the regression tests and any remaining runtime assets or data stores out of `brain/legacy/` without moving or losing user data.
+4. Unify or retire the reduced `brain/main.py` protocol so there is one full-featured brain runtime.
+5. Complete Rust GUI acceptance, accessibility, device, reconnect, and Windows manual checks before replacing the Python fallback.
 
-## Known limitations
+## Acceptance
 
-- Preview launches Rust Body with `--gui-stdio`. Body still supervises the Python brain.
-  All tools and audio are disabled in preview mode; no voice or history.
-- Navigation views other than Chat are placeholders.
-- No native blur, custom window chrome, animation or performance measurements.
-- No dependency lockfile; compilation and Windows runtime not verified here.
-- Build Body with `cargo build --manifest-path body/Cargo.toml`, then GUI with
-  `cargo run --manifest-path gui/Cargo.toml`. Set `JARVIS_GUI_BODY` to override
-  the debug Body executable path. The existing config and Python environment must work.
-- This is not yet a full production IPC adapter: approval UI, tool policy parity,
-  audio, structured errors and reconnect tests remain outstanding.
-- The existing desktop launcher remains the safe fallback.
-
-## Safety and rollback
-
-Do not remove or modify the existing launcher until feature parity and
-Windows integration tests pass. Continue using `python brain/run.py` for the
-existing application. Do not claim a tool ran unless the authoritative
-execution layer reports its result.
+A package move or successful compile alone is not feature-parity evidence. The migration is complete only when the Python tests pass against canonical imports, the Rust GUI uses the full application service, data and safety behavior are preserved, and the Windows acceptance gates have recorded results.
