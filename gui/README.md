@@ -21,6 +21,10 @@ cargo run --manifest-path gui/Cargo.toml
 cargo test --manifest-path gui/Cargo.toml
 ```
 
+Set `JARVIS_GUI_WINDOW_SIZE` (for example `1280x800`) to start the window at a
+specific logical size for layout checks. Set `JARVIS_GUI_HISTORY` to a workspace
+file path to use separate chat history for a test run.
+
 Windows runtime and compilation must be verified before treating this preview as a production replacement.
 
 ## Preview connection
