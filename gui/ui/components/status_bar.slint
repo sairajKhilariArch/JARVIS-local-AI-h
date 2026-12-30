@@ -1,0 +1,16 @@
+import { Palette } from "../theme.slint";
+
+export component StatusBar inherits Rectangle {
+    in property <string> state;
+    in property <bool> reduce-motion: false;
+    callback toggle-motion();
+    height: 28px; background: transparent;
+    HorizontalLayout {
+        spacing: 8px;
+        Rectangle { width: 7px; height: 7px; border-radius: 4px; background: root.state == "Error" ? Palette.error : root.state == "Needs approval" ? Palette.warning : root.state == "Connected" || root.state == "Working" ? Palette.success : Palette.muted; }
+        Text { text: root.state; color: Palette.muted; font-size: 11px; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: root.reduce-motion ? "Reduced motion on" : "Reduced motion off"; color: Palette.muted; font-size: 11px; vertical-alignment: center; }
+        TouchArea { width: 30px; height: parent.height; clicked => { root.toggle-motion(); } }
+    }
+}

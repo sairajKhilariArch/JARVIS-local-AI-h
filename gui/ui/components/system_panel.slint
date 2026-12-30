@@ -1,0 +1,26 @@
+import { Palette } from "../theme.slint";
+import { Orb } from "orb.slint";
+
+export component SystemPanel inherits Rectangle {
+    in property <string> state;
+    in property <string> voice;
+    in property <string> model-status;
+    in property <int> microphones: 0;
+    in property <string> microphone-name: "";
+    in property <bool> needs-approval: false;
+    width: 264px; background: transparent;
+    VerticalLayout {
+        spacing: 16px;
+        Text { text: "SYSTEM"; color: Palette.accent; font-family: Palette.heading-font; font-size: 11px; font-weight: 700; }
+        VerticalLayout {
+            spacing: 12px;
+            row := HorizontalLayout { spacing: 8px; Orb { diameter: 10px; state: root.state; } Text { text: "ASSISTANT"; color: Palette.muted; font-size: 10px; } Rectangle { horizontal-stretch: 1; } Text { text: root.needs-approval ? "Needs approval" : root.state == "Connected" ? "Idle" : root.state; color: root.needs-approval ? Palette.warning : Palette.text; font-size: 12px; } }
+            HorizontalLayout { spacing: 8px; Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.state == "Connected" || root.state == "Working" ? Palette.success : root.state == "Error" ? Palette.error : Palette.muted; } Text { text: "AI CONNECTION"; color: Palette.muted; font-size: 10px; } Rectangle { horizontal-stretch: 1; } Text { text: root.state == "Working" ? "Connected" : root.state; color: Palette.text; font-size: 12px; } }
+            if root.model-status != "": VerticalLayout { spacing: 3px; Text { text: "MODEL PROVIDERS"; color: Palette.muted; font-size: 10px; } Text { text: root.model-status; color: Palette.text; font-size: 12px; wrap: word-wrap; } }
+            HorizontalLayout { spacing: 8px; Text { text: "VOICE"; color: Palette.muted; font-size: 10px; } Rectangle { horizontal-stretch: 1; } Text { text: root.voice; color: Palette.text; font-size: 12px; } }
+            HorizontalLayout { spacing: 8px; Text { text: "MICROPHONE"; color: Palette.muted; font-size: 10px; } Rectangle { horizontal-stretch: 1; } Text { text: root.microphones == 0 ? "No device" : root.microphone-name; color: Palette.text; font-size: 12px; overflow: elide; } }
+            HorizontalLayout { spacing: 8px; Text { text: "COMPUTER"; color: Palette.muted; font-size: 10px; } Rectangle { horizontal-stretch: 1; } Text { text: root.needs-approval ? "Needs approval" : root.state == "Offline" ? "Unavailable" : "Available"; color: root.needs-approval ? Palette.warning : Palette.text; font-size: 12px; } }
+            if root.needs-approval: HorizontalLayout { spacing: 8px; Text { text: "PENDING APPROVALS"; color: Palette.muted; font-size: 10px; } Rectangle { horizontal-stretch: 1; } Text { text: "1"; color: Palette.warning; font-size: 12px; } }
+        }
+    }
+}
