@@ -1,0 +1,27 @@
+import { Palette, HudButton } from "../theme.slint";
+import { Orb } from "orb.slint";
+
+export component MessageCard inherits Rectangle {
+    in property <string> role;
+    in property <string> content;
+    in property <string> display;
+    in property <bool> reduce-motion: false;
+    callback copy(string);
+    background: root.role == "YOU" ? Palette.control : transparent;
+    border-radius: 12px;
+    border-width: root.role == "YOU" ? 1px : 0px;
+    border-color: Palette.user-border;
+    HorizontalLayout {
+        spacing: 12px;
+        if root.role != "YOU": Orb { diameter: 26px; state: "Connected"; reduce-motion: root.reduce-motion; }
+        if root.role == "YOU": Rectangle { horizontal-stretch: 1; background: transparent; }
+        Rectangle { horizontal-stretch: root.role == "YOU" ? 0.8 : 1; background: transparent;
+            content-layout := VerticalLayout {
+                spacing: 5px;
+                Text { text: root.role == "YOU" ? "YOU" : "J.A.R.V.I.S."; color: Palette.accent; font-size: 10px; font-weight: 700; }
+                Text { text: root.display; color: Palette.text; font-family: Palette.body-font; font-size: 15px; wrap: word-wrap; }
+                HorizontalLayout { HudButton { text: "Copy"; clicked => { root.copy(root.content); } } }
+            }
+        }
+    }
+}
