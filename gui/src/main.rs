@@ -811,7 +811,12 @@ fn main() -> Result<(), slint::PlatformError> {
                             ui.set_streaming_text("".into());
                             apply_session(&ui, *state);
                         }
-                        Event::VoiceDone => ui.set_voice_state("idle".into()),
+                        Event::VoiceDone => {
+                            ui.set_voice_state("idle".into());
+                            if ui.get_connection_state() == "Connected" {
+                                ui.set_status("Connected".into());
+                            }
+                        }
                         Event::Approval(token, tool, message) => {
                             ui.set_approval_token(token.into());
                             ui.set_approval_tool(tool.into());
@@ -1033,8 +1038,6 @@ fn main() -> Result<(), slint::PlatformError> {
                                 *state = state.fail();
                                 apply_session(&ui, *state);
                                 log_activity(&ui, &activity, "Backend connection error");
-                            } else {
-                                ui.set_status(t.into());
                             }
                         }
                         Event::Accepted(t) => {

@@ -682,11 +682,6 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                                 event_tx.send(Event::Rejected(text, format!("Send failed: {e}")));
                         } else {
                             scoped(&event_tx, generation, Event::Accepted(text));
-                            scoped(
-                                &event_tx,
-                                generation,
-                                Event::Status("Python JARVIS processing…".into()),
-                            );
                         }
                     } else {
                         let _ = event_tx.send(Event::Rejected(text, "Not connected".into()));

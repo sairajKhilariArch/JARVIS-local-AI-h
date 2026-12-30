@@ -259,6 +259,7 @@ export component MainWindow inherits Window {
                                 Rectangle { horizontal-stretch: 1; }
                                 HorizontalLayout {
                                     spacing: 6px;
+                                    HudButton { text: "Copy chat"; accessible-label: "Copy whole conversation"; enabled: root.messages.length > 0; clicked => { root.copy-conversation(); } }
                                     HudButton { text: "Speak"; accessible-label: "Speak draft"; enabled: root.ready && !root.locked && root.voice-state == "idle" && root.prompt != ""; clicked => { root.voice-output(root.prompt); } }
                                     HudButton { text: root.continuous-voice ? "Stop voice" : "Voice conversation"; accessible-label: "Voice conversation"; enabled: root.ready && (root.continuous-voice || (!root.locked && root.voice-state == "idle")); clicked => { if root.continuous-voice { root.continuous-voice-stop(); } else { root.continuous-voice-start(); } } }
                                     HudButton { text: "Hey JARVIS"; accessible-label: "Hey JARVIS wake word mode"; enabled: root.ready && !root.continuous-voice && !root.locked && root.voice-state == "idle"; clicked => { root.wake-voice-start(); } }

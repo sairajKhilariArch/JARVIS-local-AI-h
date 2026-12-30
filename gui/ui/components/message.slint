@@ -4,7 +4,7 @@ import { Orb } from "orb.slint";
 component CopyButton inherits Rectangle {
     in property <string> label: "Copy";
     callback clicked();
-    width: 54px;
+    width: 60px;
     height: 24px;
     border-radius: 6px;
     background: touch.has-hover ? Palette.hover : transparent;
@@ -30,6 +30,7 @@ export component MessageCard inherits Rectangle {
     in property <string> display;
     in property <bool> reduce-motion: false;
     callback copy(string);
+    property <bool> copied: false;
     background: transparent;
     border-width: 0px;
     height: body.preferred-height;
@@ -68,9 +69,9 @@ export component MessageCard inherits Rectangle {
                     HorizontalLayout {
                         alignment: end;
                         height: 26px;
-                        if hover.has-hover: CopyButton {
-                            label: "Copy";
-                            clicked => { root.copy(root.content); }
+                        CopyButton {
+                            label: root.copied ? "Copied" : "Copy";
+                            clicked => { root.copy(root.content); root.copied = true; }
                         }
                     }
                 }
@@ -101,13 +102,12 @@ export component MessageCard inherits Rectangle {
                 HorizontalLayout {
                     alignment: end;
                     height: 26px;
-                    if hover.has-hover: CopyButton {
-                        label: "Copy";
-                        clicked => { root.copy(root.content); }
+                    CopyButton {
+                        label: root.copied ? "Copied" : "Copy";
+                        clicked => { root.copy(root.content); root.copied = true; }
                     }
                 }
             }
         }
     }
-    hover := TouchArea { width: root.width; height: root.height; }
 }
