@@ -476,6 +476,11 @@ class ToolPipeline:
                 request.name, request.arguments
             )
             results.append(result)
+
+            if result.ok and request.name == "write_file":
+                self.last_written_content = str(
+                    request.arguments.get("content") or ""
+                )
             self.last_execution = result.execution(
                 turn_id=turn_id,
                 capability=request.name,
@@ -514,6 +519,11 @@ class ToolPipeline:
 
         return LIMIT_REPLY.format(steps=self.max_steps, message=last)
 
+    def clear_context(self):
+        """Forget in-session references when a new chat starts."""
+
+        self.last_written_content = None
+
     def _notify_confirmation(self, pending):
         if callable(self.confirmation_listener):
             try:
@@ -546,6 +556,10 @@ class ToolPipeline:
             result = self.executor.execute(
                 request.name, request.arguments, confirmed=True
             )
+            if result.ok and request.name == "write_file":
+                self.last_written_content = str(
+                    request.arguments.get("content") or ""
+                )
             self.last_execution = result.execution(
                 turn_id=pending.get("turn_id", ""),
                 capability=request.name,
