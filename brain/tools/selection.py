@@ -15,6 +15,7 @@ answer is refused; it never becomes a call.
 import json
 import re
 
+from brain.chat_history import recent_history
 from brain.config.settings import Settings
 from brain.tools.registry import Tool
 
@@ -145,9 +146,7 @@ class ToolSelector:
             self.mode = AUTO
 
         self.history_messages = (
-            int(history_messages)
-            if history_messages is not None
-            else int(Settings.TOOL_HISTORY_MESSAGES)
+            int(history_messages) if history_messages is not None else None
         )
         self._native_unavailable = False
 
@@ -231,7 +230,19 @@ class ToolSelector:
             "an argument, for example a YouTube search address. When the "
             "user asks for a real computer action, call a tool instead of "
             "explaining. For normal chat, questions or small talk, call no "
-            "tool. Never write code, shell commands or PowerShell. "
+            "tool. When the user asks to create, save, or edit a file, "
+            "call write_file (or edit_file for an existing file) instead "
+            "of explaining or refusing. Do not say you cannot write files "
+            "when write_file is available. If the user names a file, use "
+            "that exact name and extension. If the user gives no name, "
+            "choose a name and an extension from the content (for example "
+            ".py for Python code). When the user refers to earlier output "
+            "with words like 'that', 'it', or 'the code you created', use "
+            "the most recent matching assistant output from this chat as "
+            "the content. Give manual steps only after a tool call fails, "
+            "and quote the real error from the tool result. Put file "
+            "content in the content argument when the user asks to create "
+            "or save a file. Do not run shell commands or PowerShell. "
             "Never pick a tool just because it can hold the text. "
             "Reply with JSON only: "
             '{"tool": "tool_name", "arguments": {"name": value}} '
@@ -267,24 +278,7 @@ class ToolSelector:
         return messages
 
     def _recent_history(self, history):
-        items = []
-
-        for message in list(history or [])[-self.history_messages:]:
-            if not isinstance(message, dict):
-                continue
-
-            role = message.get("role")
-            content = message.get("content")
-
-            if role not in {"user", "assistant"}:
-                continue
-
-            if not isinstance(content, str) or not content.strip():
-                continue
-
-            items.append({"role": role, "content": content[:2000]})
-
-        return items
+        return recent_history(history, self.history_messages)
 
 
 def describe_tool_schemas(tools):

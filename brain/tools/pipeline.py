@@ -16,16 +16,18 @@ and the normal assistant answer runs as before.
 """
 
 import json
+import re
 import time
 from secrets import token_urlsafe
 
+from brain.chat_history import recent_history
 from brain.computer_control.file_commands import AFFIRMATIVE, NEGATIVE
 from brain.config.settings import Settings
 from brain.tools.audit import ToolAuditLog
 from brain.tools.executor import ToolExecutor
 from brain.tools.permissions import PermissionPolicy
 from brain.tools.registry import ToolRegistry
-from brain.tools.selection import ToolSelector
+from brain.tools.selection import ToolRequest, ToolSelector
 
 
 CANCELLED = "Okay, I cancelled that."
@@ -112,9 +114,198 @@ ANSWER_SYSTEM = (
     "You are JARVIS, a helpful assistant on the user's Windows computer. "
     "The tool calls below already ran. Tell the user what happened in one "
     "or two short sentences, in the language of the request. Use only the "
-    "tool results. Do not say that you cannot do it. Never write code or "
-    "shell commands."
+    "tool results. Do not say that you cannot do it. If a tool failed, "
+    "quote the real error from the tool result. Never hide an error."
 )
+
+FILENAME_IN_TEXT = re.compile(
+    r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_-]*\.[A-Za-z0-9]{1,8})(?![\w.-])"
+)
+NAMED_FILE_IN_TEXT = re.compile(
+    r"\b(?:as|named|called)\s+[\"'`]?([A-Za-z0-9][A-Za-z0-9_-]*)[\"'`]?"
+    r"(?=\s+(?:in|inside|to|on|into)\b|\s*[.!?]?$)",
+    re.IGNORECASE,
+)
+REFERENCE_TO_PREVIOUS = re.compile(
+    r"\bthe code (?:you (?:created|wrote|made|saved|gave)|above|from before|"
+    r"before)\b|\b(?:that|this|same|previous) code\b|\bwhat you (?:wrote|"
+    r"created|made|saved)\b",
+    re.IGNORECASE,
+)
+PRONOUN_REFERENCE = re.compile(r"\b(?:that|it|this|those|these)\b", re.IGNORECASE)
+NEW_CONTENT_REQUEST = re.compile(
+    r"\b(?:make|create|write|generate|build|design|invent|new)\b",
+    re.IGNORECASE,
+)
+CODE_BLOCK = re.compile(r"```[^\n]*\n(.*?)```", re.DOTALL)
+
+
+def requested_filename(message):
+    """The exact file name with extension the user asked for, or None."""
+
+    text = str(message or "")
+    names = []
+
+    for match in FILENAME_IN_TEXT.finditer(text):
+        name = match.group(1)
+        if name.lower() in {"e.g", "i.e", "a.m", "p.m", "u.s"}:
+            continue
+        names.append(name)
+
+    if names:
+        return names[-1]
+
+    match = NAMED_FILE_IN_TEXT.search(text)
+    if match:
+        name = match.group(1)
+        if name.lower() not in {"a", "an", "the", "file", "new", "text"}:
+            return name
+
+    return None
+
+
+def extension_for_content(content):
+    """Choose an extension from the content when the user gave no name."""
+
+    text = str(content or "").lstrip()
+    lowered = text.lower()
+
+    if (
+        re.search(r"(?m)^\s*(?:def |class |from \w+ import |import \w+|print\()", text)
+        or "pygame" in lowered
+        or "if __name__" in lowered
+    ):
+        return ".py"
+
+    if lowered.startswith(("<!doctype html", "<html")) or "<body" in lowered:
+        return ".html"
+
+    if text.startswith(("{", "[")):
+        try:
+            json.loads(text)
+        except (ValueError, TypeError):
+            pass
+        else:
+            return ".json"
+
+    if re.search(r"\b(?:console\.log|document\.|addEventListener)\b", text):
+        return ".js"
+
+    if re.search(r"(?m)^#{1,6} ", text) or "\n- " in text:
+        return ".md"
+
+    return ".txt"
+
+
+def _looks_like_code(content):
+    text = str(content or "").strip()
+    lowered = text.lower()
+
+    return bool(
+        CODE_BLOCK.search(text)
+        or re.search(
+            r"(?m)^\s*(?:def |class |import |from \w+ import |print\(|function |"
+            r"const |let |var |#include|<!doctype html|<html)",
+            text,
+        )
+        or "pygame" in lowered
+    )
+
+
+def referenced_content(message, history, last_written=None):
+    """Content from the most recent matching assistant output in this chat."""
+
+    text = str(message or "")
+
+    if REFERENCE_TO_PREVIOUS.search(text):
+        wants_reference = True
+    elif PRONOUN_REFERENCE.search(text) and not NEW_CONTENT_REQUEST.search(text):
+        wants_reference = True
+    else:
+        wants_reference = False
+
+    if not wants_reference:
+        return None
+
+    entries = recent_history(history)
+
+    for item in reversed(entries):
+        if item.get("role") != "assistant":
+            continue
+
+        content = str(item.get("content") or "")
+        blocks = CODE_BLOCK.findall(content)
+
+        if blocks:
+            return max(blocks, key=len).strip("\n")
+
+        if _looks_like_code(content):
+            return content.strip()
+
+    if last_written is not None:
+        return last_written
+
+    for item in reversed(entries):
+        if item.get("role") == "assistant" and str(item.get("content") or "").strip():
+            return str(item["content"]).strip()
+
+    return None
+
+
+def _derived_filename(message, extension):
+    words = re.findall(r"[A-Za-z0-9]+", str(message or "").lower())
+    skip = {
+        "a", "an", "the", "make", "create", "write", "save", "put", "it",
+        "that", "this", "code", "file", "in", "into", "to", "on", "as",
+        "folder", "documents", "document", "downloads", "and", "my", "of",
+    }
+    useful = [word for word in words if word not in skip][:3]
+    stem = "_".join(useful) or "notes"
+    return stem + extension
+
+
+def normalize_file_request(request, message, history, last_written=None):
+    """Keep the requested name and resolve references to earlier output."""
+
+    if request.name != "write_file":
+        return request
+
+    arguments = dict(request.arguments)
+    old_name = str(arguments.get("name") or "").strip()
+    content = str(arguments.get("content") or "")
+
+    referenced = referenced_content(message, history, last_written)
+    if referenced is not None:
+        content = referenced
+        arguments["content"] = content
+
+    exact_name = requested_filename(message)
+
+    if exact_name:
+        arguments["name"] = exact_name
+    else:
+        extension = extension_for_content(content)
+
+        if old_name:
+            stem = old_name.rsplit(".", 1)[0] if "." in old_name else old_name
+            old_extension = (
+                "." + old_name.rsplit(".", 1)[1].lower()
+                if "." in old_name
+                else ""
+            )
+
+            if old_extension == extension:
+                arguments["name"] = old_name
+            elif not old_extension or old_extension == ".txt":
+                arguments["name"] = stem + extension
+            else:
+                arguments["name"] = old_name
+        else:
+            arguments["name"] = _derived_filename(message, extension)
+
+    return ToolRequest(
+        name=request.name, arguments=arguments, source=request.source
+    )
 
 
 class ToolPipeline:
@@ -175,6 +366,9 @@ class ToolPipeline:
         # The last structured execution result for this pipeline.
         self.last_execution = None
         self.current_turn_id = ""
+        # Content of the last file written in this conversation session.
+        # Used only for in-session references such as "put that code in ...".
+        self.last_written_content = None
 
     # ------------------------------------------------------------------
 
@@ -265,6 +459,10 @@ class ToolPipeline:
 
         for _step in range(self.max_steps):
 
+            request = normalize_file_request(
+                request, message, history, self.last_written_content
+            )
+
             key = self._call_key(request)
 
             if key in seen:
@@ -278,6 +476,11 @@ class ToolPipeline:
                 request.name, request.arguments
             )
             results.append(result)
+
+            if result.ok and request.name == "write_file":
+                self.last_written_content = str(
+                    request.arguments.get("content") or ""
+                )
             self.last_execution = result.execution(
                 turn_id=turn_id,
                 capability=request.name,
@@ -316,6 +519,11 @@ class ToolPipeline:
 
         return LIMIT_REPLY.format(steps=self.max_steps, message=last)
 
+    def clear_context(self):
+        """Forget in-session references when a new chat starts."""
+
+        self.last_written_content = None
+
     def _notify_confirmation(self, pending):
         if callable(self.confirmation_listener):
             try:
@@ -348,6 +556,10 @@ class ToolPipeline:
             result = self.executor.execute(
                 request.name, request.arguments, confirmed=True
             )
+            if result.ok and request.name == "write_file":
+                self.last_written_content = str(
+                    request.arguments.get("content") or ""
+                )
             self.last_execution = result.execution(
                 turn_id=pending.get("turn_id", ""),
                 capability=request.name,
@@ -401,15 +613,8 @@ class ToolPipeline:
 
         messages = [{"role": "system", "content": ANSWER_SYSTEM}]
 
-        for item in list(history or [])[-6:]:
-            if not isinstance(item, dict):
-                continue
-
-            role = item.get("role")
-            content = item.get("content")
-
-            if role in {"user", "assistant"} and isinstance(content, str):
-                messages.append({"role": role, "content": content[:2000]})
+        for item in recent_history(history):
+            messages.append(item)
 
         messages.append({
             "role": "user",

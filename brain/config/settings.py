@@ -698,12 +698,10 @@ class Settings:
     # leaving room for a short multi-step task.
     TOOL_MAX_STEPS = 8
 
-    # How many earlier messages the tool chooser sees.
-    TOOL_HISTORY_MESSAGES = 6
-
-    # Most recent user and assistant messages kept in the assistant brain.
+    # Earlier user and assistant turns kept in this chat and sent to the
+    # model with each request. One turn is one user message and one reply.
     # The system message is always kept as well.
-    CHAT_HISTORY_MESSAGES = 40
+    CHAT_HISTORY_TURNS = 20
 
     # Tool calls kept in the in-memory log.
     TOOL_AUDIT_LIMIT = 200
