@@ -32,6 +32,12 @@ jobs:
       - name: Full Python regression suite (pytest)
         if: ${{ !cancelled() && steps.python_deps.outcome == 'success' }}
         run: python -m pytest -q tests
+      - name: Migrated legacy feature suite (unittest compatibility paths)
+        if: ${{ !cancelled() && steps.python_deps.outcome == 'success' }}
+        run: python -m unittest discover -s brain/legacy/tests
+      - name: Migrated legacy feature suite (pytest compatibility paths)
+        if: ${{ !cancelled() && steps.python_deps.outcome == 'success' }}
+        run: python -m pytest -q brain/legacy/tests
       - name: Rust Body compile (launcher warnings are errors)
         if: ${{ !cancelled() }}
         run: cargo rustc --locked --manifest-path body/Cargo.toml -- -D warnings
