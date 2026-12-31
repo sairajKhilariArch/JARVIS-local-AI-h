@@ -636,6 +636,8 @@ class ChatView(QScrollArea):
         self.setFrameShape(QFrame.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.customContextMenuRequested.connect(self._open_conversation_menu)
 
         container = QWidget()
         self.container = container
@@ -669,6 +671,21 @@ class ChatView(QScrollArea):
         """The window handles Edit, Delete, Regenerate and feedback."""
 
         self._action_handler = handler
+
+    def _open_conversation_menu(self, pos):
+        """Right-click the conversation to copy the whole chat."""
+
+        menu = QMenu(self)
+        copy_conversation = menu.addAction("Copy conversation")
+        copy_conversation.triggered.connect(self._copy_conversation_from_view)
+        menu.exec(self.mapToGlobal(pos))
+
+    def _copy_conversation_from_view(self):
+        """Copy every message in the open conversation."""
+
+        window = self.window()
+        if window is not None and hasattr(window, "_copy_conversation"):
+            window._copy_conversation()
 
     def _fire_action(self, action, index, role, text, source, value=None):
         if self._action_handler is None:
@@ -953,6 +970,7 @@ class ChatView(QScrollArea):
         code = code_blocks(raw_text)
         copy_code = menu.addAction("Copy code")
         copy_code.setEnabled(bool(code))
+        copy_conversation = menu.addAction("Copy conversation")
 
         copy_message.triggered.connect(
             lambda: QApplication.clipboard().setText(str(raw_text or ""))
@@ -960,7 +978,23 @@ class ChatView(QScrollArea):
         copy_code.triggered.connect(
             lambda: QApplication.clipboard().setText(code)
         )
+        copy_conversation.triggered.connect(self._copy_conversation_from_menu)
         return menu
+
+    def _copy_conversation_from_menu(self):
+        """Copy the whole conversation from a right-click menu."""
+
+        window = self.window()
+        if window is not None and hasattr(window, "_copy_conversation"):
+            window._copy_conversation()
+        else:
+            try:
+                messages = self.service.messages()
+            except Exception:
+                messages = []
+            text = conversation_text(messages)
+            if text:
+                QApplication.clipboard().setText(text)
 
     def _open_copy_menu(self, widget, pos, raw_text):
         self._copy_menu(widget, raw_text).exec(widget.mapToGlobal(pos))

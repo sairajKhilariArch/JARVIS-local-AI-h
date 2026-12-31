@@ -84,6 +84,10 @@ class TextUI(QMainWindow):
         self.chat_box.setReadOnly(True)
         self.chat_box.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.chat_box.setFont(QFont("Segoe UI", 10))
+        self.chat_box.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.chat_box.customContextMenuRequested.connect(
+            self._open_conversation_menu
+        )
         layout.addWidget(self.chat_box, 1)
 
         footer = QFrame()
@@ -193,6 +197,28 @@ class TextUI(QMainWindow):
         self._show_system("New conversation started.\n")
         self.status.setText("Ready.")
         self.entry.setFocus()
+
+    def _open_conversation_menu(self, pos):
+        """Right-click the conversation to copy the whole chat."""
+
+        from PySide6.QtWidgets import QMenu
+
+        menu = QMenu(self.chat_box)
+        copy_conversation = menu.addAction("Copy conversation")
+        copy_conversation.triggered.connect(self._copy_conversation)
+        menu.exec(self.chat_box.mapToGlobal(pos))
+
+    def _copy_conversation(self):
+        """Copy the whole conversation text to the clipboard."""
+
+        text = self.chat_box.toPlainText().strip()
+        if not text:
+            self.status.setText("No messages to copy yet")
+            return False
+
+        QApplication.clipboard().setText(text)
+        self.status.setText("Conversation copied")
+        return True
 
 
 def main():

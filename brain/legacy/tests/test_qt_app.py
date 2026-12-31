@@ -393,7 +393,9 @@ class QtWindowTests(unittest.TestCase):
         )
         menu = chat._copy_menu(chat, assistant_text)
         actions = {action.text(): action for action in menu.actions()}
-        self.assertEqual(set(actions), {"Copy message", "Copy code"})
+        self.assertEqual(
+            set(actions), {"Copy message", "Copy code", "Copy conversation"}
+        )
         self.assertTrue(actions["Copy code"].isEnabled())
         actions["Copy code"].trigger()
         self.assertEqual(QApplication.clipboard().text(), "print(1)")
