@@ -21,7 +21,7 @@ component CopyButton inherits Rectangle {
         vertical-alignment: center;
     }
     touch := TouchArea { clicked => { root.clicked(); } }
-    Tooltip { text: @markdown("\\{root.label}"); }
+    Tooltip { text: @markdown("\{root.label}"); }
 }
 
 export component MessageCard inherits Rectangle {

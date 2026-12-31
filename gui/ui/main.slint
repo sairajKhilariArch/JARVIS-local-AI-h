@@ -63,6 +63,7 @@ export component MainWindow inherits Window {
     in property <[string]> activity;
     callback clear-activity();
     in-out property <string> streaming-text;
+    in-out property <string> streaming-display;
     in property <[string]> chat-titles;
     in property <[string]> chat-timestamps;
     in property <[string]> chat-headings;
@@ -242,7 +243,7 @@ export component MainWindow inherits Window {
                             HorizontalLayout { vertical-stretch: 1; Rectangle { horizontal-stretch: 1; } ScrollView { width: parent.width > 808px ? 760px : parent.width - 48px; vertical-stretch: 1; content-width: content.width; content := VerticalLayout { width: parent.width; padding-left: 24px; padding-right: 24px; alignment: start; spacing: 14px;
                                 if root.messages.length == 0 && root.streaming-text == "": ChatWelcome { state: root.displayed-state; phase: root.reactor-phase; reduced-motion: root.reduce-motion; read-screen => { root.read-screen(); } analyze-screen => { root.screen-action("vision_screen", "", "Describe this screen"); } analyze-image => { root.pick-image(); } list-applications => { root.screen-action("list_applications", "", ""); } }
                                 for message in root.messages: MessageCard { role: message.role; content: message.content; display: message.display; reduce-motion: root.reduce-motion; copy(text) => { root.copy-text(text); } }
-                                if root.streaming-text != "": MessageCard { role: "JARVIS"; content: root.streaming-text; display: root.streaming-text; reduce-motion: root.reduce-motion; copy(text) => { root.copy-text(text); } }
+                                if root.streaming-text != "": MessageCard { role: "JARVIS"; content: root.streaming-text; display: root.streaming-display; reduce-motion: root.reduce-motion; copy(text) => { root.copy-text(text); } }
                                 if root.approval-tool != "" && root.approval-message != "": ApprovalCard { tool: root.approval-tool; message: root.approval-message; pending: root.approval-token != "" && root.approval-result == ""; result: root.approval-result; approve => { root.resolve-approval(true); root.approval-result = "Approved"; } deny => { root.resolve-approval(false); root.approval-result = "Denied"; } }
                                 if root.error-message != "": ErrorCard { message: root.error-message; }
                             } } Rectangle { horizontal-stretch: 1; } }

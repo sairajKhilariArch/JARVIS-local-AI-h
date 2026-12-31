@@ -809,6 +809,7 @@ fn main() -> Result<(), slint::PlatformError> {
                                 }
                             }
                             ui.set_streaming_text("".into());
+                            ui.set_streaming_display("".into());
                             apply_session(&ui, *state);
                         }
                         Event::VoiceDone => {
@@ -1044,6 +1045,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             *accepted.lock().unwrap_or_else(|p| p.into_inner()) = true;
                             turn.lock().unwrap_or_else(|p| p.into_inner()).discard();
                             ui.set_streaming_text("".into());
+                            ui.set_streaming_display("".into());
                             {
                                 let mut session = state.lock().unwrap_or_else(|p| p.into_inner());
                                 if session.can_submit() {
@@ -1075,17 +1077,23 @@ fn main() -> Result<(), slint::PlatformError> {
                         Event::Delta(t) => {
                             let mut turn = turn.lock().unwrap_or_else(|p| p.into_inner());
                             turn.delta(&t);
-                            ui.set_streaming_text(turn.preview().into());
+                            let preview = turn.preview();
+                            ui.set_streaming_display(markdown::display(&preview).into());
+                            ui.set_streaming_text(preview.into());
                         }
                         Event::Replace(t) => {
                             let mut turn = turn.lock().unwrap_or_else(|p| p.into_inner());
                             turn.replace(&t);
-                            ui.set_streaming_text(turn.preview().into());
+                            let preview = turn.preview();
+                            ui.set_streaming_display(markdown::display(&preview).into());
+                            ui.set_streaming_text(preview.into());
                         }
                         Event::Reply(t) => {
                             let mut turn = turn.lock().unwrap_or_else(|p| p.into_inner());
                             turn.reply(&t);
-                            ui.set_streaming_text(turn.preview().into());
+                            let preview = turn.preview();
+                            ui.set_streaming_display(markdown::display(&preview).into());
+                            ui.set_streaming_text(preview.into());
                         }
                         event @ (Event::Cancelled | Event::Failed) => {
                             ui.set_voice_state("idle".into());
@@ -1100,6 +1108,7 @@ fn main() -> Result<(), slint::PlatformError> {
                                 state.complete()
                             };
                             ui.set_streaming_text("".into());
+                            ui.set_streaming_display("".into());
                             log_activity(
                                 &ui,
                                 &activity,
@@ -1144,6 +1153,7 @@ fn main() -> Result<(), slint::PlatformError> {
                                 refresh(&ui, &w);
                             }
                             ui.set_streaming_text("".into());
+                            ui.set_streaming_display("".into());
                             apply_session(&ui, *state);
                             drop(state);
                             flush_queue(

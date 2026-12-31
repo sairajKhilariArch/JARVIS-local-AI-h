@@ -306,6 +306,11 @@ fn reader<R: std::io::Read, W: Write>(
                 generation,
                 Event::ManagedMemory(value["rows"].to_string()),
             ),
+            "memory_error" => scoped(
+                &tx,
+                generation,
+                Event::ManagedMemory(field(&value, "text").to_owned()),
+            ),
             "memory_confirmation" => scoped(
                 &tx,
                 generation,

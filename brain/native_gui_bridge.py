@@ -402,10 +402,19 @@ def main(assistant=None, commands=None):
                         continue
                     if action != "list":
                         raise ValueError("Explicit confirmation required")
-                    emit("memory_result", rows=store.list(command.get("query", "")))
+                    try:
+                        rows = store.list(command.get("query", ""))
+                    except PermissionError:
+                        emit("memory_privacy", enabled=False)
+                        rows = []
+                    emit("memory_result", rows=rows)
+                except PermissionError:
+                    pending_memory.clear()
+                    emit("memory_privacy", enabled=False)
+                    emit("memory_error", text="Managed memory is disabled")
                 except Exception:
                     pending_memory.clear()
-                    emit("error", text="Managed memory request failed")
+                    emit("memory_error", text="Managed memory request failed")
                 continue
             if kind == "computer_action":
                 try:

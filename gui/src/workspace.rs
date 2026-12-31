@@ -42,7 +42,7 @@ fn date_parts(timestamp: i64) -> (i64, i64, i64) {
 }
 fn timestamp_label(timestamp: i64) -> String {
     if timestamp <= 0 {
-        return "Date unknown".into();
+        return String::new();
     }
     let (year, month, day) = date_parts(timestamp);
     let minute_of_day = timestamp.rem_euclid(86_400) / 60;
