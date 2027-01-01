@@ -294,6 +294,8 @@ export component MainWindow inherits Window {
                     }
                     if root.activity-view-visible && root.activity-view-location == "left" && !root.activity-view-collapsed: ActivityPage {
                         vertical-stretch: 1;
+                        dock-location: "left";
+                        move-view(id, location) => { root.dock-move-view(id, location); }
                         state: root.displayed-state; entries: root.activity;
                         connect => { root.connect(); } clear => { root.clear-activity(); }
                     }
@@ -496,6 +498,8 @@ export component MainWindow inherits Window {
                     }
                     if root.activity-view-visible && root.activity-view-location == "right" && !root.activity-view-collapsed: ActivityPage {
                         width: 300px; vertical-stretch: 1;
+                        dock-location: "right";
+                        move-view(id, location) => { root.dock-move-view(id, location); }
                         state: root.displayed-state; entries: root.activity;
                         connect => { root.connect(); } clear => { root.clear-activity(); }
                     }
@@ -548,6 +552,8 @@ export component MainWindow inherits Window {
                         if root.activity-view-collapsed: Text { text: "ACTIVITY · COLLAPSED"; color: Palette.muted; font-size: 10px; vertical-alignment: center; horizontal-alignment: center; }
                         if !root.activity-view-collapsed: ActivityPage {
                             x: 0px; y: 0px; width: parent.width; height: parent.height;
+                            dock-location: "bottom";
+                            move-view(id, location) => { root.dock-move-view(id, location); }
                             state: root.displayed-state; entries: root.activity;
                             connect => { root.connect(); } clear => { root.clear-activity(); }
                         }
