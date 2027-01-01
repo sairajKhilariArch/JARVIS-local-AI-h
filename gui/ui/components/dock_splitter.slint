@@ -8,8 +8,10 @@ export component DockSplitter inherits Rectangle {
     in property <bool> vertical: true;
     in property <bool> reverse: false;
 
-    width: root.vertical ? 6px : 100%;
-    height: root.vertical ? 100% : 6px;
+    width: 6px;
+    height: 6px;
+    horizontal-stretch: root.vertical ? 0 : 1;
+    vertical-stretch: root.vertical ? 1 : 0;
     background: touch.pressed ? Palette.accent : touch.has-hover ? Palette.border : transparent;
 
     touch := TouchArea {

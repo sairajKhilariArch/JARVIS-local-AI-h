@@ -832,6 +832,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 ui.set_chat_filter_query("".into());
                 ui.set_chat_filter_open(false);
                 ui.set_export_open(false);
+                ui.set_chat_menu_open(false);
                 refresh(&ui, &w);
                 ui.set_prompt(w.draft().into());
                 ui.set_title_draft("".into());
@@ -852,6 +853,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 ui.set_chat_filter_query("".into());
                 ui.set_chat_filter_open(false);
                 ui.set_export_open(false);
+                ui.set_chat_menu_open(false);
                 refresh(&ui, &w);
                 ui.set_prompt(w.draft().into());
                 ui.set_title_draft("".into());
@@ -873,6 +875,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 ui.set_chat_filter_query("".into());
                 ui.set_chat_filter_open(false);
                 ui.set_export_open(false);
+                ui.set_chat_menu_open(false);
                 refresh(&ui, &w);
                 ui.set_prompt(w.draft().into());
                 let _ = temp_commands.send(Command::SetTemporaryChat(w.chats[w.selected].temporary));
@@ -891,6 +894,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 ui.set_chat_filter_query("".into());
                 ui.set_chat_filter_open(false);
                 ui.set_export_open(false);
+                ui.set_chat_menu_open(false);
                 refresh(&ui, &w);
                 ui.set_prompt(w.draft().into());
                 let _ = temp_commands.send(Command::SetTemporaryChat(w.chats[w.selected].temporary));

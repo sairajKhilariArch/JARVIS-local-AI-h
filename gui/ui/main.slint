@@ -27,6 +27,9 @@ import { HudPage } from "pages/hud.slint";
 import { Composer } from "components/composer.slint";
 import { ChatWelcome } from "pages/chat.slint";
 import { ErrorCard } from "components/error_card.slint";
+import { ChatMenuItem } from "components/chat_menu_item.slint";
+
+export { DockTransferApi }
 import { DockSplitter } from "components/dock_splitter.slint";
 import { DockDragHandle } from "components/dock_drag_handle.slint";
 import { DockDropTarget } from "components/dock_drop_target.slint";
@@ -91,6 +94,7 @@ export component MainWindow inherits Window {
     in property <bool> chat-filter-active: false;
     callback filter-messages(string);
     in-out property <bool> export-open: false;
+    in-out property <bool> chat-menu-open: false;
     callback export-chat(string);
     in property <[string]> model-names;
     in property <[string]> model-ids;
@@ -216,12 +220,13 @@ export component MainWindow inherits Window {
 
     property <string> displayed-state: root.approval-token != "" && root.approval-result == "" ? "Needs approval" : root.connection-state;
     property <bool> narrow: root.width < 960px;
+    changed page => { root.chat-menu-open = false; root.export-open = false; }
 
     FocusScope {
         x: 0px; y: 0px; width: root.width; height: root.height;
         KeyBinding { keys: @keys(Control + N); activated => { root.new-chat(); } }
         KeyBinding { keys: @keys(Control + K); activated => { root.page = "Chat"; root.archive-open = true; } }
-        KeyBinding { keys: @keys(Escape); activated => { root.archive-open = false; root.tools-open = false; } }
+        KeyBinding { keys: @keys(Escape); activated => { root.archive-open = false; root.tools-open = false; root.chat-menu-open = false; root.export-open = false; } }
         VerticalLayout {
         x: 0px; y: 0px; width: root.width; height: root.height;
         spacing: 0px;
@@ -291,7 +296,10 @@ export component MainWindow inherits Window {
                 HorizontalLayout { x: 0px; y: 0px; width: parent.width; height: parent.height; padding: 20px; spacing: 20px;
                     Rectangle {
                         horizontal-stretch: 1; vertical-stretch: 1; background: transparent;
-                        if root.page == "Chat": VerticalLayout {
+                        if root.page == "Chat": Rectangle {
+                            x: 0px; y: 0px; width: parent.width; height: parent.height; background: transparent;
+                            VerticalLayout {
+                            x: 0px; y: 0px; width: parent.width; height: parent.height;
                             spacing: 14px;
                             HorizontalLayout {
                                 spacing: 8px;
@@ -301,6 +309,7 @@ export component MainWindow inherits Window {
                                 if root.model-names.length == 0: Text { text: root.ready ? "No models loaded" : "Connect to load models"; color: Palette.dim; font-size: 12px; vertical-alignment: center; }
                                 if root.model-provider != "": Text { text: root.model-provider; color: Palette.dim; font-size: 11px; vertical-alignment: center; }
                                 Rectangle { horizontal-stretch: 1; }
+                                IconButton { icon: "hamburger"; label: root.chat-menu-open ? "Close chat options" : "Chat options"; clicked => { root.chat-menu-open = !root.chat-menu-open; if !root.chat-menu-open { root.export-open = false; } } }
                             }
                             chat-area := Rectangle {
                                 vertical-stretch: 1; background: transparent;
@@ -361,15 +370,6 @@ export component MainWindow inherits Window {
                                 Text { text: root.chat-filter-active ? root.chat-filter-count + " matching" : "Type to filter"; color: Palette.muted; font-size: 11px; vertical-alignment: center; }
                                 HudButton { text: "Clear"; enabled: root.chat-filter-query != ""; clicked => { root.chat-filter-query = ""; root.filter-messages(""); } }
                             }
-                            if root.export-open: HorizontalLayout {
-                                padding-left: 8px; padding-right: 8px; spacing: 6px;
-                                Text { text: "Export as"; color: Palette.muted; font-size: 12px; vertical-alignment: center; }
-                                HudButton { text: "Markdown (.md)"; clicked => { root.export-chat("md"); root.export-open = false; } }
-                                HudButton { text: "Text (.txt)"; clicked => { root.export-chat("txt"); root.export-open = false; } }
-                                HudButton { text: "JSON (.json)"; clicked => { root.export-chat("json"); root.export-open = false; } }
-                                HudButton { text: "HTML (.html)"; clicked => { root.export-chat("html"); root.export-open = false; } }
-                                HudButton { text: "Close"; clicked => { root.export-open = false; } }
-                            }
                             if root.queue-count > 0: HorizontalLayout {
                                 Rectangle { horizontal-stretch: 1; }
                                 HorizontalLayout {
@@ -383,10 +383,6 @@ export component MainWindow inherits Window {
                                 Rectangle { horizontal-stretch: 1; }
                                 HorizontalLayout {
                                     spacing: 6px;
-                                    HudButton { text: "Copy chat"; accessible-label: "Copy whole conversation"; enabled: root.messages.length > 0; clicked => { root.copy-conversation(); } }
-                                    HudButton { text: root.chat-filter-open ? "Hide filter" : "Filter"; accessible-label: "Filter messages"; clicked => { root.chat-filter-open = !root.chat-filter-open; if !root.chat-filter-open { root.chat-filter-query = ""; root.filter-messages(""); } } }
-                                    HudButton { text: "Export"; accessible-label: "Export chat"; enabled: root.messages.length > 0 || root.chat-filter-active; clicked => { root.export-open = !root.export-open; } }
-                                    HudButton { text: root.memory-context && root.memory-context-active ? "Memory: On" : root.memory-context ? "Memory: Paused" : "Memory: Off"; accessible-label: "Toggle memory context"; clicked => { root.memory-context = !root.memory-context; root.save-memory-context(root.memory-context); } }
                                     HudButton { text: "Speak"; accessible-label: "Speak draft"; enabled: root.ready && !root.locked && root.voice-state == "idle" && root.prompt != ""; clicked => { root.voice-output(root.prompt); } }
                                     HudButton { text: root.continuous-voice ? "Stop voice" : "Voice conversation"; accessible-label: "Voice conversation"; enabled: root.ready && (root.continuous-voice || (!root.locked && root.voice-state == "idle")); clicked => { if root.continuous-voice { root.continuous-voice-stop(); } else { root.continuous-voice-start(); } } }
                                     HudButton { text: "Hey JARVIS"; accessible-label: "Hey JARVIS wake word mode"; enabled: root.ready && !root.continuous-voice && !root.locked && root.voice-state == "idle"; clicked => { root.wake-voice-start(); } }
@@ -396,6 +392,43 @@ export component MainWindow inherits Window {
                                 Rectangle { horizontal-stretch: 1; }
                             }
                             HorizontalLayout { Rectangle { horizontal-stretch: 1; } Composer { width: parent.width > 808px ? 760px : parent.width - 48px; prompt <=> root.prompt; tools-open <=> root.tools-open; state: root.connection-state; voice-state: root.voice-state; phase: root.reactor-phase; edit(text) => { root.edit-draft(text); } send(text) => { root.send(text); } cancel => { root.cancel(); } voice-input => { root.voice-input(); } microphone-finish => { root.microphone-finish(); } microphone-cancel => { root.microphone-cancel(); } screen-action(action,path,question) => { root.screen-action(action,path,question); } pick-image => { root.pick-image(); } attach-file => { root.attach-file(); } quick-control(op,target) => { root.quick-control(op,target); } } Rectangle { horizontal-stretch: 1; } }
+                            }
+                            if root.chat-menu-open: TouchArea {
+                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                clicked => { root.chat-menu-open = false; root.export-open = false; }
+                            }
+                            if root.chat-menu-open: Rectangle {
+                                x: parent.width - 252px;
+                                y: 42px;
+                                width: 244px;
+                                height: menu-body.preferred-height;
+                                background: Palette.glass;
+                                border-radius: 12px;
+                                border-width: 1px;
+                                border-color: Palette.border-strong;
+                                TouchArea { clicked => {} }
+                                menu-body := VerticalLayout {
+                                    padding: 8px;
+                                    spacing: 4px;
+                                    Text {
+                                        text: "CHAT OPTIONS";
+                                        color: Palette.accent;
+                                        font-family: Palette.heading-font;
+                                        font-size: 9px;
+                                        letter-spacing: 1px;
+                                        horizontal-alignment: left;
+                                    }
+                                    ChatMenuItem { text: "Copy chat"; enabled: root.messages.length > 0; clicked => { root.copy-conversation(); root.chat-menu-open = false; root.export-open = false; } }
+                                    ChatMenuItem { text: root.chat-filter-open ? "Hide message filter" : "Filter messages"; active: root.chat-filter-open; clicked => { root.chat-filter-open = !root.chat-filter-open; if !root.chat-filter-open { root.chat-filter-query = ""; root.filter-messages(""); } root.chat-menu-open = false; root.export-open = false; } }
+                                    ChatMenuItem { text: root.export-open ? "Export as" : "Export chat"; active: root.export-open; enabled: root.messages.length > 0 || root.chat-filter-active; clicked => { root.export-open = !root.export-open; } }
+                                    if root.export-open: ChatMenuItem { text: "Markdown (.md)"; submenu: true; clicked => { root.export-chat("md"); root.export-open = false; root.chat-menu-open = false; } }
+                                    if root.export-open: ChatMenuItem { text: "Text (.txt)"; submenu: true; clicked => { root.export-chat("txt"); root.export-open = false; root.chat-menu-open = false; } }
+                                    if root.export-open: ChatMenuItem { text: "JSON (.json)"; submenu: true; clicked => { root.export-chat("json"); root.export-open = false; root.chat-menu-open = false; } }
+                                    if root.export-open: ChatMenuItem { text: "HTML (.html)"; submenu: true; clicked => { root.export-chat("html"); root.export-open = false; root.chat-menu-open = false; } }
+                                    Rectangle { height: 1px; background: Palette.border; }
+                                    ChatMenuItem { text: root.memory-context && root.memory-context-active ? "Memory context: On" : root.memory-context ? "Memory context: Paused" : "Memory context: Off"; active: root.memory-context; clicked => { root.memory-context = !root.memory-context; root.save-memory-context(root.memory-context); root.chat-menu-open = false; root.export-open = false; } }
+                                }
+                            }
                         }
                         if root.page == "Activity": ActivityPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; state: root.displayed-state; entries: root.activity; connect => { root.connect(); } clear => { root.clear-activity(); } }
                         if root.page == "Settings": SettingsPage { section <=> root.settings-section; compact: root.compact; reduce-motion: root.reduce-motion; auto-speak: root.auto-speak; ready: root.ready; lmstudio-models: root.lmstudio-models; ollama-models: root.ollama-models; model-names: root.model-names; model-ids: root.model-ids; model-row <=> root.model-row; model-active: root.model-active; model-provider: root.model-provider; memory-context: root.memory-context; memory-context-active: root.memory-context-active; speech-language: root.speech-language; voice-engine-names: root.voice-engine-names; voice-engine-ids: root.voice-engine-ids; voice-engine-row <=> root.voice-engine-row; voice-en-names: root.voice-en-names; voice-en-ids: root.voice-en-ids; voice-en-row <=> root.voice-en-row; voice-hi-names: root.voice-hi-names; voice-hi-ids: root.voice-hi-ids; voice-hi-row <=> root.voice-hi-row; voice-mr-names: root.voice-mr-names; voice-mr-ids: root.voice-mr-ids; voice-mr-row <=> root.voice-mr-row; voice-speed: root.voice-speed; voice-volume: root.voice-volume; audio-input-names: root.audio-input-names; audio-output-names: root.audio-output-names; audio-input-ids: root.audio-input-ids; audio-output-ids: root.audio-output-ids; audio-input-row <=> root.audio-input-row; audio-output-row <=> root.audio-output-row; audio-device-count: root.audio-device-count; saarthi-status: root.saarthi-status; memory-text: root.memory-text; managed-rows: root.managed-rows; memory-enabled: root.memory-enabled; memory-token: root.memory-token; memory-confirmation: root.memory-confirmation; save-motion(value) => { root.reduce-motion = value; root.save-motion(value); } save-compact(value) => { root.compact = value; root.save-compact(value); } save-auto-speak(value) => { root.auto-speak = value; root.save-auto-speak(value); } select-model(model) => { root.select-model(model); } save-memory-context(value) => { root.memory-context = value; root.save-memory-context(value); } refresh-models => { root.refresh-models(); } refresh-audio => { root.refresh-audio-devices(); } select-audio(input,output) => { root.select-audio-devices(input,output); } set-language(value) => { root.speech-language = value; root.set-speech-language(value); } select-speech-engine(engine) => { root.select-speech-engine(engine); } select-language-voice(language,voice) => { root.select-language-voice(language,voice); } preview-language-voice(language,voice) => { root.preview-language-voice(language,voice); } set-voice(speed,volume) => { root.voice-speed = speed; root.voice-volume = volume; root.set-voice-parameters(speed,volume); } continuous-voice: root.continuous-voice; voice-state: root.voice-state; continuous-voice-start => { root.continuous-voice-start(); } wake-voice-start => { root.wake-voice-start(); } continuous-voice-stop => { root.continuous-voice-stop(); } interrupt-speech => { root.interrupt-speech(); } refresh-saarthi => { root.refresh-saarthi(); } saarthi-action(action,id,text,token) => { root.saarthi-action(action,id,text,token); } manage-memory(action,text,token,id) => { root.manage-memory(action,text,token,id); } open-hud => { root.open-hud(); } }
