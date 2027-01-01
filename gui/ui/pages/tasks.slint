@@ -6,7 +6,7 @@ export component TasksPage inherits Rectangle {
     in property <string> plan-text: "No task plan loaded.";
     callback refresh();
     background: transparent;
-    VerticalLayout {
+    VerticalLayout { x: 0px; y: 0px; width: parent.width; height: parent.height;
         horizontal-stretch: 1;
         vertical-stretch: 1;
         alignment: start;
@@ -29,6 +29,7 @@ export component TasksPage inherits Rectangle {
             ScrollView {
                 vertical-stretch: 1;
                 VerticalLayout {
+                    width: parent.width;
                     padding: Sizing.space-4;
                     spacing: 8px;
                     alignment: start;
