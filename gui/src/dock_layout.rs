@@ -57,6 +57,9 @@ pub struct LayoutModel {
     pub version: u32,
     pub containers: Vec<ViewContainer>,
     pub views: Vec<View>,
+    pub left_width: i32,
+    pub right_width: i32,
+    pub bottom_height: i32,
 }
 
 impl Default for LayoutModel {
@@ -99,6 +102,9 @@ impl Default for LayoutModel {
                     collapsed: false,
                 },
             ],
+            left_width: 244,
+            right_width: 264,
+            bottom_height: 220,
         }
     }
 }
@@ -292,11 +298,25 @@ impl LayoutModel {
         self.move_view_to_container(view_id, &target_id, target_index)
     }
 
+    /// Updates a splitter dimension, clamped to the UI bounds.
+    pub fn set_panel_size(&mut self, location: DockLocation, size: i32) -> Result<(), String> {
+        match location {
+            DockLocation::Left => self.left_width = size.clamp(190, 360),
+            DockLocation::Right => self.right_width = size.clamp(210, 380),
+            DockLocation::Bottom => self.bottom_height = size.clamp(120, 360),
+        }
+        self.validate()
+    }
+
     /// Checks identity, ownership, and ordering references before a layout is used.
     pub fn validate(&self) -> Result<(), String> {
         if self.version != LAYOUT_VERSION {
             return Err(format!("Unsupported layout version: {}", self.version));
         }
+
+        if !(190..=360).contains(&self.left_width) { return Err("Left dock width out of range".into()); }
+        if !(210..=380).contains(&self.right_width) { return Err("Right dock width out of range".into()); }
+        if !(120..=360).contains(&self.bottom_height) { return Err("Bottom dock height out of range".into()); }
 
         let mut container_ids = HashSet::new();
         for container in &self.containers {
@@ -372,6 +392,11 @@ impl LayoutModel {
                 "visible": view.visible,
                 "collapsed": view.collapsed,
             })).collect::<Vec<_>>(),
+            "panel_sizes": {
+                "left_width": self.left_width,
+                "right_width": self.right_width,
+                "bottom_height": self.bottom_height,
+            },
         });
         serde_json::to_string_pretty(&value).map_err(|error| error.to_string())
     }
@@ -429,7 +454,11 @@ impl LayoutModel {
             })
             .collect::<Result<Vec<_>, String>>()?;
 
-        let layout = Self { version, containers, views };
+        let sizes = value.get("panel_sizes");
+        let left_width = optional_i32(sizes, "left_width", 244)?;
+        let right_width = optional_i32(sizes, "right_width", 264)?;
+        let bottom_height = optional_i32(sizes, "bottom_height", 220)?;
+        let layout = Self { version, containers, views, left_width, right_width, bottom_height };
         layout.validate()?;
         Ok(layout)
     }
@@ -441,6 +470,14 @@ fn required_string(value: &Value, key: &str) -> Result<String, String> {
         .and_then(Value::as_str)
         .map(str::to_owned)
         .ok_or_else(|| format!("Missing or invalid '{key}'"))
+}
+
+fn optional_i32(value: Option<&Value>, key: &str, default: i32) -> Result<i32, String> {
+    match value.and_then(|object| object.get(key)) {
+        None => Ok(default),
+        Some(number) => number.as_i64().and_then(|n| i32::try_from(n).ok())
+            .ok_or_else(|| format!("Missing or invalid '{key}'")),
+    }
 }
 
 fn required_bool(value: &Value, key: &str) -> Result<bool, String> {
@@ -462,6 +499,27 @@ mod tests {
             View { id: "outline".into(), title: "Outline".into(), container_id: "primary-sidebar".into(), visible: true, collapsed: false },
         ]);
         layout
+    }
+
+    #[test]
+    fn splitter_sizes_are_clamped_and_persisted() {
+        let mut layout = LayoutModel::default();
+        layout.set_panel_size(DockLocation::Left, 500).unwrap();
+        layout.set_panel_size(DockLocation::Right, 180).unwrap();
+        layout.set_panel_size(DockLocation::Bottom, 300).unwrap();
+        assert_eq!(layout.left_width, 360);
+        assert_eq!(layout.right_width, 210);
+        assert_eq!(layout.bottom_height, 300);
+        assert_eq!(LayoutModel::from_json(&layout.to_json().unwrap()).unwrap(), layout);
+    }
+
+    #[test]
+    fn legacy_layout_without_panel_sizes_uses_defaults() {
+        let source = LayoutModel::default().to_json().unwrap();
+        let mut value: Value = serde_json::from_str(&source).unwrap();
+        value.as_object_mut().unwrap().remove("panel_sizes");
+        let restored = LayoutModel::from_json(&value.to_string()).unwrap();
+        assert_eq!((restored.left_width, restored.right_width, restored.bottom_height), (244, 264, 220));
     }
 
     #[test]
