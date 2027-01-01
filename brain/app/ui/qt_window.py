@@ -1005,7 +1005,7 @@ class ChatView(QScrollArea):
         return self._bubble(
             name,
             "chatUser",
-            text,
+            _rich_text(text),
             "bubbleUser",
             align_right=True,
             raw_text=text,
@@ -1043,7 +1043,7 @@ class ChatView(QScrollArea):
         return self._bubble(
             "JARVIS  ·  PROBLEM",
             "chatError",
-            str(text).strip(),
+            _rich_text(str(text).strip()),
             "bubbleError",
             align_right=False,
             stamp=stamp,
@@ -1180,6 +1180,14 @@ def _escape(text):
     from html import escape
 
     return escape(str(text), quote=True)
+
+
+def _rich_text(text):
+    """Plain text as escaped rich text, with line breaks kept visible."""
+
+    value = str(text if text is not None else "")
+    value = value.replace("\r\n", "\n").replace("\r", "\n")
+    return _escape(value).replace("\n", "<br>")
 
 
 class _ContextBarWidget(QWidget):
@@ -3467,14 +3475,20 @@ class QtJarvisWindow(QMainWindow):
                 if message.get("role") in ("user", "assistant", "error")
             ]
             count = len(messages)
-            stamp = time.strftime(
-                "%d %b %H:%M",
-                time.localtime(float(row.get("updated", 0) or 0)),
-            )
+            stamp = ""
+            try:
+                updated = float(row.get("updated", 0) or 0)
+                if updated > 0:
+                    stamp = time.strftime(
+                        "%d %b %H:%M", time.localtime(updated)
+                    )
+            except (TypeError, ValueError, OverflowError, OSError):
+                stamp = ""
             title_text = str(row.get("title", "Conversation"))
-            item.setToolTip(
-                f"{title_text}\n{count} message{'s' if count != 1 else ''} · {stamp}"
-            )
+            detail = f"{count} message{'s' if count != 1 else ''}"
+            if stamp:
+                detail += f" · {stamp}"
+            item.setToolTip(f"{title_text}\n{detail}")
             self.history.addItem(item)
 
         self._loading_history = False

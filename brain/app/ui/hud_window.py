@@ -1967,6 +1967,11 @@ class JarvisHud(QWidget):
                 str(raw or ""), self.colors, family, code_family
             )
 
+        def plain_html(raw):
+            value = str(raw if raw is not None else "")
+            value = value.replace("\r\n", "\n").replace("\r", "\n")
+            return _escape(value).replace("\n", "<br>")
+
         def time_text(value):
             try:
                 stamp = float(value)
@@ -1992,7 +1997,7 @@ class JarvisHud(QWidget):
                 if stamp:
                     name = f"{name} · {stamp}"
                 parts.append(
-                    f"<div><b style='color:{self.colors.get('accent', '#fff')}'>{_escape(name)}</b><br>{_escape(text)}</div>"
+                    f"<div><b style='color:{self.colors.get('accent', '#fff')}'>{_escape(name)}</b><br>{plain_html(text)}</div>"
                 )
             elif role == "assistant":
                 if live_text and text == live_text.strip():
@@ -2006,11 +2011,11 @@ class JarvisHud(QWidget):
             elif role == "error":
                 name = f"PROBLEM · {stamp}" if stamp else "PROBLEM"
                 parts.append(
-                    f"<div><b style='color:{self.colors.get('error', '#fff')}'>{_escape(name)}</b><br>{_escape(text)}</div>"
+                    f"<div><b style='color:{self.colors.get('error', '#fff')}'>{_escape(name)}</b><br>{plain_html(text)}</div>"
                 )
         if live_text and str(live_text).strip():
             parts.append(
-                f"<div><b style='color:{self.colors.get('success', '#fff')}'>JARVIS  ·  WRITING</b><br>{_escape(str(live_text))}</div>"
+                f"<div><b style='color:{self.colors.get('success', '#fff')}'>JARVIS  ·  WRITING</b><br>{assistant_html(str(live_text))}</div>"
             )
         html = "<br><br>".join(parts[-30:])
         self.messages_label.setText(html)
@@ -2018,8 +2023,10 @@ class JarvisHud(QWidget):
 
     def _append_local(self, name, text):
         current = self.messages_label.text()
+        value = str(text if text is not None else "")
+        value = value.replace("\r\n", "\n").replace("\r", "\n")
         chunk = (
-            f"<div><b>{_escape(name)}</b><br>{_escape(text)}</div>"
+            f"<div><b>{_escape(name)}</b><br>{_escape(value).replace(chr(10), '<br>')}</div>"
         )
         self.messages_label.setText(
             (current + "<br><br>" + chunk) if current else chunk
