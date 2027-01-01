@@ -285,7 +285,7 @@ export component MainWindow inherits Window {
                     Rectangle { height: 1px; background: Palette.border; }
                     if !root.rail-collapsed && !root.narrow && root.conversations-view-visible && root.conversations-view-location == "left": VerticalLayout {
                         spacing: 8px; vertical-stretch: 1;
-                        HorizontalLayout { cross-axis-alignment: center; Text { text: "CONVERSATIONS"; color: Palette.muted; font-family: Palette.heading-font; font-size: 9px; letter-spacing: 1px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; } IconButton { icon: "edit"; label: "Rename or delete current chat"; clicked => { root.rename-open = !root.rename-open; root.confirm-delete = false; } } IconButton { icon: root.archive-open ? "chevron-left" : "chevron-right"; label: root.archive-open ? "Hide conversations" : "Show conversations"; clicked => { root.archive-open = !root.archive-open; } } }
+                        HorizontalLayout { cross-axis-alignment: center; Text { text: "CONVERSATIONS"; color: Palette.muted; font-family: Palette.heading-font; font-size: 9px; letter-spacing: 1px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; } DockDropTarget { width: 72px; height: 24px; container-id: "left"; view-dropped(id, location) => { root.dock-move-view(id, location); } } IconButton { icon: "edit"; label: "Rename or delete current chat"; clicked => { root.rename-open = !root.rename-open; root.confirm-delete = false; } } IconButton { icon: root.archive-open ? "chevron-left" : "chevron-right"; label: root.archive-open ? "Hide conversations" : "Show conversations"; clicked => { root.archive-open = !root.archive-open; } } }
                         if root.archive-open: archive-search := LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } }
                         if root.archive-open: ScrollView { vertical-stretch: 1; VerticalLayout { spacing: 3px; if root.chat-matches.length == 0: Text { text: "No conversations yet."; color: Palette.muted; font-size: 12px; wrap: word-wrap; } for index in root.chat-matches: ConversationRow { title: root.chat-titles[index]; timestamp: root.chat-timestamps[index]; group-heading: root.chat-headings[index]; active: index == root.chat-index; temporary: index < root.chat-temporary-flags.length ? root.chat-temporary-flags[index] : false; clicked => { root.confirm-delete = false; root.select-chat(index); } } } }
                         if root.archive-open && root.rename-open: Rectangle { height: 1px; background: Palette.border; }
@@ -472,6 +472,8 @@ export component MainWindow inherits Window {
                         if root.page == "Approvals": ApprovalsPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; tool: root.approval-tool; message: root.approval-message; result: root.approval-result; pending: root.approval-token != "" && root.approval-result == ""; approve => { root.resolve-approval(true); root.approval-result = "Approved"; } deny => { root.resolve-approval(false); root.approval-result = "Denied"; } }
                     }
                     if root.conversations-view-visible && root.conversations-view-location == "right" && !root.conversations-view-collapsed: DockConversationsPanel {
+                        dock-location: "right";
+                        move-view(id, location) => { root.dock-move-view(id, location); }
                         width: 280px;
                         vertical-stretch: 1;
                         titles: root.chat-titles;
@@ -524,6 +526,8 @@ export component MainWindow inherits Window {
                         maximum: 360px;
                     }
                     if root.conversations-view-visible && root.conversations-view-location == "bottom": DockConversationsPanel {
+                        dock-location: "bottom";
+                        move-view(id, location) => { root.dock-move-view(id, location); }
                         height: root.conversations-view-collapsed ? 42px : ((root.activity-view-visible && root.activity-view-location == "bottom") ? root.bottom-dock-height / 2 : root.bottom-dock-height);
                         vertical-stretch: 0;
                         titles: root.chat-titles;
