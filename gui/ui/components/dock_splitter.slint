@@ -7,6 +7,7 @@ export component DockSplitter inherits Rectangle {
     in property <length> maximum: 420px;
     in property <bool> vertical: true;
     in property <bool> reverse: false;
+    callback resized(length);
 
     width: 6px;
     height: 6px;
@@ -29,6 +30,7 @@ export component DockSplitter inherits Rectangle {
                 root.value = max(root.minimum, min(root.maximum,
                     self.initial-value + (root.reverse ? -1 : 1) *
                     (root.vertical ? self.mouse-x - self.pressed-x : self.mouse-y - self.pressed-y)));
+                root.resized(root.value);
             }
         }
     }

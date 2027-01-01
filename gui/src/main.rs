@@ -311,6 +311,9 @@ fn refresh_dock_views(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
     ui.set_activity_view_collapsed(
         layout.view("activity").map(|view| view.collapsed).unwrap_or(false),
     );
+    ui.set_dock_left_width(layout.left_width);
+    ui.set_dock_right_width(layout.right_width);
+    ui.set_dock_bottom_height(layout.bottom_height);
 }
 
 fn persist_dock_layout(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
@@ -394,6 +397,25 @@ fn main() -> Result<(), slint::PlatformError> {
                     ui.set_status("Dock layout reset to defaults".into());
                 }
                 Err(error) => ui.set_status(format!("Dock reset failed: {error}").into()),
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    let layout = dock_layout.clone();
+    ui.on_dock_panel_size_changed(move |location, size| {
+        if let Some(ui) = weak.upgrade() {
+            let target = match location.as_str() {
+                "left" => Some(dock_layout::DockLocation::Left),
+                "right" => Some(dock_layout::DockLocation::Right),
+                "bottom" => Some(dock_layout::DockLocation::Bottom),
+                _ => None,
+            };
+            if let Some(target) = target {
+                let mut layout = layout.lock().unwrap_or_else(|p| p.into_inner());
+                match layout.set_panel_size(target, size.round() as i32) {
+                    Ok(()) => persist_dock_layout(&ui, &layout),
+                    Err(error) => ui.set_status(format!("Dock resize failed: {error}").into()),
+                }
             }
         }
     });

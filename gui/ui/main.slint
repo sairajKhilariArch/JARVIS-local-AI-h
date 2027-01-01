@@ -217,6 +217,9 @@ export component MainWindow inherits Window {
     in-out property <bool> rail-collapsed: false;
     in-out property <length> rail-width: 244px;
     in-out property <length> system-panel-width: 264px;
+    in-out property <int> dock-left-width: 244;
+    in-out property <int> dock-right-width: 264;
+    in-out property <int> dock-bottom-height: 220;
     in-out property <bool> tools-open: false;
     in-out property <string> settings-section: "Appearance";
     in-out property <bool> dock-menu-open: false;
@@ -232,10 +235,14 @@ export component MainWindow inherits Window {
     callback dock-set-collapsed(string, bool);
     callback dock-move-view(string, string);
     callback dock-reset-layout();
+    callback dock-panel-size-changed(string, float);
 
     property <string> displayed-state: root.approval-token != "" && root.approval-result == "" ? "Needs approval" : root.connection-state;
     property <bool> narrow: root.width < 960px;
     changed page => { root.chat-menu-open = false; root.export-open = false; }
+    changed dock-left-width => { root.rail-width = root.dock-left-width * 1px; }
+    changed dock-right-width => { root.system-panel-width = root.dock-right-width * 1px; }
+    changed dock-bottom-height => { root.bottom-dock-height = root.dock-bottom-height * 1px; }
 
     FocusScope {
         x: 0px; y: 0px; width: root.width; height: root.height;
@@ -315,6 +322,7 @@ export component MainWindow inherits Window {
                 value <=> root.rail-width;
                 minimum: 190px;
                 maximum: 360px;
+                resized(value) => { root.dock-panel-size-changed("left", value / 1px); }
             }
             if root.narrow && root.page == "Chat" && root.archive-open: Rectangle {
                 width: 220px; background: Palette.rail; border-width: 0px;
@@ -509,6 +517,7 @@ export component MainWindow inherits Window {
                         value <=> root.system-panel-width;
                         minimum: 210px;
                         maximum: 380px;
+                        resized(value) => { root.dock-panel-size-changed("right", value / 1px); }
                     }
                     if root.width >= 1200px: SystemPanel {
                         width: root.system-panel-width;
@@ -528,6 +537,7 @@ export component MainWindow inherits Window {
                         value <=> root.bottom-dock-height;
                         minimum: 120px;
                         maximum: 360px;
+                        resized(value) => { root.dock-panel-size-changed("bottom", value / 1px); }
                     }
                     if root.conversations-view-visible && root.conversations-view-location == "bottom": DockConversationsPanel {
                         dock-location: "bottom";
