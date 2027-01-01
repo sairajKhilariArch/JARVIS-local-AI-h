@@ -104,6 +104,74 @@ impl Default for LayoutModel {
 }
 
 impl LayoutModel {
+    /// Registers a view in an existing container.
+    ///
+    /// Duplicate IDs, blank metadata, and unknown containers are rejected
+    /// before the layout is modified.
+    pub fn register_view(
+        &mut self,
+        id: impl Into<String>,
+        title: impl Into<String>,
+        container_id: &str,
+        visible: bool,
+    ) -> Result<(), String> {
+        let id = id.into();
+        let title = title.into();
+        if id.trim().is_empty() {
+            return Err("View ID cannot be empty".into());
+        }
+        if title.trim().is_empty() {
+            return Err("View title cannot be empty".into());
+        }
+        if self.view(&id).is_some() {
+            return Err(format!("View is already registered: {id}"));
+        }
+        let container_index = self.containers.iter()
+            .position(|container| container.id == container_id)
+            .ok_or_else(|| format!("Unknown container: {container_id}"))?;
+
+        self.containers[container_index].views.push(id.clone());
+        self.views.push(View {
+            id,
+            title,
+            container_id: container_id.to_owned(),
+            visible,
+            collapsed: false,
+        });
+        self.validate()
+    }
+
+    /// Removes a registered view and its container placement atomically.
+    pub fn unregister_view(&mut self, view_id: &str) -> Result<View, String> {
+        let view_index = self.views.iter().position(|view| view.id == view_id)
+            .ok_or_else(|| format!("Unknown view: {view_id}"))?;
+        let container_id = self.views[view_index].container_id.clone();
+        let container_index = self.containers.iter()
+            .position(|container| container.id == container_id)
+            .ok_or_else(|| format!("View '{view_id}' references missing container"))?;
+        let placement_index = self.containers[container_index].views.iter()
+            .position(|id| id == view_id)
+            .ok_or_else(|| format!("View '{view_id}' is not listed by its container"))?;
+
+        let removed_view = self.views.remove(view_index);
+        self.containers[container_index].views.remove(placement_index);
+        if let Err(error) = self.validate() {
+            self.views.insert(view_index, removed_view.clone());
+            self.containers[container_index].views.insert(placement_index, view_id.to_owned());
+            return Err(error);
+        }
+        Ok(removed_view)
+    }
+
+    /// Returns registered views in the display order of their container.
+    pub fn views_in_container(&self, container_id: &str) -> Result<Vec<&View>, String> {
+        let container = self.containers.iter().find(|container| container.id == container_id)
+            .ok_or_else(|| format!("Unknown container: {container_id}"))?;
+        container.views.iter().map(|view_id| {
+            self.view(view_id).ok_or_else(|| format!("Container references missing view: {view_id}"))
+        }).collect()
+    }
+
     /// Returns a registered view by its stable ID.
     pub fn view(&self, view_id: &str) -> Option<&View> {
         self.views.iter().find(|view| view.id == view_id)
@@ -394,6 +462,53 @@ mod tests {
             View { id: "outline".into(), title: "Outline".into(), container_id: "primary-sidebar".into(), visible: true, collapsed: false },
         ]);
         layout
+    }
+
+    #[test]
+    fn registers_a_view_in_the_requested_container() {
+        let mut layout = LayoutModel::default();
+        layout.register_view("files", "Files", "primary-sidebar", true).unwrap();
+        assert_eq!(layout.view("files").unwrap().title, "Files");
+        assert!(layout.view("files").unwrap().visible);
+        assert_eq!(layout.containers[0].views.last().unwrap(), "files");
+        assert!(layout.validate().is_ok());
+    }
+
+    #[test]
+    fn rejects_duplicate_view_registration_without_mutating_layout() {
+        let mut layout = LayoutModel::default();
+        let before = layout.clone();
+        assert!(layout.register_view("conversations", "Duplicate", "primary-sidebar", true).is_err());
+        assert_eq!(layout, before);
+    }
+
+    #[test]
+    fn rejects_invalid_registration_metadata_and_container() {
+        let mut layout = LayoutModel::default();
+        assert!(layout.register_view(" ", "Files", "primary-sidebar", true).is_err());
+        assert!(layout.register_view("files", " ", "primary-sidebar", true).is_err());
+        assert!(layout.register_view("files", "Files", "missing", true).is_err());
+        assert_eq!(layout, LayoutModel::default());
+    }
+
+    #[test]
+    fn unregisters_view_and_removes_its_container_placement() {
+        let mut layout = LayoutModel::default();
+        layout.register_view("files", "Files", "primary-sidebar", true).unwrap();
+        let removed = layout.unregister_view("files").unwrap();
+        assert_eq!(removed.id, "files");
+        assert!(layout.view("files").is_none());
+        assert!(!layout.containers[0].views.iter().any(|id| id == "files"));
+        assert!(layout.validate().is_ok());
+    }
+
+    #[test]
+    fn returns_views_in_container_display_order() {
+        let mut layout = LayoutModel::default();
+        layout.register_view("files", "Files", "primary-sidebar", true).unwrap();
+        let views = layout.views_in_container("primary-sidebar").unwrap();
+        assert_eq!(views.iter().map(|view| view.id.as_str()).collect::<Vec<_>>(),
+            vec!["conversations", "files"]);
     }
 
     #[test]

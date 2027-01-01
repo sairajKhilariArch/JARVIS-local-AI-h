@@ -1,0 +1,104 @@
+import { ScrollView } from "std-widgets.slint";
+import { Palette, HudButton } from "../theme.slint";
+
+export struct DockMenuView {
+    id: string,
+    title: string,
+    location: string,
+    visible: bool,
+    collapsed: bool,
+}
+
+// Reusable management surface. Phase 7 connects these actions to the live
+// LayoutModel and the rendered dock containers.
+export component DockViewMenu inherits Rectangle {
+    in property <[DockMenuView]> views;
+    in property <bool> open: false;
+    callback set-visibility(string, bool);
+    callback set-collapsed(string, bool);
+    callback move-view(string, string);
+    callback close-menu();
+
+    background: Palette.panel;
+    border-color: Palette.border;
+    border-width: 1px;
+    border-radius: 10px;
+    visible: root.open;
+    min-width: 260px;
+    max-width: 340px;
+    preferred-height: 420px;
+    clip: true;
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            height: 30px;
+            Text {
+                text: "MANAGE VIEWS";
+                color: Palette.text;
+                font-family: Palette.heading-font;
+                font-size: 10px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            HudButton { text: "Close"; clicked => { root.close-menu(); } }
+        }
+        Rectangle { height: 1px; background: Palette.border; }
+        if root.views.length == 0: Text {
+            text: "No dockable views registered.";
+            color: Palette.muted;
+            font-size: 12px;
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                spacing: 8px;
+                for view in root.views: Rectangle {
+                    background: Palette.rail;
+                    border-radius: 7px;
+                    VerticalLayout {
+                        padding: 8px;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            Text {
+                                text: view.title;
+                                color: Palette.text;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                            Rectangle { horizontal-stretch: 1px; }
+                            Text {
+                                text: view.visible ? "Visible" : "Hidden";
+                                color: view.visible ? Palette.success : Palette.muted;
+                                font-size: 10px;
+                                vertical-alignment: center;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            HudButton {
+                                text: view.visible ? "Hide" : "Show";
+                                clicked => { root.set-visibility(view.id, !view.visible); }
+                            }
+                            HudButton {
+                                text: view.collapsed ? "Expand" : "Collapse";
+                                enabled: view.visible;
+                                clicked => { root.set-collapsed(view.id, !view.collapsed); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Text { text: "Move to"; color: Palette.muted; font-size: 10px; vertical-alignment: center; }
+                            HudButton { text: "Left"; enabled: view.location != "left"; clicked => { root.move-view(view.id, "left"); } }
+                            HudButton { text: "Right"; enabled: view.location != "right"; clicked => { root.move-view(view.id, "right"); } }
+                            HudButton { text: "Bottom"; enabled: view.location != "bottom"; clicked => { root.move-view(view.id, "bottom"); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
