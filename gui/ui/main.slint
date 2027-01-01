@@ -322,11 +322,15 @@ export component MainWindow inherits Window {
                         state: root.displayed-state; entries: root.activity;
                         connect => { root.connect(); } clear => { root.clear-activity(); }
                     }
+                    if root.conversations-view-visible && root.conversations-view-location == "left" && root.conversations-view-collapsed && root.activity-view-visible && root.activity-view-location == "left" && !root.activity-before-conversations: Rectangle {
+                        height: 38px; background: Palette.control; border-radius: 6px;
+                        Text { text: "CHATS"; color: Palette.muted; font-size: 9px; horizontal-alignment: center; vertical-alignment: center; }
+                    }
                     if root.activity-view-visible && root.activity-view-location == "left" && !root.activity-before-conversations && root.activity-view-collapsed: Rectangle {
                         height: 38px; background: Palette.control; border-radius: 6px;
                         Text { text: "ACTIVITY"; color: Palette.muted; font-size: 9px; horizontal-alignment: center; vertical-alignment: center; }
                     }
-                    if root.conversations-view-visible && root.conversations-view-location == "left" && root.conversations-view-collapsed: Rectangle {
+                    if root.conversations-view-visible && root.conversations-view-location == "left" && root.conversations-view-collapsed && (!root.activity-view-visible || root.activity-view-location != "left" || root.activity-before-conversations): Rectangle {
                         height: 38px; background: Palette.control; border-radius: 6px;
                         Text { text: "CHATS"; color: Palette.muted; font-size: 9px; horizontal-alignment: center; vertical-alignment: center; }
                     }
