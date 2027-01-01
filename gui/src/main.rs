@@ -1,5 +1,6 @@
 mod activity;
 mod bridge;
+mod dock_layout;
 mod history;
 mod markdown;
 mod queue;
