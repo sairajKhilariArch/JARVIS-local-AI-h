@@ -270,22 +270,26 @@ fn voice_rows(
     )
 }
 fn refresh_dock_views(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
-    let views = layout.views.iter().map(|view| {
-        let location = layout.containers.iter()
-            .find(|container| container.id == view.container_id)
-            .map(|container| match container.location {
-                dock_layout::DockLocation::Left => "left",
-                dock_layout::DockLocation::Right => "right",
-                dock_layout::DockLocation::Bottom => "bottom",
+    // Keep the management list in the same order as each container's view IDs.
+    let views = layout.containers.iter().flat_map(|container| {
+        let location = match container.location {
+            dock_layout::DockLocation::Left => "left",
+            dock_layout::DockLocation::Right => "right",
+            dock_layout::DockLocation::Bottom => "bottom",
+        };
+        let count = container.views.len() as i32;
+        container.views.iter().enumerate().filter_map(move |(index, view_id)| {
+            let view = layout.view(view_id)?;
+            Some(DockMenuView {
+                id: view.id.clone().into(),
+                title: view.title.clone().into(),
+                location: location.into(),
+                visible: view.visible,
+                collapsed: view.collapsed,
+                order_index: index as i32,
+                order_count: count,
             })
-            .unwrap_or("left");
-        DockMenuView {
-            id: view.id.clone().into(),
-            title: view.title.clone().into(),
-            location: location.into(),
-            visible: view.visible,
-            collapsed: view.collapsed,
-        }
+        })
     }).collect::<Vec<_>>();
     ui.set_dock_views(ModelRc::new(VecModel::from(views)));
     ui.set_conversations_view_visible(
@@ -383,6 +387,29 @@ fn main() -> Result<(), slint::PlatformError> {
                     }
                     Err(error) => ui.set_status(format!("Dock move failed: {error}").into()),
                 }
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    let layout = dock_layout.clone();
+    ui.on_dock_reorder_view(move |id, target_index| {
+        if let Some(ui) = weak.upgrade() {
+            let mut layout = layout.lock().unwrap_or_else(|p| p.into_inner());
+            let result = layout.view(&id)
+                .map(|view| view.container_id.clone())
+                .ok_or_else(|| format!("Unknown view: {id}"))
+                .and_then(|container_id| {
+                    if target_index < 0 {
+                        return Err("Dock view order cannot be negative".into());
+                    }
+                    layout.reorder_view(&container_id, &id, target_index as usize)
+                });
+            match result {
+                Ok(()) => {
+                    persist_dock_layout(&ui, &layout);
+                    refresh_dock_views(&ui, &layout);
+                }
+                Err(error) => ui.set_status(format!("Dock reorder failed: {error}").into()),
             }
         }
     });
