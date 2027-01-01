@@ -294,6 +294,23 @@ fn refresh_dock_views(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
     ui.set_activity_view_visible(
         layout.view("activity").map(|view| view.visible).unwrap_or(false),
     );
+    let location_for = |view_id: &str| {
+        layout.view(view_id).and_then(|view| {
+            layout.containers.iter().find(|container| container.id == view.container_id)
+        }).map(|container| match container.location {
+            dock_layout::DockLocation::Left => "left",
+            dock_layout::DockLocation::Right => "right",
+            dock_layout::DockLocation::Bottom => "bottom",
+        }).unwrap_or("left");
+    };
+    ui.set_conversations_view_location(location_for("conversations").into());
+    ui.set_activity_view_location(location_for("activity").into());
+    ui.set_conversations_view_collapsed(
+        layout.view("conversations").map(|view| view.collapsed).unwrap_or(false),
+    );
+    ui.set_activity_view_collapsed(
+        layout.view("activity").map(|view| view.collapsed).unwrap_or(false),
+    );
 }
 
 fn persist_dock_layout(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
