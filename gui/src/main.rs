@@ -1,5 +1,6 @@
 mod activity;
 mod bridge;
+mod dock;
 mod history;
 mod markdown;
 mod queue;
@@ -47,7 +48,7 @@ fn message_blocks(source: &str) -> ModelRc<MessageBlock> {
             .collect::<Vec<_>>(),
     ))
 }
-fn context_label(messages: &[history::Message]) -> String {
+fn context_usage(messages: &[history::Message]) -> (String, i32) {
     let chars: usize = messages
         .iter()
         .map(|message| message.content.chars().count())
@@ -55,7 +56,7 @@ fn context_label(messages: &[history::Message]) -> String {
     let tokens = (chars + 3) / 4;
     let limit: usize = 8192;
     let percent = (tokens.min(limit) * 100) / limit;
-    format!("{tokens} / {limit} tokens ({percent}%)")
+    (format!("{tokens} / {limit} tokens ({percent}%)"), percent as i32)
 }
 fn refresh(ui: &MainWindow, w: &Workspace) {
     let chat = &w.chats[w.selected];
@@ -102,7 +103,10 @@ fn refresh(ui: &MainWindow, w: &Workspace) {
         filtered_count as i32
     });
     ui.set_chat_temporary(chat.temporary);
-    ui.set_chat_context_label(context_label(&chat.messages).into());
+    let (context_label, context_percent) = context_usage(&chat.messages);
+    ui.set_chat_context_label(context_label.into());
+    ui.set_chat_context_percent(context_percent);
+    ui.set_chat_message_count(chat.messages.len() as i32);
     ui.set_chat_titles(ModelRc::new(VecModel::from(
         w.chats
             .iter()
@@ -122,6 +126,68 @@ fn refresh(ui: &MainWindow, w: &Workspace) {
     ui.set_chat_index(w.selected as i32);
     ui.set_chat_scroll_token(ui.get_chat_scroll_token() + 1);
     search(ui, w, &ui.get_search_query());
+}
+fn refresh_dock(ui: &MainWindow, layout: &dock::DockLayout) {
+    let make = |view: &dock::DockViewState| DockView {
+        id: view.id.clone().into(),
+        title: view.title.clone().into(),
+        location: view.location.as_str().into(),
+        visible: view.visible,
+        collapsed: view.collapsed,
+        order_index: layout
+            .views
+            .iter()
+            .filter(|other| other.location == view.location && other.order < view.order)
+            .count() as i32,
+        order_count: layout
+            .views
+            .iter()
+            .filter(|other| other.location == view.location)
+            .count() as i32,
+    };
+    let mut all: Vec<&dock::DockViewState> = layout.views.iter().collect();
+    all.sort_by_key(|view| (view.location.rank(), view.order));
+    ui.set_dock_views(ModelRc::new(VecModel::from(
+        all.into_iter().map(make).collect::<Vec<_>>(),
+    )));
+    let container = |location: dock::DockLocation| {
+        let mut views: Vec<&dock::DockViewState> = layout
+            .views
+            .iter()
+            .filter(|view| view.location == location && view.visible)
+            .collect();
+        views.sort_by_key(|view| view.order);
+        ModelRc::new(VecModel::from(
+            views.into_iter().map(make).collect::<Vec<_>>(),
+        ))
+    };
+    ui.set_dock_left_views(container(dock::DockLocation::Left));
+    ui.set_dock_right_views(container(dock::DockLocation::Right));
+    ui.set_dock_bottom_views(container(dock::DockLocation::Bottom));
+    ui.set_dock_conversations_visible(
+        layout
+            .views
+            .iter()
+            .any(|view| view.id == "conversations" && view.visible),
+    );
+    let bottom: Vec<&dock::DockViewState> = layout
+        .views
+        .iter()
+        .filter(|view| view.location == dock::DockLocation::Bottom && view.visible)
+        .collect();
+    let expanded = bottom.iter().filter(|view| !view.collapsed).count() as i32;
+    let height = if bottom.is_empty() {
+        0
+    } else {
+        bottom.len() as i32 * 34 + expanded * 240 + 18
+    };
+    ui.set_dock_bottom_height(height);
+}
+fn persist_dock(ui: &MainWindow, layout: &dock::DockLayout) {
+    if let Err(error) = dock::save(layout) {
+        ui.set_status(format!("Dock layout save failed: {error}").into());
+    }
+    refresh_dock(ui, layout);
 }
 fn search(ui: &MainWindow, w: &Workspace, q: &str) {
     let matches = w.search(q);
@@ -320,6 +386,13 @@ fn main() -> Result<(), slint::PlatformError> {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         refresh(&ui, &w);
         ui.set_prompt(w.draft().into());
+    }
+    let dock_layout = Arc::new(Mutex::new(dock::load()));
+    {
+        let layout = dock_layout
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        refresh_dock(&ui, &layout);
     }
     let draft_timer = std::rc::Rc::new(slint::Timer::default());
     let weak = ui.as_weak();
@@ -920,6 +993,80 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         }
     });
+    let weak = ui.as_weak();
+    let layout_state = dock_layout.clone();
+    ui.on_dock_set_visibility(move |id, visible| {
+        if let Some(ui) = weak.upgrade() {
+            let mut layout = layout_state.lock().unwrap_or_else(|p| p.into_inner());
+            if layout.set_visible(&id, visible) {
+                persist_dock(&ui, &layout);
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    let layout_state = dock_layout.clone();
+    ui.on_dock_set_collapsed(move |id, collapsed| {
+        if let Some(ui) = weak.upgrade() {
+            let mut layout = layout_state.lock().unwrap_or_else(|p| p.into_inner());
+            if layout.set_collapsed(&id, collapsed) {
+                persist_dock(&ui, &layout);
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    let layout_state = dock_layout.clone();
+    ui.on_dock_move_view(move |id, location| {
+        if let Some(ui) = weak.upgrade() {
+            let target = match location.as_str() {
+                "left" => Some(dock::DockLocation::Left),
+                "right" => Some(dock::DockLocation::Right),
+                "bottom" => Some(dock::DockLocation::Bottom),
+                _ => None,
+            };
+            if let Some(target) = target {
+                let mut layout = layout_state.lock().unwrap_or_else(|p| p.into_inner());
+                if layout.move_to_location(&id, target) {
+                    persist_dock(&ui, &layout);
+                }
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    let layout_state = dock_layout.clone();
+    ui.on_dock_reorder_view(move |id, target_index| {
+        if let Some(ui) = weak.upgrade() {
+            if target_index < 0 {
+                return;
+            }
+            let mut layout = layout_state.lock().unwrap_or_else(|p| p.into_inner());
+            if layout.reorder_view(&id, target_index as usize) {
+                persist_dock(&ui, &layout);
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    let layout_state = dock_layout.clone();
+    ui.on_dock_drop_view(move |drag_id, target_id| {
+        if let Some(ui) = weak.upgrade() {
+            let mut layout = layout_state.lock().unwrap_or_else(|p| p.into_inner());
+            if layout.drop_before(&drag_id, &target_id) {
+                persist_dock(&ui, &layout);
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    let layout_state = dock_layout.clone();
+    ui.on_dock_reset_layout(move || {
+        if let Some(ui) = weak.upgrade() {
+            let mut layout = layout_state.lock().unwrap_or_else(|p| p.into_inner());
+            *layout = dock::DockLayout::default();
+            let _ = dock::reset();
+            persist_dock(&ui, &layout);
+        }
+    });
+    let dock_transfer = ui.global::<DockTransferApi>();
+    dock_transfer.on_make_transfer(|view_id| slint::DataTransfer::from(view_id));
+    dock_transfer.on_read_transfer(|transfer| transfer.plain_text().unwrap_or_default());
     let weak = ui.as_weak();
     let w = workspace.clone();
     let turn = Arc::new(Mutex::new(turn::Turn::default()));

@@ -1,0 +1,111 @@
+import { LineEdit, ScrollView } from "std-widgets.slint";
+import { Palette, HudButton } from "../theme.slint";
+import { ConversationRow } from "conversation_row.slint";
+import { IconButton } from "icon_button.slint";
+
+export component ConversationsView inherits Rectangle {
+    in property <[string]> titles;
+    in property <[string]> timestamps;
+    in property <[string]> headings;
+    in property <[int]> matches;
+    in property <int> active-index: -1;
+    in property <[bool]> temporary-flags;
+    in-out property <string> search-query: "";
+    in-out property <bool> rename-open: false;
+    in-out property <string> title-draft: "";
+    in-out property <bool> confirm-delete: false;
+    callback search-chats(string);
+    callback select-chat(int);
+    callback rename-chat(string);
+    callback delete-chat();
+    background: transparent;
+
+    VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        padding: 8px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            cross-axis-alignment: center;
+            Text {
+                text: "CHATS";
+                color: Palette.muted;
+                font-family: Palette.heading-font;
+                font-size: 9px;
+                letter-spacing: 1px;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            IconButton {
+                icon: "edit";
+                label: "Rename or delete current chat";
+                clicked => { root.rename-open = !root.rename-open; root.confirm-delete = false; }
+            }
+        }
+
+        LineEdit {
+            text <=> root.search-query;
+            placeholder-text: "Search chats";
+            accessible-label: "Search chats";
+            edited(value) => { root.search-chats(value); }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                spacing: 3px;
+                if root.matches.length == 0: Text {
+                    text: "No conversations yet.";
+                    color: Palette.muted;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+                for index in root.matches: ConversationRow {
+                    title: root.titles[index];
+                    timestamp: root.timestamps[index];
+                    group-heading: root.headings[index];
+                    active: index == root.active-index;
+                    temporary: index < root.temporary-flags.length ? root.temporary-flags[index] : false;
+                    clicked => { root.confirm-delete = false; root.select-chat(index); }
+                }
+            }
+        }
+
+        if root.rename-open: Rectangle { height: 1px; background: Palette.border; }
+        if root.rename-open: HorizontalLayout {
+            spacing: 6px;
+            LineEdit {
+                horizontal-stretch: 1;
+                text <=> root.title-draft;
+                placeholder-text: "Rename chat";
+                accessible-label: "Chat title";
+            }
+            HudButton {
+                text: "Rename";
+                width: 66px;
+                enabled: root.title-draft != "";
+                clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; root.rename-open = false; }
+            }
+        }
+        if root.rename-open: HorizontalLayout {
+            spacing: 6px;
+            HudButton {
+                text: root.confirm-delete ? "Confirm" : "Delete";
+                enabled: root.matches.length > 0;
+                clicked => {
+                    if root.confirm-delete {
+                        root.delete-chat();
+                        root.confirm-delete = false;
+                        root.rename-open = false;
+                    } else {
+                        root.confirm-delete = true;
+                    }
+                }
+            }
+            if root.confirm-delete: HudButton { text: "Cancel"; clicked => { root.confirm-delete = false; } }
+        }
+    }
+}

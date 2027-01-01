@@ -1,0 +1,256 @@
+import { Palette, Sizing } from "../theme.slint";
+import { DockTransferApi } from "dock_transfer.slint";
+import { ConversationsView } from "conversations_view.slint";
+import { ContextView } from "context_view.slint";
+import { SystemPanel } from "system_panel.slint";
+import { ActivityPage } from "../pages/activity.slint";
+
+export component DockViewHost inherits Rectangle {
+    in property <string> view-id;
+    in property <string> title;
+    in property <string> location;
+    in property <bool> collapsed: false;
+
+    // Conversations view
+    in property <[string]> chat-titles;
+    in property <[string]> chat-timestamps;
+    in property <[string]> chat-headings;
+    in property <[int]> chat-matches;
+    in property <int> chat-index: -1;
+    in property <[bool]> chat-temporary-flags;
+    in-out property <string> search-query: "";
+    in-out property <bool> rename-open: false;
+    in-out property <string> title-draft: "";
+    in-out property <bool> confirm-delete: false;
+
+    // System view
+    in property <string> status-state: "Offline";
+    in property <string> system-voice: "Idle";
+    in property <string> lmstudio-status: "";
+    in property <string> ollama-status: "";
+    in property <int> microphones: 0;
+    in property <string> microphone-name: "";
+    in property <bool> needs-approval: false;
+    in property <string> computer: "Unavailable";
+
+    // Context view
+    in property <string> model-active: "";
+    in property <string> model-provider: "";
+    in property <string> context-label: "";
+    in property <int> context-percent: 0;
+    in property <string> memory-state: "Off";
+    in property <string> chat-title: "";
+    in property <int> chat-message-count: 0;
+
+    // Activity view
+    in property <[string]> activity-entries;
+
+    callback toggle-collapse();
+    callback open-menu();
+    callback drop-before(string);
+    callback search-chats(string);
+    callback select-chat(int);
+    callback rename-chat(string);
+    callback delete-chat();
+    callback connect();
+    callback clear-activity();
+
+    vertical-stretch: root.collapsed ? 0 : 1;
+    background: transparent;
+
+    VerticalLayout {
+        spacing: 0px;
+
+        Rectangle {
+            height: 34px;
+            background: Palette.rail;
+
+            HorizontalLayout {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                padding-left: 4px;
+                padding-right: 6px;
+                spacing: 4px;
+                cross-axis-alignment: center;
+
+                Rectangle {
+                    width: 24px;
+                    height: 26px;
+                    border-radius: 6px;
+                    background: collapse-touch.has-hover ? Palette.hover : transparent;
+                    Text {
+                        text: root.collapsed ? "+" : "-";
+                        color: Palette.muted;
+                        font-family: Palette.body-font;
+                        font-size: 15px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        width: 100%;
+                        height: 100%;
+                    }
+                    collapse-touch := TouchArea {
+                        clicked => { root.toggle-collapse(); }
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 28px;
+                    background: transparent;
+                    Text {
+                        x: 2px;
+                        y: 0px;
+                        width: parent.width - 4px;
+                        height: parent.height;
+                        text: root.title;
+                        color: root.collapsed ? Palette.muted : Palette.accent;
+                        font-family: Palette.heading-font;
+                        font-size: 10px;
+                        letter-spacing: 1px;
+                        vertical-alignment: center;
+                        horizontal-alignment: left;
+                        overflow: elide;
+                    }
+                    title-touch := TouchArea {
+                        clicked => { root.toggle-collapse(); }
+                        pointer-event(event) => {
+                            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) {
+                                root.open-menu();
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 24px;
+                    height: 28px;
+                    background: drag.dragging ? Palette.active : transparent;
+                    border-radius: 6px;
+                    Text {
+                        text: "⠿";
+                        color: drag.dragging ? Palette.accent : Palette.muted;
+                        font-family: Palette.body-font;
+                        font-size: 14px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        width: 100%;
+                        height: 100%;
+                    }
+                    drag := DragArea {
+                        data: DockTransferApi.make-transfer(root.view-id);
+                        allow-move: true;
+                        drag-finished(action) => { }
+                    }
+                }
+            }
+
+            drop := DropArea {
+                can-drop(event) => {
+                    if DockTransferApi.read-transfer(event.data) != "" && DockTransferApi.read-transfer(event.data) != root.view-id {
+                        return DragAction.move;
+                    }
+                    return DragAction.none;
+                }
+                dropped(event) => {
+                    root.drop-before(DockTransferApi.read-transfer(event.data));
+                    return event.proposed-action;
+                }
+            }
+
+            Rectangle {
+                y: 0px;
+                width: parent.width;
+                height: 2px;
+                background: Palette.accent;
+                visible: drop.has-drag;
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                width: parent.width;
+                height: 1px;
+                background: Palette.border;
+            }
+        }
+
+        if !root.collapsed && root.view-id == "conversations": Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
+            ConversationsView {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                titles: root.chat-titles;
+                timestamps: root.chat-timestamps;
+                headings: root.chat-headings;
+                matches: root.chat-matches;
+                active-index: root.chat-index;
+                temporary-flags: root.chat-temporary-flags;
+                search-query <=> root.search-query;
+                rename-open <=> root.rename-open;
+                title-draft <=> root.title-draft;
+                confirm-delete <=> root.confirm-delete;
+                search-chats(value) => { root.search-chats(value); }
+                select-chat(index) => { root.select-chat(index); }
+                rename-chat(title) => { root.rename-chat(title); }
+                delete-chat => { root.delete-chat(); }
+            }
+        }
+
+        if !root.collapsed && root.view-id == "system": Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
+            SystemPanel {
+                x: 10px;
+                y: 6px;
+                width: parent.width - 20px;
+                height: parent.height - 12px;
+                show-title: false;
+                state: root.status-state;
+                voice: root.system-voice;
+                lmstudio-status: root.lmstudio-status;
+                ollama-status: root.ollama-status;
+                microphones: root.microphones;
+                microphone-name: root.microphone-name;
+                needs-approval: root.needs-approval;
+                computer: root.computer;
+            }
+        }
+
+        if !root.collapsed && root.view-id == "context": Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
+            ContextView {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                model: root.model-active;
+                provider: root.model-provider;
+                chat-title: root.chat-title;
+                message-count: root.chat-message-count;
+                context-label: root.context-label;
+                context-percent: root.context-percent;
+                memory-state: root.memory-state;
+            }
+        }
+
+        if !root.collapsed && root.view-id == "activity": Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
+            ActivityPage {
+                x: 10px;
+                y: 8px;
+                width: parent.width - 20px;
+                height: parent.height - 16px;
+                state: root.status-state;
+                entries: root.activity-entries;
+                connect => { root.connect(); }
+                clear => { root.clear-activity(); }
+            }
+        }
+    }
+}

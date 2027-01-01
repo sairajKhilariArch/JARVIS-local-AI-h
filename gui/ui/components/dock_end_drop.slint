@@ -1,0 +1,35 @@
+import { Palette } from "../theme.slint";
+import { DockTransferApi } from "dock_transfer.slint";
+
+/// Drop strip at the end of a dock container. Drop a view here to append it.
+export component DockEndDrop inherits Rectangle {
+    in property <string> location;
+    callback view-dropped(string);
+    height: 18px;
+    background: drop.has-drag ? Palette.active : transparent;
+    border-width: drop.has-drag ? 1px : 0px;
+    border-color: Palette.accent;
+    border-radius: 4px;
+
+    if drop.has-drag: Text {
+        text: "Drop here";
+        color: Palette.accent;
+        font-family: Palette.heading-font;
+        font-size: 9px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    drop := DropArea {
+        can-drop(event) => {
+            if DockTransferApi.read-transfer(event.data) != "" {
+                return DragAction.move;
+            }
+            return DragAction.none;
+        }
+        dropped(event) => {
+            root.view-dropped(DockTransferApi.read-transfer(event.data));
+            return event.proposed-action;
+        }
+    }
+}

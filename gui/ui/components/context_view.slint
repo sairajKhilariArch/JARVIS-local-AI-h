@@ -1,0 +1,99 @@
+import { ScrollView } from "std-widgets.slint";
+import { Palette } from "../theme.slint";
+
+component ContextReadout inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    height: 40px;
+    background: transparent;
+    HorizontalLayout {
+        cross-axis-alignment: center;
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 8px;
+        Text {
+            text: root.label;
+            color: Palette.muted;
+            font-family: Palette.heading-font;
+            font-size: 10px;
+            letter-spacing: 1.2px;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.value;
+            color: Palette.text;
+            font-family: Palette.body-font;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+    }
+}
+
+export component ContextView inherits Rectangle {
+    in property <string> model;
+    in property <string> provider;
+    in property <string> chat-title;
+    in property <int> message-count: 0;
+    in property <string> context-label;
+    in property <int> context-percent: 0;
+    in property <string> memory-state: "Off";
+    background: transparent;
+
+    property <float> ratio: min(1.0, max(0.0, root.context-percent / 100.0));
+    property <color> bar-color: root.context-percent >= 90 ? Palette.error : root.context-percent >= 70 ? Palette.warning : Palette.accent;
+
+    ScrollView {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        content-width: content.width;
+        horizontal-scrollbar-policy: always-off;
+        content := VerticalLayout {
+            width: parent.width > 0px ? parent.width : 240px;
+            alignment: start;
+            padding-left: 10px;
+            padding-right: 10px;
+            padding-top: 8px;
+            padding-bottom: 12px;
+            spacing: 4px;
+
+            Text {
+                text: "Context usage";
+                color: Palette.text;
+                font-family: Palette.body-font;
+                font-size: 13px;
+                font-weight: 600;
+            }
+            Text {
+                text: root.context-label;
+                color: Palette.muted;
+                font-family: Palette.body-font;
+                font-size: 12px;
+            }
+            Rectangle {
+                height: 8px;
+                border-radius: 4px;
+                background: Palette.control;
+                border-width: 1px;
+                border-color: Palette.border;
+                Rectangle {
+                    width: parent.width * root.ratio;
+                    height: parent.height - 2px;
+                    y: 1px;
+                    x: 1px;
+                    border-radius: 3px;
+                    background: root.bar-color;
+                }
+            }
+            ContextReadout { label: "MODEL"; value: root.model == "" ? "None" : root.model; }
+            if root.provider != "": ContextReadout { label: "PROVIDER"; value: root.provider; }
+            ContextReadout { label: "CHAT"; value: root.chat-title == "" ? "No chat" : root.chat-title; }
+            ContextReadout { label: "MESSAGES"; value: root.message-count + ""; }
+            ContextReadout { label: "MEMORY CONTEXT"; value: root.memory-state; }
+        }
+    }
+}

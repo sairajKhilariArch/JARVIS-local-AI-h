@@ -28,6 +28,12 @@ import { Composer } from "components/composer.slint";
 import { ChatWelcome } from "pages/chat.slint";
 import { ErrorCard } from "components/error_card.slint";
 import { ChatMenuItem } from "components/chat_menu_item.slint";
+import { DockViewHost } from "components/dock_view_host.slint";
+import { DockViewMenu, DockView } from "components/dock_view_menu.slint";
+import { DockEndDrop } from "components/dock_end_drop.slint";
+import { DockTransferApi } from "components/dock_transfer.slint";
+
+export { DockTransferApi }
 
 export struct ChatMessage { role: string, content: string, display: string, blocks: [MessageBlock] }
 
@@ -80,6 +86,8 @@ export component MainWindow inherits Window {
     callback copy-conversation();
     in property <[MinimapItem]> minimap-items;
     in property <string> chat-context-label: "0 / 8192 tokens (0%)";
+    in property <int> chat-context-percent: 0;
+    in property <int> chat-message-count: 0;
     in-out property <int> chat-scroll-token: 0;
     in-out property <int> chat-follow-token: 0;
     in-out property <bool> chat-stick-bottom: true;
@@ -208,18 +216,35 @@ export component MainWindow inherits Window {
     callback delete-chat();
     callback rename-chat(string);
     in-out property <bool> rail-collapsed: false;
+    in property <[DockView]> dock-views;
+    in property <[DockView]> dock-left-views;
+    in property <[DockView]> dock-right-views;
+    in property <[DockView]> dock-bottom-views;
+    in property <bool> dock-conversations-visible: true;
+    in property <int> dock-bottom-height: 34;
+    in-out property <bool> dock-menu-open: false;
+    callback dock-set-visibility(string,bool);
+    callback dock-set-collapsed(string,bool);
+    callback dock-move-view(string,string);
+    callback dock-reorder-view(string,int);
+    callback dock-drop-view(string,string);
+    callback dock-reset-layout();
     in-out property <bool> tools-open: false;
     in-out property <string> settings-section: "Appearance";
 
     property <string> displayed-state: root.approval-token != "" && root.approval-result == "" ? "Needs approval" : root.connection-state;
     property <bool> narrow: root.width < 960px;
+    property <string> system-voice: root.connection-state != "Connected" && root.connection-state != "Working" && root.connection-state != "Needs approval" ? "Off" : root.voice-state == "listening" ? "Listening" : root.voice-state == "speaking" ? "Speaking" : "Idle";
+    property <string> system-computer: root.connection-state == "Offline" || root.connection-state == "Connecting" || root.connection-state == "Error" ? "Unavailable" : root.approval-token != "" && root.approval-result == "" ? "Needs approval" : "Available";
+    property <string> context-memory-state: root.memory-context && root.memory-context-active ? "On" : root.memory-context ? "Paused" : "Off";
+    property <string> current-chat-title: root.chat-index >= 0 && root.chat-index < root.chat-titles.length ? root.chat-titles[root.chat-index] : "";
     changed page => { root.chat-menu-open = false; root.export-open = false; }
 
     FocusScope {
         x: 0px; y: 0px; width: root.width; height: root.height;
         KeyBinding { keys: @keys(Control + N); activated => { root.new-chat(); } }
-        KeyBinding { keys: @keys(Control + K); activated => { root.page = "Chat"; root.archive-open = true; } }
-        KeyBinding { keys: @keys(Escape); activated => { root.archive-open = false; root.tools-open = false; root.chat-menu-open = false; root.export-open = false; } }
+        KeyBinding { keys: @keys(Control + K); activated => { root.page = "Chat"; root.dock-set-visibility("conversations", true); } }
+        KeyBinding { keys: @keys(Escape); activated => { root.archive-open = false; root.tools-open = false; root.chat-menu-open = false; root.export-open = false; root.dock-menu-open = false; } }
         VerticalLayout {
         x: 0px; y: 0px; width: root.width; height: root.height;
         spacing: 0px;
@@ -233,8 +258,11 @@ export component MainWindow inherits Window {
                 if !root.narrow: Rectangle { width: 1px; height: 24px; background: Palette.border; }
                 if !root.narrow: Text { text: root.page + (root.chat-temporary && root.page == "Chat" ? " · Temporary" : ""); horizontal-stretch: 0; color: Palette.muted; font-family: Palette.heading-font; font-size: 12px; letter-spacing: 1.2px; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1; }
-                StatusPill { state: root.displayed-state; phase: root.reactor-phase; clicked => { if root.connection-state == "Offline" || root.connection-state == "Error" { root.connect(); } } }
-                if root.narrow && root.page == "Chat": IconButton { icon: "sidebar"; label: root.archive-open ? "Hide conversations" : "Show conversations"; clicked => { root.archive-open = !root.archive-open; } }
+                StatusPill { state: root.displayed-state;
+                    width: 142px; background: #112330;
+                    phase: root.reactor-phase; clicked => { if root.connection-state == "Offline" || root.connection-state == "Error" { root.connect(); } } }
+                if root.narrow && root.page == "Chat": IconButton { icon: "sidebar"; label: root.dock-conversations-visible ? "Hide conversations" : "Show conversations"; clicked => { root.dock-set-visibility("conversations", !root.dock-conversations-visible); } }
+                IconButton { icon: "layout"; label: root.dock-menu-open ? "Close views menu" : "Manage views"; clicked => { root.dock-menu-open = !root.dock-menu-open; } }
                 IconButton { icon: "hud"; label: "Open HUD"; clicked => { root.open-hud(); } }
                 IconButton { icon: "settings"; label: "Settings"; clicked => { root.page = "Settings"; root.settings-section = "Appearance"; } }
             }
@@ -243,44 +271,81 @@ export component MainWindow inherits Window {
         HorizontalLayout {
             spacing: 0px; height: root.height - 84px;
             Rectangle {
-                width: root.rail-collapsed || root.narrow ? 64px : 244px;
-                background: Palette.rail; border-width: 0px;
+                width: 64px; background: Palette.rail; border-width: 0px;
                 Rectangle { x: parent.width - 1px; y: 0px; width: 1px; height: parent.height; background: Palette.border; }
-                VerticalLayout { padding: 12px; padding-left: 10px; padding-right: 10px; spacing: 8px;
-                    HorizontalLayout { height: 38px; spacing: 4px; IconButton { icon: root.rail-collapsed || root.narrow ? "chevron-right" : "chevron-left"; label: root.rail-collapsed || root.narrow ? "Expand navigation" : "Collapse navigation"; clicked => { root.rail-collapsed = !root.rail-collapsed; } } if !root.rail-collapsed && !root.narrow: HudButton { text: "+  New chat"; tooltip: "Start a new chat (Ctrl+N)"; clicked => { root.new-chat(); } } if !root.rail-collapsed && !root.narrow: IconButton { icon: "incognito"; label: "New temporary chat (not saved)"; clicked => { root.new-temporary-chat(); } } }
-                    if (root.rail-collapsed || root.narrow): IconButton { icon: "plus"; label: "New chat"; clicked => { root.new-chat(); } }
-                    if (root.rail-collapsed || root.narrow): IconButton { icon: "incognito"; label: "New temporary chat (not saved)"; clicked => { root.new-temporary-chat(); } }
-                    NavItem { icon: "chat"; label: "Chat"; active: root.page == "Chat"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Chat"; } }
-                    NavItem { icon: "code"; label: "Code"; active: root.page == "Code"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Code"; } }
-                    NavItem { icon: "agents"; label: "Agents"; active: root.page == "Agents"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Agents"; if root.ready { root.refresh-agents(); } } }
-                    NavItem { icon: "tasks"; label: "Tasks"; active: root.page == "Tasks"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Tasks"; if root.ready { root.refresh-tasks(); } } }
-                    NavItem { icon: "tools"; label: "Tools"; active: root.page == "Tools"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Tools"; if root.ready { root.refresh-tools(); } } }
-                    NavItem { icon: "memory"; label: "Memory"; active: root.page == "Memory"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Memory"; if root.ready { root.refresh-memory(); } } }
-                    NavItem { icon: "activity"; label: "Activity"; active: root.page == "Activity"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Activity"; } }
-                    NavItem { icon: "approvals"; label: "Approvals"; active: root.page == "Approvals"; collapsed: root.rail-collapsed || root.narrow; badge: root.approval-token != "" && root.approval-result == "" ? 1 : 0; clicked => { root.page = "Approvals"; } }
-                    NavItem { icon: "saarthi"; label: "Saarthi"; active: root.page == "Saarthi"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Saarthi"; if root.ready { root.refresh-saarthi(); } } }
+                VerticalLayout { padding: 10px; spacing: 6px;
+                    IconButton { icon: "plus"; label: "New chat"; clicked => { root.new-chat(); } }
+                    IconButton { icon: "incognito"; label: "New temporary chat (not saved)"; clicked => { root.new-temporary-chat(); } }
                     Rectangle { height: 1px; background: Palette.border; }
-                    if !root.rail-collapsed && !root.narrow: VerticalLayout {
-                        spacing: 8px; vertical-stretch: 1;
-                        HorizontalLayout { cross-axis-alignment: center; Text { text: "CONVERSATIONS"; color: Palette.muted; font-family: Palette.heading-font; font-size: 9px; letter-spacing: 1px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; } IconButton { icon: "edit"; label: "Rename or delete current chat"; clicked => { root.rename-open = !root.rename-open; root.confirm-delete = false; } } IconButton { icon: root.archive-open ? "chevron-left" : "chevron-right"; label: root.archive-open ? "Hide conversations" : "Show conversations"; clicked => { root.archive-open = !root.archive-open; } } }
-                        if root.archive-open: archive-search := LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } }
-                        if root.archive-open: ScrollView { vertical-stretch: 1; VerticalLayout { spacing: 3px; if root.chat-matches.length == 0: Text { text: "No conversations yet."; color: Palette.muted; font-size: 12px; wrap: word-wrap; } for index in root.chat-matches: ConversationRow { title: root.chat-titles[index]; timestamp: root.chat-timestamps[index]; group-heading: root.chat-headings[index]; active: index == root.chat-index; temporary: index < root.chat-temporary-flags.length ? root.chat-temporary-flags[index] : false; clicked => { root.confirm-delete = false; root.select-chat(index); } } } }
-                        if root.archive-open && root.rename-open: Rectangle { height: 1px; background: Palette.border; }
-                        if root.archive-open && root.rename-open: HorizontalLayout { spacing: 6px; LineEdit { horizontal-stretch: 1; text <=> root.title-draft; placeholder-text: "Rename chat"; accessible-label: "Chat title"; } HudButton { text: "Rename"; width: 66px; enabled: root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; root.rename-open = false; } } }
-                        if root.archive-open && root.rename-open: HorizontalLayout { spacing: 6px; HudButton { text: root.confirm-delete ? "Confirm" : "Delete"; enabled: root.chat-matches.length > 0; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; root.rename-open = false; } else { root.confirm-delete = true; } } } if root.confirm-delete: HudButton { text: "Cancel"; clicked => { root.confirm-delete = false; } } }
-                    }
-                    NavItem { icon: "settings"; label: "Settings"; active: root.page == "Settings"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Settings"; root.settings-section = "Appearance"; } }
+                    NavItem { icon: "chat"; label: "Chat"; active: root.page == "Chat"; collapsed: true; clicked => { root.page = "Chat"; } }
+                    NavItem { icon: "code"; label: "Code"; active: root.page == "Code"; collapsed: true; clicked => { root.page = "Code"; } }
+                    NavItem { icon: "agents"; label: "Agents"; active: root.page == "Agents"; collapsed: true; clicked => { root.page = "Agents"; if root.ready { root.refresh-agents(); } } }
+                    NavItem { icon: "tasks"; label: "Tasks"; active: root.page == "Tasks"; collapsed: true; clicked => { root.page = "Tasks"; if root.ready { root.refresh-tasks(); } } }
+                    NavItem { icon: "tools"; label: "Tools"; active: root.page == "Tools"; collapsed: true; clicked => { root.page = "Tools"; if root.ready { root.refresh-tools(); } } }
+                    NavItem { icon: "memory"; label: "Memory"; active: root.page == "Memory"; collapsed: true; clicked => { root.page = "Memory"; if root.ready { root.refresh-memory(); } } }
+                    NavItem { icon: "activity"; label: "Activity"; active: root.page == "Activity"; collapsed: true; clicked => { root.page = "Activity"; } }
+                    NavItem { icon: "approvals"; label: "Approvals"; active: root.page == "Approvals"; collapsed: true; badge: root.approval-token != "" && root.approval-result == "" ? 1 : 0; clicked => { root.page = "Approvals"; } }
+                    NavItem { icon: "saarthi"; label: "Saarthi"; active: root.page == "Saarthi"; collapsed: true; clicked => { root.page = "Saarthi"; if root.ready { root.refresh-saarthi(); } } }
+                    Rectangle { vertical-stretch: 1; }
+                    NavItem { icon: "settings"; label: "Settings"; active: root.page == "Settings"; collapsed: true; clicked => { root.page = "Settings"; root.settings-section = "Appearance"; } }
                 }
             }
-            if root.narrow && root.page == "Chat" && root.archive-open: Rectangle {
-                width: 220px; background: Palette.rail; border-width: 0px;
+            if root.dock-left-views.length > 0: Rectangle {
+                width: 260px; vertical-stretch: 1; background: Palette.rail; border-width: 0px;
                 Rectangle { x: parent.width - 1px; y: 0px; width: 1px; height: parent.height; background: Palette.border; }
-                VerticalLayout { padding: Sizing.space-3; spacing: Sizing.space-2; Text { text: "CONVERSATIONS"; color: Palette.accent; font-family: Palette.heading-font; font-size: 9px; } drawer-search := LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } } ScrollView { vertical-stretch: 1; VerticalLayout { spacing: Sizing.space-1; if root.chat-matches.length == 0: Text { text: "No conversations yet."; color: Palette.muted; font-size: 12px; wrap: word-wrap; } for index in root.chat-matches: ConversationRow { title: root.chat-titles[index]; timestamp: root.chat-timestamps[index]; group-heading: root.chat-headings[index]; active: index == root.chat-index; temporary: index < root.chat-temporary-flags.length ? root.chat-temporary-flags[index] : false; clicked => { root.select-chat(index); root.archive-open = false; } } } } }
+                VerticalLayout {
+                    spacing: 0px;
+                    for view in root.dock-left-views: DockViewHost {
+                        view-id: view.id;
+                        title: view.title;
+                        location: view.location;
+                        collapsed: view.collapsed;
+                        chat-titles: root.chat-titles;
+                        chat-timestamps: root.chat-timestamps;
+                        chat-headings: root.chat-headings;
+                        chat-matches: root.chat-matches;
+                        chat-index: root.chat-index;
+                        chat-temporary-flags: root.chat-temporary-flags;
+                        search-query <=> root.search-query;
+                        rename-open <=> root.rename-open;
+                        title-draft <=> root.title-draft;
+                        confirm-delete <=> root.confirm-delete;
+                        status-state: root.displayed-state;
+                        system-voice: root.system-voice;
+                        lmstudio-status: root.lmstudio-models;
+                        ollama-status: root.ollama-models;
+                        microphones: root.audio-device-count;
+                        microphone-name: root.audio-input-row < root.audio-input-names.length ? root.audio-input-names[root.audio-input-row] : "";
+                        needs-approval: root.approval-token != "" && root.approval-result == "";
+                        computer: root.system-computer;
+                        model-active: root.model-active;
+                        model-provider: root.model-provider;
+                        context-label: root.chat-context-label;
+                        context-percent: root.chat-context-percent;
+                        memory-state: root.context-memory-state;
+                        chat-title: root.current-chat-title;
+                        chat-message-count: root.chat-message-count;
+                        activity-entries: root.activity;
+                        toggle-collapse => { root.dock-set-collapsed(view.id, !view.collapsed); }
+                        open-menu => { root.dock-menu-open = true; }
+                        drop-before(drag-id) => { root.dock-drop-view(drag-id, view.id); }
+                        search-chats(value) => { root.search-chats(value); }
+                        select-chat(index) => { root.page = "Chat"; root.select-chat(index); }
+                        rename-chat(title) => { root.rename-chat(title); }
+                        delete-chat => { root.delete-chat(); root.rename-open = false; }
+                        connect => { root.connect(); }
+                        clear-activity => { root.clear-activity(); }
+                    }
+                    DockEndDrop { location: "left"; view-dropped(id) => { root.dock-move-view(id, "left"); } }
+                }
             }
-
-            Rectangle {
-                horizontal-stretch: 1; vertical-stretch: 1; background: transparent;
-                HorizontalLayout { x: 0px; y: 0px; width: parent.width; height: parent.height; padding: 20px; spacing: 20px;
+            VerticalLayout {
+                horizontal-stretch: 1; vertical-stretch: 1; spacing: 0px;
+                HorizontalLayout {
+                    horizontal-stretch: 1; vertical-stretch: 1; spacing: 0px;
+                    Rectangle {
+                        horizontal-stretch: 1; vertical-stretch: 1; background: transparent;
+                        HorizontalLayout { x: 0px; y: 0px; width: parent.width; height: parent.height; padding: 20px; spacing: 20px;
                     Rectangle {
                         horizontal-stretch: 1; vertical-stretch: 1; background: transparent;
                         if root.page == "Chat": Rectangle {
@@ -438,11 +503,127 @@ export component MainWindow inherits Window {
                         if root.page == "Saarthi": SaarthiPage { status: root.saarthi-status; ready: root.ready; refresh => { root.refresh-saarthi(); } action(action,id,text,token) => { root.saarthi-action(action,id,text,token); } }
                         if root.page == "Approvals": ApprovalsPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; tool: root.approval-tool; message: root.approval-message; result: root.approval-result; pending: root.approval-token != "" && root.approval-result == ""; approve => { root.resolve-approval(true); root.approval-result = "Approved"; } deny => { root.resolve-approval(false); root.approval-result = "Denied"; } }
                     }
-                    if root.width >= 1200px: SystemPanel { state: root.connection-state; voice: root.connection-state != "Connected" && root.connection-state != "Working" && root.connection-state != "Needs approval" ? "Off" : root.voice-state == "listening" ? "Listening" : root.voice-state == "speaking" ? "Speaking" : "Idle"; lmstudio-status: root.lmstudio-models; ollama-status: root.ollama-models; microphones: root.audio-device-count; microphone-name: root.audio-input-row < root.audio-input-names.length ? root.audio-input-names[root.audio-input-row] : ""; needs-approval: root.approval-token != "" && root.approval-result == ""; computer: root.connection-state == "Offline" || root.connection-state == "Connecting" || root.connection-state == "Error" ? "Unavailable" : root.approval-token != "" && root.approval-result == "" ? "Needs approval" : "Available"; }
+                        }
+                    }
+                    if root.dock-right-views.length > 0: Rectangle {
+                        width: 280px; vertical-stretch: 1; background: Palette.rail; border-width: 0px;
+                        Rectangle { x: 0px; y: 0px; width: 1px; height: parent.height; background: Palette.border; }
+                        VerticalLayout {
+                            spacing: 0px;
+                            for view in root.dock-right-views: DockViewHost {
+                                view-id: view.id;
+                                title: view.title;
+                                location: view.location;
+                                collapsed: view.collapsed;
+                                chat-titles: root.chat-titles;
+                                chat-timestamps: root.chat-timestamps;
+                                chat-headings: root.chat-headings;
+                                chat-matches: root.chat-matches;
+                                chat-index: root.chat-index;
+                                chat-temporary-flags: root.chat-temporary-flags;
+                                search-query <=> root.search-query;
+                                rename-open <=> root.rename-open;
+                                title-draft <=> root.title-draft;
+                                confirm-delete <=> root.confirm-delete;
+                                status-state: root.displayed-state;
+                                system-voice: root.system-voice;
+                                lmstudio-status: root.lmstudio-models;
+                                ollama-status: root.ollama-models;
+                                microphones: root.audio-device-count;
+                                microphone-name: root.audio-input-row < root.audio-input-names.length ? root.audio-input-names[root.audio-input-row] : "";
+                                needs-approval: root.approval-token != "" && root.approval-result == "";
+                                computer: root.system-computer;
+                                model-active: root.model-active;
+                                model-provider: root.model-provider;
+                                context-label: root.chat-context-label;
+                                context-percent: root.chat-context-percent;
+                                memory-state: root.context-memory-state;
+                                chat-title: root.current-chat-title;
+                                chat-message-count: root.chat-message-count;
+                                activity-entries: root.activity;
+                                toggle-collapse => { root.dock-set-collapsed(view.id, !view.collapsed); }
+                                open-menu => { root.dock-menu-open = true; }
+                                drop-before(drag-id) => { root.dock-drop-view(drag-id, view.id); }
+                                search-chats(value) => { root.search-chats(value); }
+                                select-chat(index) => { root.page = "Chat"; root.select-chat(index); }
+                                rename-chat(title) => { root.rename-chat(title); }
+                                delete-chat => { root.delete-chat(); root.rename-open = false; }
+                                connect => { root.connect(); }
+                                clear-activity => { root.clear-activity(); }
+                            }
+                            DockEndDrop { location: "right"; view-dropped(id) => { root.dock-move-view(id, "right"); } }
+                        }
+                    }
+                }
+                if root.dock-bottom-views.length > 0: Rectangle {
+                    height: root.dock-bottom-height * 1px; background: Palette.panel; border-width: 0px;
+                    Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: Palette.border; }
+                    VerticalLayout {
+                        spacing: 0px;
+                        for view in root.dock-bottom-views: DockViewHost {
+                            view-id: view.id;
+                            title: view.title;
+                            location: view.location;
+                            collapsed: view.collapsed;
+                            chat-titles: root.chat-titles;
+                            chat-timestamps: root.chat-timestamps;
+                            chat-headings: root.chat-headings;
+                            chat-matches: root.chat-matches;
+                            chat-index: root.chat-index;
+                            chat-temporary-flags: root.chat-temporary-flags;
+                            search-query <=> root.search-query;
+                            rename-open <=> root.rename-open;
+                            title-draft <=> root.title-draft;
+                            confirm-delete <=> root.confirm-delete;
+                            status-state: root.displayed-state;
+                            system-voice: root.system-voice;
+                            lmstudio-status: root.lmstudio-models;
+                            ollama-status: root.ollama-models;
+                            microphones: root.audio-device-count;
+                            microphone-name: root.audio-input-row < root.audio-input-names.length ? root.audio-input-names[root.audio-input-row] : "";
+                            needs-approval: root.approval-token != "" && root.approval-result == "";
+                            computer: root.system-computer;
+                            model-active: root.model-active;
+                            model-provider: root.model-provider;
+                            context-label: root.chat-context-label;
+                            context-percent: root.chat-context-percent;
+                            memory-state: root.context-memory-state;
+                            chat-title: root.current-chat-title;
+                            chat-message-count: root.chat-message-count;
+                            activity-entries: root.activity;
+                            toggle-collapse => { root.dock-set-collapsed(view.id, !view.collapsed); }
+                            open-menu => { root.dock-menu-open = true; }
+                            drop-before(drag-id) => { root.dock-drop-view(drag-id, view.id); }
+                            search-chats(value) => { root.search-chats(value); }
+                            select-chat(index) => { root.page = "Chat"; root.select-chat(index); }
+                            rename-chat(title) => { root.rename-chat(title); }
+                            delete-chat => { root.delete-chat(); root.rename-open = false; }
+                            connect => { root.connect(); }
+                            clear-activity => { root.clear-activity(); }
+                        }
+                        DockEndDrop { location: "bottom"; view-dropped(id) => { root.dock-move-view(id, "bottom"); } }
+                    }
                 }
             }
         }
         StatusBar { state: root.displayed-state; reduce-motion: root.reduce-motion; toggle-motion => { root.reduce-motion = !root.reduce-motion; root.save-motion(root.reduce-motion); } }
+        }
+        if root.dock-menu-open: TouchArea {
+            x: 0px; y: 0px; width: root.width; height: root.height;
+            clicked => { root.dock-menu-open = false; }
+        }
+        if root.dock-menu-open: DockViewMenu {
+            x: root.width - 338px;
+            y: 62px;
+            width: 320px;
+            height: min(root.height - 80px, 460px);
+            views: root.dock-views;
+            set-visibility(id, visible) => { root.dock-set-visibility(id, visible); }
+            set-collapsed(id, collapsed) => { root.dock-set-collapsed(id, collapsed); }
+            move-view(id, location) => { root.dock-move-view(id, location); }
+            reorder-view(id, target-index) => { root.dock-reorder-view(id, target-index); }
+            reset-layout => { root.dock-reset-layout(); root.dock-menu-open = false; }
+            close-menu => { root.dock-menu-open = false; }
         }
     }
 }

@@ -47,6 +47,7 @@ export component SystemPanel inherits Rectangle {
     in property <string> microphone-name: "";
     in property <bool> needs-approval: false;
     in property <string> computer: "Unavailable";
+    in property <bool> show-title: true;
     width: 264px;
     background: transparent;
 
@@ -62,7 +63,7 @@ export component SystemPanel inherits Rectangle {
         alignment: start;
         spacing: 0px;
         padding-bottom: Sizing.space-2;
-        Text {
+        if root.show-title: Text {
             text: "SYSTEM";
             color: Palette.accent;
             font-family: Palette.heading-font;
