@@ -1,0 +1,355 @@
+//! Core data model for the future VS Code-style dockable view system.
+//!
+//! Phase 1 deliberately defines and validates layout metadata only. It does not
+//! change the Slint UI, move panels, or implement docking interactions.
+
+use serde_json::{json, Value};
+use std::collections::HashSet;
+
+pub const LAYOUT_VERSION: u32 = 1;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DockLocation {
+    Left,
+    Right,
+    Bottom,
+}
+
+impl DockLocation {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Bottom => "bottom",
+        }
+    }
+
+    fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "left" => Ok(Self::Left),
+            "right" => Ok(Self::Right),
+            "bottom" => Ok(Self::Bottom),
+            _ => Err(format!("Unknown dock location: {value}")),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct View {
+    pub id: String,
+    pub title: String,
+    pub container_id: String,
+    pub visible: bool,
+    pub collapsed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewContainer {
+    pub id: String,
+    pub title: String,
+    pub location: DockLocation,
+    /// Ordered view IDs. The order is data only in Phase 1.
+    pub views: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LayoutModel {
+    pub version: u32,
+    pub containers: Vec<ViewContainer>,
+    pub views: Vec<View>,
+}
+
+impl Default for LayoutModel {
+    fn default() -> Self {
+        Self {
+            version: LAYOUT_VERSION,
+            containers: vec![
+                ViewContainer {
+                    id: "primary-sidebar".into(),
+                    title: "Primary Side Bar".into(),
+                    location: DockLocation::Left,
+                    views: vec!["conversations".into()],
+                },
+                ViewContainer {
+                    id: "secondary-sidebar".into(),
+                    title: "Secondary Side Bar".into(),
+                    location: DockLocation::Right,
+                    views: vec![],
+                },
+                ViewContainer {
+                    id: "bottom-panel".into(),
+                    title: "Panel".into(),
+                    location: DockLocation::Bottom,
+                    views: vec!["activity".into()],
+                },
+            ],
+            views: vec![
+                View {
+                    id: "conversations".into(),
+                    title: "Conversations".into(),
+                    container_id: "primary-sidebar".into(),
+                    visible: true,
+                    collapsed: false,
+                },
+                View {
+                    id: "activity".into(),
+                    title: "Activity".into(),
+                    container_id: "bottom-panel".into(),
+                    visible: false,
+                    collapsed: false,
+                },
+            ],
+        }
+    }
+}
+
+impl LayoutModel {
+    /// Checks identity, ownership, and ordering references before a layout is used.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.version != LAYOUT_VERSION {
+            return Err(format!("Unsupported layout version: {}", self.version));
+        }
+
+        let mut container_ids = HashSet::new();
+        for container in &self.containers {
+            if container.id.trim().is_empty() {
+                return Err("Container ID cannot be empty".into());
+            }
+            if !container_ids.insert(container.id.as_str()) {
+                return Err(format!("Duplicate container ID: {}", container.id));
+            }
+        }
+
+        let mut view_ids = HashSet::new();
+        for view in &self.views {
+            if view.id.trim().is_empty() {
+                return Err("View ID cannot be empty".into());
+            }
+            if !view_ids.insert(view.id.as_str()) {
+                return Err(format!("Duplicate view ID: {}", view.id));
+            }
+            if !container_ids.contains(view.container_id.as_str()) {
+                return Err(format!(
+                    "View '{}' references missing container '{}'",
+                    view.id, view.container_id
+                ));
+            }
+        }
+
+        let mut placed_views = HashSet::new();
+        for container in &self.containers {
+            for view_id in &container.views {
+                if !placed_views.insert(view_id.as_str()) {
+                    return Err(format!("View is placed more than once: {view_id}"));
+                }
+                let view = self
+                    .views
+                    .iter()
+                    .find(|view| view.id == *view_id)
+                    .ok_or_else(|| format!("Container references missing view: {view_id}"))?;
+                if view.container_id != container.id {
+                    return Err(format!(
+                        "View '{}' declares container '{}' but is listed in '{}'",
+                        view.id, view.container_id, container.id
+                    ));
+                }
+            }
+        }
+
+        for view in &self.views {
+            if !placed_views.contains(view.id.as_str()) {
+                return Err(format!("View is not listed by its container: {}", view.id));
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Encodes the model as versioned JSON. Disk persistence is intentionally
+    /// deferred to the persistence phase.
+    pub fn to_json(&self) -> Result<String, String> {
+        self.validate()?;
+        let value = json!({
+            "version": self.version,
+            "containers": self.containers.iter().map(|container| json!({
+                "id": container.id,
+                "title": container.title,
+                "location": container.location.as_str(),
+                "views": container.views,
+            })).collect::<Vec<_>>(),
+            "views": self.views.iter().map(|view| json!({
+                "id": view.id,
+                "title": view.title,
+                "container_id": view.container_id,
+                "visible": view.visible,
+                "collapsed": view.collapsed,
+            })).collect::<Vec<_>>(),
+        });
+        serde_json::to_string_pretty(&value).map_err(|error| error.to_string())
+    }
+
+    /// Decodes and validates a versioned layout without touching the filesystem.
+    pub fn from_json(source: &str) -> Result<Self, String> {
+        let value: Value = serde_json::from_str(source).map_err(|error| error.to_string())?;
+        let version = value
+            .get("version")
+            .and_then(Value::as_u64)
+            .ok_or("Missing or invalid layout version")?;
+        let version = u32::try_from(version).map_err(|_| "Layout version out of range")?;
+        if version != LAYOUT_VERSION {
+            return Err(format!("Unsupported layout version: {version}"));
+        }
+
+        let containers = value
+            .get("containers")
+            .and_then(Value::as_array)
+            .ok_or("Missing or invalid containers")?
+            .iter()
+            .map(|item| {
+                let id = required_string(item, "id")?;
+                let title = required_string(item, "title")?;
+                let location = DockLocation::parse(&required_string(item, "location")?)?;
+                let views = item
+                    .get("views")
+                    .and_then(Value::as_array)
+                    .ok_or("Missing or invalid container views")?
+                    .iter()
+                    .map(|view_id| {
+                        view_id
+                            .as_str()
+                            .map(str::to_owned)
+                            .ok_or_else(|| "Container view ID must be a string".to_string())
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(ViewContainer { id, title, location, views })
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+
+        let views = value
+            .get("views")
+            .and_then(Value::as_array)
+            .ok_or("Missing or invalid views")?
+            .iter()
+            .map(|item| {
+                Ok(View {
+                    id: required_string(item, "id")?,
+                    title: required_string(item, "title")?,
+                    container_id: required_string(item, "container_id")?,
+                    visible: required_bool(item, "visible")?,
+                    collapsed: required_bool(item, "collapsed")?,
+                })
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+
+        let layout = Self { version, containers, views };
+        layout.validate()?;
+        Ok(layout)
+    }
+}
+
+fn required_string(value: &Value, key: &str) -> Result<String, String> {
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| format!("Missing or invalid '{key}'"))
+}
+
+fn required_bool(value: &Value, key: &str) -> Result<bool, String> {
+    value
+        .get(key)
+        .and_then(Value::as_bool)
+        .ok_or_else(|| format!("Missing or invalid '{key}'"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_layout_is_valid_and_has_all_dock_locations() {
+        let layout = LayoutModel::default();
+        assert!(layout.validate().is_ok());
+        assert_eq!(layout.containers.len(), 3);
+        assert_eq!(layout.containers[0].location, DockLocation::Left);
+        assert_eq!(layout.containers[1].location, DockLocation::Right);
+        assert_eq!(layout.containers[2].location, DockLocation::Bottom);
+    }
+
+    #[test]
+    fn default_layout_round_trips_through_json() {
+        let layout = LayoutModel::default();
+        let encoded = layout.to_json().unwrap();
+        assert_eq!(LayoutModel::from_json(&encoded).unwrap(), layout);
+    }
+
+    #[test]
+    fn rejects_duplicate_container_ids() {
+        let mut layout = LayoutModel::default();
+        layout.containers[1].id = layout.containers[0].id.clone();
+        assert!(layout.validate().unwrap_err().contains("Duplicate container ID"));
+    }
+
+    #[test]
+    fn rejects_duplicate_view_ids() {
+        let mut layout = LayoutModel::default();
+        layout.views[1].id = layout.views[0].id.clone();
+        assert!(layout.validate().unwrap_err().contains("Duplicate view ID"));
+    }
+
+    #[test]
+    fn rejects_missing_container_references() {
+        let mut layout = LayoutModel::default();
+        layout.views[0].container_id = "missing".into();
+        assert!(layout.validate().unwrap_err().contains("missing container"));
+    }
+
+    #[test]
+    fn rejects_duplicate_view_placement() {
+        let mut layout = LayoutModel::default();
+        layout.containers[2].views.push("conversations".into());
+        assert!(layout.validate().unwrap_err().contains("placed more than once"));
+    }
+
+    #[test]
+    fn rejects_container_and_view_ownership_mismatch() {
+        let mut layout = LayoutModel::default();
+        layout.containers[0].views.clear();
+        layout.containers[2].views.push("conversations".into());
+        assert!(layout.validate().unwrap_err().contains("declares container"));
+    }
+
+    #[test]
+    fn rejects_unplaced_views() {
+        let mut layout = LayoutModel::default();
+        layout.containers[2].views.clear();
+        assert!(layout.validate().unwrap_err().contains("not listed"));
+    }
+
+    #[test]
+    fn rejects_unknown_dock_location() {
+        let source = LayoutModel::default()
+            .to_json()
+            .unwrap()
+            .replace("\"left\"", "\"center\"");
+        assert!(LayoutModel::from_json(&source).unwrap_err().contains("Unknown dock location"));
+    }
+
+    #[test]
+    fn rejects_unknown_layout_version() {
+        let source = LayoutModel::default()
+            .to_json()
+            .unwrap()
+            .replace("\"version\": 1", "\"version\": 2");
+        assert!(LayoutModel::from_json(&source).unwrap_err().contains("Unsupported layout version"));
+    }
+
+    #[test]
+    fn rejects_invalid_visibility_type() {
+        let source = LayoutModel::default()
+            .to_json()
+            .unwrap()
+            .replace("\"visible\": true", "\"visible\": \"yes\"");
+        assert!(LayoutModel::from_json(&source).is_err());
+    }
+}
