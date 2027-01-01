@@ -532,7 +532,7 @@ export component MainWindow inherits Window {
                     if root.conversations-view-visible && root.conversations-view-location == "bottom": DockConversationsPanel {
                         dock-location: "bottom";
                         move-view(id, location) => { root.dock-move-view(id, location); }
-                        height: root.conversations-view-collapsed ? 42px : ((root.activity-view-visible && root.activity-view-location == "bottom") ? root.bottom-dock-height / 2 : root.bottom-dock-height);
+                        height: root.conversations-view-collapsed ? 42px : ((root.activity-view-visible && root.activity-view-location == "bottom") ? (root.activity-view-collapsed ? root.bottom-dock-height - 42px : root.bottom-dock-height / 2) : root.bottom-dock-height);
                         vertical-stretch: 0;
                         titles: root.chat-titles;
                         timestamps: root.chat-timestamps;
@@ -547,7 +547,7 @@ export component MainWindow inherits Window {
                         search-chats(query) => { root.search-chats(query); }
                     }
                     if root.activity-view-visible && root.activity-view-location == "bottom": Rectangle {
-                        height: root.activity-view-collapsed ? 42px : ((root.conversations-view-visible && root.conversations-view-location == "bottom") ? root.bottom-dock-height / 2 : root.bottom-dock-height);
+                        height: root.activity-view-collapsed ? 42px : ((root.conversations-view-visible && root.conversations-view-location == "bottom") ? (root.conversations-view-collapsed ? root.bottom-dock-height - 42px : root.bottom-dock-height / 2) : root.bottom-dock-height);
                         background: Palette.rail; border-color: Palette.border; border-width: 1px; border-radius: 8px;
                         if root.activity-view-collapsed: Text { text: "ACTIVITY · COLLAPSED"; color: Palette.muted; font-size: 10px; vertical-alignment: center; horizontal-alignment: center; }
                         if !root.activity-view-collapsed: ActivityPage {
