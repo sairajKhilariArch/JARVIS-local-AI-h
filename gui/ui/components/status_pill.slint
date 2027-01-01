@@ -10,6 +10,6 @@ export component StatusPill inherits Rectangle {
     border-color: root.state == "Error" ? Palette.error : root.state == "Needs approval" ? Palette.warning : root.state == "Connected" || root.state == "Working" ? Palette.connected-border : Palette.offline-border;
     accessible-role: button;
     accessible-label: root.state == "Offline" || root.state == "Error" ? root.state + ", activate to connect" : root.state;
-    HorizontalLayout { alignment: center; padding-left: 10px; padding-right: 10px; spacing: 8px; Orb { diameter: 14px; state: root.state; phase: root.phase; } Text { text: root.state; color: root.state == "Error" ? Palette.error : root.state == "Needs approval" ? Palette.warning : root.state == "Connected" || root.state == "Working" ? Palette.success : Palette.muted; font-size: 12px; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; overflow: elide; } }
+    HorizontalLayout { cross-axis-alignment: center; padding-left: 10px; padding-right: 10px; spacing: 8px; Orb { diameter: 14px; state: root.state; phase: root.phase; } Text { text: root.state; color: root.state == "Error" ? Palette.error : root.state == "Needs approval" ? Palette.warning : root.state == "Connected" || root.state == "Working" ? Palette.success : Palette.muted; font-size: 12px; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; overflow: elide; } }
     touch := TouchArea { clicked => { root.clicked(); } }
 }
