@@ -28,33 +28,102 @@ def emit(kind, **fields):
         _protocol_stdout.write(json.dumps({"type": kind, **fields}, ensure_ascii=False) + "\n")
         _protocol_stdout.flush()
 
-def list_local_models():
-    """Report models currently served by LM Studio and Ollama."""
-    def get_json(url):
-        with urllib.request.urlopen(url, timeout=2.5) as response:
-            return json.loads(response.read().decode("utf-8"))
+def _get_json(url):
+    with urllib.request.urlopen(url, timeout=2.5) as response:
+        return json.loads(response.read().decode("utf-8"))
 
+def _probe_lmstudio():
     lm_base = str(getattr(Settings, "LM_STUDIO_BASE_URL", "http://127.0.0.1:1234/v1") or "").rstrip("/")
     lm_url = lm_base + "/models" if lm_base.endswith("/v1") else lm_base + "/v1/models"
     try:
-        data = get_json(lm_url)
+        data = _get_json(lm_url)
         items = data.get("data", []) if isinstance(data, dict) else []
-        lm_models = [str(item.get("id", "")).strip() for item in items if isinstance(item, dict) and str(item.get("id", "")).strip()]
-        lm_status = ", ".join(lm_models) if lm_models else "Connected; no models reported"
+        models = [str(item.get("id", "")).strip() for item in items if isinstance(item, dict) and str(item.get("id", "")).strip()]
+        status = ", ".join(models) if models else "Connected; no models reported"
     except Exception as error:
-        lm_status = f"Unavailable ({type(error).__name__})"
+        models = []
+        status = f"Unavailable ({type(error).__name__})"
+    return models, status
 
+def _probe_ollama():
     ollama_base = str(os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434") or "http://127.0.0.1:11434").rstrip("/")
     if "://" not in ollama_base:
         ollama_base = "http://" + ollama_base
     try:
-        data = get_json(ollama_base + "/api/tags")
+        data = _get_json(ollama_base + "/api/tags")
         items = data.get("models", []) if isinstance(data, dict) else []
-        ollama_models = [str(item.get("name", "")).strip() for item in items if isinstance(item, dict) and str(item.get("name", "")).strip()]
-        ollama_status = ", ".join(ollama_models) if ollama_models else "Connected; no models installed"
+        models = [str(item.get("name", "")).strip() for item in items if isinstance(item, dict) and str(item.get("name", "")).strip()]
+        status = ", ".join(models) if models else "Connected; no models installed"
     except Exception as error:
-        ollama_status = f"Unavailable ({type(error).__name__})"
+        models = []
+        status = f"Unavailable ({type(error).__name__})"
+    return models, status
+
+def list_local_models():
+    """Report models currently served by LM Studio and Ollama."""
+    _, lm_status = _probe_lmstudio()
+    _, ollama_status = _probe_ollama()
     emit("provider_models", lmstudio=lm_status, ollama=ollama_status)
+
+def collect_model_options():
+    """Model choices for the active provider and the selected model."""
+    try:
+        from brain.app.llm_providers import active_connection
+        connection = active_connection()
+    except Exception:
+        connection = None
+    provider = str(getattr(connection, "provider", "lmstudio") or "lmstudio")
+    label = str(getattr(connection, "label", "") or ("LM Studio" if provider == "lmstudio" else "FreeLLMAPI"))
+    active = str(getattr(connection, "model", "") or getattr(Settings, "LLM_MODEL", "") or "").strip()
+    if provider == "lmstudio":
+        models, _ = _probe_lmstudio()
+    else:
+        models = ["auto"]
+    if active and active not in models:
+        models.insert(0, active)
+    return [{"id": model, "name": model} for model in models], active, label
+
+def emit_model_options():
+    models, active, provider = collect_model_options()
+    emit("model_options", models=models, active=active, provider=provider)
+
+def memory_context_enabled(prefs, default=True):
+    if prefs is None:
+        return default
+    value = prefs.get("memory_context")
+    return value if type(value) is bool else default
+
+def collect_memory_context(assistant, limit=2400):
+    """Short, plain-text memory notes for the assistant system prompt."""
+    parts = []
+    memory = getattr(assistant, "memory", None)
+    if memory is not None and callable(getattr(memory, "list_all", None)):
+        try:
+            raw = str(memory.list_all()).strip()
+            if raw and raw != "Memory is empty.":
+                parts.extend(line.strip() for line in raw.splitlines() if line.strip())
+        except Exception:
+            pass
+    try:
+        from brain.managed_memory import MemoryStore
+        store = MemoryStore()
+        try:
+            rows = store.list("")
+        except PermissionError:
+            rows = []
+        for row in rows if isinstance(rows, list) else []:
+            if isinstance(row, dict):
+                text = row.get("text")
+                if isinstance(text, str) and text.strip():
+                    parts.append(" ".join(text.split()))
+    except Exception:
+        pass
+    unique = []
+    for part in parts:
+        clean = " ".join(str(part).split())
+        if clean and clean not in unique:
+            unique.append(clean)
+    return "\n".join(f"- {item}" for item in unique)[:limit]
 
 def audio_settings_path():
     base = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "state"))
@@ -417,6 +486,14 @@ def main(assistant=None, commands=None):
     from brain.native_screen import NativeScreen
     computer = NativeScreen()
     speech, prefs = create_speech_agent()
+    memory_on = memory_context_enabled(prefs)
+    temporary_chat = False
+    if prefs is not None:
+        try:
+            from brain.app.llm_providers import apply_preferences
+            apply_preferences(prefs)
+        except Exception:
+            pass
     operation = None  # owned by the command loop; only the matching worker uses it
     def run(text, auto_speak=False, approval=None, release=True, turn_playback=None):
         failed = False
@@ -436,6 +513,14 @@ def main(assistant=None, commands=None):
             if approval is not None:
                 result = pipeline.resolve_native(*approval)
             else:
+                try:
+                    use_memory = memory_on and not temporary_chat
+                    assistant.memory_context = collect_memory_context(assistant) if use_memory else ""
+                except Exception:
+                    try:
+                        assistant.memory_context = ""
+                    except Exception:
+                        pass
                 result = assistant.ask(text, on_chunk=chunk, should_stop=stop.is_set)
             if not stop.is_set():
                 reply = str(result) if result and str(result).strip() else previous
@@ -648,6 +733,58 @@ def main(assistant=None, commands=None):
                 Settings.TTS_SPEED, Settings.TTS_VOLUME = float(speed), float(volume)
                 emit("voice_parameters", speed=Settings.TTS_SPEED, volume=Settings.TTS_VOLUME)
                 continue
+            if kind == "list_model_options":
+                emit_model_options()
+                continue
+            if kind == "set_model":
+                model = command.get("model")
+                if not isinstance(model, str) or not model.strip() or len(model) > 200 or any(ord(ch) < 32 for ch in model):
+                    emit("error", text="Invalid model name")
+                    continue
+                if executor_lock.locked():
+                    emit("error", text="Assistant busy; model was not changed")
+                    continue
+                chosen = model.strip()
+                try:
+                    from brain.app.llm_providers import active_connection, save_selected_model
+                    connection = active_connection()
+                    if prefs is not None:
+                        save_selected_model(prefs, connection.provider, chosen)
+                    else:
+                        Settings.LLM_MODEL = chosen
+                        if connection.provider == "lmstudio":
+                            Settings.LM_STUDIO_MODEL = chosen
+                        else:
+                            Settings.FREELLMAPI_MODEL = chosen
+                    llm = getattr(assistant, "llm", None)
+                    if llm is not None and callable(getattr(llm, "_refresh_settings", None)):
+                        try:
+                            llm._refresh_settings()
+                        except Exception:
+                            pass
+                except Exception as exc:
+                    emit("error", text=f"Model switch failed: {exc}")
+                    continue
+                emit_model_options()
+                continue
+            if kind == "set_memory_context":
+                enabled = command.get("enabled")
+                if type(enabled) is not bool:
+                    emit("error", text="Invalid memory context setting")
+                    continue
+                if prefs is not None:
+                    prefs.set("memory_context", enabled)
+                memory_on = enabled
+                emit("memory_context", enabled=memory_on, active=memory_on and not temporary_chat)
+                continue
+            if kind == "set_temporary_chat":
+                temporary = command.get("temporary")
+                if type(temporary) is not bool:
+                    emit("error", text="Invalid temporary chat setting")
+                    continue
+                temporary_chat = temporary
+                emit("memory_context", enabled=memory_on, active=memory_on and not temporary_chat)
+                continue
             if kind == "get_settings":
                 try:
                     import sounddevice as sd
@@ -656,6 +793,7 @@ def main(assistant=None, commands=None):
                     Settings.VOICE_INPUT_DEVICE = Settings.VOICE_OUTPUT_DEVICE = None
                 emit("settings", supported_languages=["en", "hi", "mr"], speech_language=("auto" if Settings.SPEECH_AUTO_DETECT else Settings.SPEECH_DEFAULT_LANGUAGE),
                      input_device=Settings.VOICE_INPUT_DEVICE, output_device=Settings.VOICE_OUTPUT_DEVICE)
+                emit("memory_context", enabled=memory_on, active=memory_on and not temporary_chat)
                 emit_voice_settings(speech, prefs)
                 continue
             if kind == "list_models":

@@ -11,6 +11,7 @@ pub struct Chat {
     pub messages: Vec<Message>,
     pub draft: String,
     pub created_at: i64,
+    pub temporary: bool,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Workspace {
@@ -65,9 +66,10 @@ fn day_group(timestamp: i64) -> &'static str {
 }
 fn group_rank(group: &str) -> u8 {
     match group {
-        "TODAY" => 0,
-        "YESTERDAY" => 1,
-        _ => 2,
+        "TEMPORARY" => 0,
+        "TODAY" => 1,
+        "YESTERDAY" => 2,
+        _ => 3,
     }
 }
 impl Default for Workspace {
@@ -79,6 +81,7 @@ impl Default for Workspace {
                 messages: vec![],
                 draft: String::new(),
                 created_at: now_timestamp(),
+                temporary: false,
             }],
         }
     }
@@ -113,6 +116,25 @@ impl Workspace {
             messages: vec![],
             draft: String::new(),
             created_at: now_timestamp(),
+            temporary: false,
+        });
+        self.selected = self.chats.len() - 1;
+    }
+    pub fn new_temporary_chat(&mut self) {
+        let selected = &self.chats[self.selected];
+        if selected.temporary
+            && selected.title == "Temporary chat"
+            && selected.messages.is_empty()
+            && selected.draft.is_empty()
+        {
+            return;
+        }
+        self.chats.push(Chat {
+            title: "Temporary chat".into(),
+            messages: vec![],
+            draft: String::new(),
+            created_at: now_timestamp(),
+            temporary: true,
         });
         self.selected = self.chats.len() - 1;
     }
@@ -165,8 +187,15 @@ impl Workspace {
             .map(|(i, _)| i)
             .collect::<Vec<_>>();
         indices.sort_by(|a, b| {
-            group_rank(day_group(self.chats[*a].created_at))
-                .cmp(&group_rank(day_group(self.chats[*b].created_at)))
+            let group = |i: usize| {
+                if self.chats[i].temporary {
+                    "TEMPORARY"
+                } else {
+                    day_group(self.chats[i].created_at)
+                }
+            };
+            group_rank(group(*a))
+                .cmp(&group_rank(group(*b)))
                 .then_with(|| self.chats[*b].created_at.cmp(&self.chats[*a].created_at))
                 .then_with(|| a.cmp(b))
         });
@@ -178,7 +207,11 @@ impl Workspace {
             .map(|chat| {
                 (
                     timestamp_label(chat.created_at),
-                    day_group(chat.created_at).into(),
+                    if chat.temporary {
+                        "TEMPORARY".into()
+                    } else {
+                        day_group(chat.created_at).into()
+                    },
                     chat.created_at.to_string(),
                 )
             })
@@ -192,6 +225,42 @@ impl Workspace {
         }
         out
     }
+    pub fn export_selected_as(&self, format: &str) -> Result<(String, String), String> {
+        let c = &self.chats[self.selected];
+        let base: String = c
+            .title
+            .chars()
+            .map(|ch| {
+                if ch.is_alphanumeric() || ch == '-' || ch == '_' || ch == ' ' {
+                    ch
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let base = base.trim().trim_matches('.').to_string();
+        let base: String = if base.is_empty() {
+            "chat".chars().collect()
+        } else {
+            base.chars().take(60).collect()
+        };
+        match format {
+            "md" | "markdown" => Ok((format!("{base}.md"), self.export_selected())),
+            "txt" | "text" => Ok((format!("{base}.txt"), export_text(c))),
+            "json" => Ok((
+                format!("{base}.json"),
+                serde_json::to_string_pretty(&json!({
+                    "title": c.title,
+                    "temporary": c.temporary,
+                    "created_at": c.created_at,
+                    "messages": c.messages.iter().map(|m| json!({"role": m.role, "content": m.content})).collect::<Vec<_>>(),
+                }))
+                .map_err(|e| e.to_string())?,
+            )),
+            "html" => Ok((format!("{base}.html"), export_html(c))),
+            _ => Err("Unsupported export format".into()),
+        }
+    }
     pub fn append_retry(&mut self, content: String) {
         let last = self.chats[self.selected].messages.last();
         if last.is_some_and(|m| m.role == "YOU" && m.content == content) {
@@ -201,7 +270,10 @@ impl Workspace {
     }
     pub fn append(&mut self, role: &str, content: String) {
         let chat = &mut self.chats[self.selected];
-        if role == "YOU" && chat.title == "New chat" && !content.trim().is_empty() {
+        if role == "YOU"
+            && (chat.title == "New chat" || chat.title == "Temporary chat")
+            && !content.trim().is_empty()
+        {
             chat.title = title_from_text(&content, 40);
         }
         chat.messages.push(Message {
@@ -258,11 +330,16 @@ fn decode(bytes: &[u8]) -> Result<Workspace, String> {
                 .unwrap_or("")
                 .to_string();
             let created_at = c.get("created_at").and_then(Value::as_i64).unwrap_or(0);
+            let temporary = c
+                .get("temporary")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             Ok(Chat {
                 title,
                 messages,
                 draft,
                 created_at,
+                temporary,
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -271,9 +348,84 @@ fn decode(bytes: &[u8]) -> Result<Workspace, String> {
     }
     Ok(Workspace { selected, chats })
 }
+fn chat_json(c: &Chat) -> Value {
+    json!({
+        "title": c.title,
+        "draft": c.draft,
+        "created_at": c.created_at,
+        "messages": c.messages.iter().map(|m| json!({"role": m.role, "content": m.content})).collect::<Vec<_>>(),
+    })
+}
+fn export_text(c: &Chat) -> String {
+    let mut out = format!("{}\n", c.title);
+    for m in &c.messages {
+        out.push_str(&format!("\n{}:\n{}\n", m.role, m.content));
+    }
+    out
+}
+fn escape_html(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+fn export_html(c: &Chat) -> String {
+    let mut out = format!(
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>{}</title>\n<style>body{{font-family:system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 16px;line-height:1.5;background:#0b1116;color:#e6f1f7}}h1{{font-size:22px}}.message{{border:1px solid #22323d;border-radius:10px;padding:12px 14px;margin:12px 0;background:#111b22}}.role{{font-size:11px;letter-spacing:1px;color:#7fc8e8;margin-bottom:6px}}.content{{white-space:pre-wrap}}</style>\n</head>\n<body>\n<h1>{}</h1>\n",
+        escape_html(&c.title),
+        escape_html(&c.title)
+    );
+    for m in &c.messages {
+        out.push_str(&format!(
+            "<div class=\"message\"><div class=\"role\">{}</div><div class=\"content\">{}</div></div>\n",
+            escape_html(&m.role),
+            escape_html(&m.content)
+        ));
+    }
+    out.push_str("</body>\n</html>\n");
+    out
+}
 fn encode(w: &Workspace) -> Result<Vec<u8>, String> {
-    let chats:Vec<Value>=w.chats.iter().map(|c|json!({"title":c.title,"draft":c.draft,"created_at":c.created_at,"messages":c.messages.iter().map(|m|json!({"role":m.role,"content":m.content})).collect::<Vec<_>>()})).collect();
-    serde_json::to_vec_pretty(&json!({"version":2,"selected":w.selected,"chats":chats}))
+    let normal: Vec<(usize, &Chat)> = w
+        .chats
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| !c.temporary)
+        .collect();
+    if normal.is_empty() {
+        let created_at = w
+            .chats
+            .get(w.selected)
+            .map(|c| c.created_at)
+            .unwrap_or(0);
+        let placeholder = Chat {
+            title: "New chat".into(),
+            messages: vec![],
+            draft: String::new(),
+            created_at,
+            temporary: false,
+        };
+        return serde_json::to_vec_pretty(&json!({
+            "version": 2,
+            "selected": 0,
+            "chats": [chat_json(&placeholder)],
+        }))
+        .map_err(|e| e.to_string());
+    }
+    let selected = normal
+        .iter()
+        .position(|(i, _)| *i == w.selected)
+        .unwrap_or(normal.len() - 1);
+    let chats: Vec<Value> = normal.iter().map(|(_, c)| chat_json(c)).collect();
+    serde_json::to_vec_pretty(&json!({"version":2,"selected":selected,"chats":chats}))
         .map_err(|e| e.to_string())
 }
 fn backup(p: &Path) -> PathBuf {
@@ -423,6 +575,52 @@ mod tests {
         .is_err());
     }
     #[test]
+    fn temporary_chats_are_not_persisted_and_selection_stays_valid() {
+        let mut w = Workspace::default();
+        w.append("YOU", "saved message".into());
+        w.new_temporary_chat();
+        w.append("YOU", "temporary secret".into());
+        assert!(w.chats[w.selected].temporary);
+        let encoded = encode(&w).unwrap();
+        let text = String::from_utf8(encoded.clone()).unwrap();
+        assert!(!text.contains("temporary secret"));
+        let restored = decode(&encoded).unwrap();
+        assert_eq!(restored.chats.len(), 1);
+        assert_eq!(restored.selected, 0);
+        assert!(!restored.chats[0].temporary);
+    }
+    #[test]
+    fn only_temporary_chats_persist_a_placeholder() {
+        let mut w = Workspace::default();
+        w.chats[0].temporary = true;
+        let restored = decode(&encode(&w).unwrap()).unwrap();
+        assert_eq!(restored.chats.len(), 1);
+        assert_eq!(restored.chats[0].title, "New chat");
+        assert!(!restored.chats[0].temporary);
+    }
+    #[test]
+    fn exports_markdown_text_json_and_html() {
+        let mut w = Workspace::default();
+        w.chats[0].title = "Test <chat>".into();
+        w.append("YOU", "hello <b>&'\"".into());
+        w.append("JARVIS", "line1\nline2".into());
+        let (md_name, md) = w.export_selected_as("md").unwrap();
+        assert_eq!(md_name, "Test _chat_.md");
+        assert!(md.contains("## YOU"));
+        let (txt_name, txt) = w.export_selected_as("txt").unwrap();
+        assert_eq!(txt_name, "Test _chat_.txt");
+        assert!(txt.contains("YOU:\nhello"));
+        let (json_name, json) = w.export_selected_as("json").unwrap();
+        assert_eq!(json_name, "Test _chat_.json");
+        let parsed: Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed["messages"].as_array().unwrap().len(), 2);
+        let (html_name, html) = w.export_selected_as("html").unwrap();
+        assert_eq!(html_name, "Test _chat_.html");
+        assert!(html.contains("Test &lt;chat&gt;"));
+        assert!(html.contains("hello &lt;b&gt;&amp;&#39;&quot;"));
+        assert!(w.export_selected_as("pdf").is_err());
+    }
+    #[test]
     fn cannot_delete_last() {
         let mut w = Workspace::default();
         w.delete();
@@ -506,6 +704,7 @@ mod tests {
             messages: vec![],
             draft: String::new(),
             created_at: now_timestamp(),
+            temporary: false,
         });
         assert_eq!(w.search("").len(), 1);
     }

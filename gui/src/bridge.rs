@@ -19,6 +19,10 @@ pub enum Command {
     Connect,
     GetSettings,
     ListModels,
+    ListModelOptions,
+    SetModel(String),
+    SetMemoryContext(bool),
+    SetTemporaryChat(bool),
     ScreenRead,
     ScreenAction(String, String, String),
     ComputerAction(String, String, String, bool),
@@ -69,6 +73,8 @@ pub enum Event {
     VoiceEngines(Vec<(String, String)>, String),
     VoiceList(String, Vec<(String, String)>, String),
     ProviderModels(String, String),
+    ModelOptions(Vec<(String, String)>, String, String),
+    MemoryContext(bool, bool),
     ScreenResult(String),
     SaarthiResult(String),
     Memory(String),
@@ -437,6 +443,45 @@ fn reader<R: std::io::Read, W: Write>(
                     field(&value, "ollama").into(),
                 ),
             ),
+            "model_options" => {
+                let models = value
+                    .get("models")
+                    .and_then(Value::as_array)
+                    .map(|items| {
+                        items
+                            .iter()
+                            .filter_map(|item| {
+                                let id = field(item, "id");
+                                if id.is_empty() {
+                                    return None;
+                                }
+                                let name = field(item, "name");
+                                Some((
+                                    id.to_owned(),
+                                    if name.is_empty() { id.to_owned() } else { name.to_owned() },
+                                ))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                scoped(
+                    &tx,
+                    generation,
+                    Event::ModelOptions(
+                        models,
+                        field(&value, "active").to_owned(),
+                        field(&value, "provider").to_owned(),
+                    ),
+                );
+            }
+            "memory_context" => scoped(
+                &tx,
+                generation,
+                Event::MemoryContext(
+                    value.get("enabled").and_then(Value::as_bool).unwrap_or(true),
+                    value.get("active").and_then(Value::as_bool).unwrap_or(true),
+                ),
+            ),
             "voice_transcript" => scoped(
                 &tx,
                 generation,
@@ -501,6 +546,10 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                 Command::Shutdown => break,
                 Command::GetSettings
                 | Command::ListModels
+                | Command::ListModelOptions
+                | Command::SetModel(_)
+                | Command::SetMemoryContext(_)
+                | Command::SetTemporaryChat(_)
                 | Command::ScreenRead
                 | Command::ScreenAction(_, _, _)
                 | Command::ComputerAction(_, _, _, _)
@@ -553,6 +602,20 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                             }
                             Command::ScreenRead => json!({"type":"screen_read"}),
                             Command::GetSettings => json!({"type":"get_settings"}),
+                            Command::ListModelOptions => json!({"type":"list_model_options"}),
+                            Command::SetModel(model) => {
+                                if model.trim().is_empty() {
+                                    emit(&event_tx, "Invalid model selection");
+                                    continue;
+                                }
+                                json!({"type":"set_model","model":model})
+                            }
+                            Command::SetMemoryContext(enabled) => {
+                                json!({"type":"set_memory_context","enabled":enabled})
+                            }
+                            Command::SetTemporaryChat(temporary) => {
+                                json!({"type":"set_temporary_chat","temporary":temporary})
+                            }
                             Command::SaarthiAction(action, id, text, token) => {
                                 json!({"type":"saarthi_action","action":action,"payload":{"id":id,"name":text,"text":text,"token":token}})
                             }

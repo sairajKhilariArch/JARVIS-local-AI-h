@@ -1,0 +1,73 @@
+import { Palette } from "../theme.slint";
+
+export struct MinimapItem {
+    role: string,
+    preview: string,
+    fraction: float,
+}
+
+export component ChatMinimap inherits Rectangle {
+    in property <[MinimapItem]> items;
+    callback navigate(float);
+    background: transparent;
+
+    Rectangle {
+        x: 10px;
+        y: 6px;
+        width: 3px;
+        height: parent.height - 12px;
+        border-radius: 2px;
+        background: Palette.border;
+        opacity: 0.7;
+    }
+    for item in root.items: Rectangle {
+        x: 0px;
+        y: (parent.height - 12px) * item.fraction;
+        width: 24px;
+        height: 12px;
+        background: touch.has-hover ? Palette.hover : transparent;
+        border-radius: 6px;
+
+        Rectangle {
+            x: 7px;
+            y: 3px;
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: item.role == "YOU" ? Palette.accent : Palette.success;
+            opacity: touch.has-hover ? 1.0 : 0.85;
+        }
+        if touch.has-hover: Rectangle {
+            x: -228px;
+            y: -22px;
+            width: 216px;
+            height: 58px;
+            background: Palette.glass;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Palette.border-strong;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 4px;
+                Text {
+                    text: item.role;
+                    color: Palette.accent;
+                    font-family: Palette.heading-font;
+                    font-size: 9px;
+                    letter-spacing: 1px;
+                }
+                Text {
+                    text: item.preview;
+                    color: Palette.text;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                    overflow: elide;
+                    height: 32px;
+                }
+            }
+        }
+        touch := TouchArea {
+            clicked => { root.navigate(item.fraction); }
+        }
+    }
+}

@@ -23,6 +23,7 @@ DEFAULTS = {
     "llm_provider": "lmstudio",
     "freellmapi_base_url": "",
     "freellmapi_model": "auto",
+    "memory_context": True,
     "voice_mode": "text_voice",
     "voice_choices": {},
     "maya_voice_choices": {},
@@ -117,9 +118,10 @@ class Preferences:
             self.values["speech_engine"] = DEFAULTS["speech_engine"]
 
         for key in ("animations", "sidebar", "right_panel", "wake_word",
-                    "hud_enabled", "hud_always_on_top", "hud_launch_on_start",
-                    "hud_show_activity", "hud_notifications", "hud_voice",
-                    "hud_screen_permission", "hud_collapsed"):
+                    "memory_context", "hud_enabled", "hud_always_on_top",
+                    "hud_launch_on_start", "hud_show_activity",
+                    "hud_notifications", "hud_voice", "hud_screen_permission",
+                    "hud_collapsed"):
             if not isinstance(self.values.get(key), bool):
                 self.values[key] = DEFAULTS[key]
 

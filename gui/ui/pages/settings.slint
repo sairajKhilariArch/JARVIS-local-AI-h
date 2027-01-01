@@ -10,6 +10,15 @@ export component SettingsPage inherits Rectangle {
     in property <bool> ready: false;
     in property <string> lmstudio-models: "";
     in property <string> ollama-models: "";
+    in property <[string]> model-names;
+    in property <[string]> model-ids;
+    in-out property <int> model-row: 0;
+    in property <string> model-active: "";
+    in property <string> model-provider: "";
+    callback select-model(string);
+    in-out property <bool> memory-context: true;
+    in property <bool> memory-context-active: true;
+    callback save-memory-context(bool);
     in property <string> speech-language: "auto";
     in property <bool> continuous-voice: false;
     in property <string> voice-state: "idle";
@@ -103,6 +112,12 @@ export component SettingsPage inherits Rectangle {
                         if root.lmstudio-models != "": Text { text: "LM Studio: " + root.lmstudio-models; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
                         if root.ollama-models != "": Text { text: "Ollama: " + root.ollama-models; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
                         if root.lmstudio-models == "" && root.ollama-models == "": Text { text: "Connect the backend to check local providers."; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
+                        Text { text: "Active model"; color: Palette.muted; font-size: 12px; }
+                        if root.model-names.length > 0: ComboBox { model: root.model-names; current-index <=> root.model-row; selected(value) => { if root.model-row >= 0 && root.model-row < root.model-ids.length { root.select-model(root.model-ids[root.model-row]); } } }
+                        if root.model-names.length == 0: Text { text: "No models reported yet. Check that the local provider is running."; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
+                        if root.model-provider != "": Text { text: "Provider: " + root.model-provider; color: Palette.muted; font-size: 12px; }
+                        HudButton { text: root.memory-context ? "Memory context: On" : "Memory context: Off"; accessible-label: "Toggle memory context"; clicked => { root.memory-context = !root.memory-context; root.save-memory-context(root.memory-context); } }
+                        Text { text: root.memory-context && !root.memory-context-active ? "Memory context is paused in temporary chats." : "Saved memories can be used as context in replies."; color: Palette.muted; font-size: 12px; wrap: word-wrap; }
                         if root.ready: HudButton { text: "Refresh"; clicked => { root.refresh-models(); } }
                     }
                 }

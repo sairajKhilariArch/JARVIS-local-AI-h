@@ -1336,7 +1336,14 @@ class JARVIS:
             getattr(self, "tool_system", None), "registry", None
         )
         tools = registry.json_schemas() if registry is not None else None
-        return system_prompt(self.language, tools=tools)
+        prompt = system_prompt(self.language, tools=tools)
+        context = str(getattr(self, "memory_context", "") or "").strip()
+        if context:
+            prompt += (
+                "\n\nRelevant saved memory context (use only if it helps; "
+                "do not mention these notes directly):\n" + context
+            )
+        return prompt
 
     def _trim_conversation(self):
 

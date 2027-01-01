@@ -36,21 +36,58 @@ fn is_connection_error(status: &str) -> bool {
 }
 fn refresh(ui: &MainWindow, w: &Workspace) {
     let chat = &w.chats[w.selected];
-    ui.set_messages(ModelRc::new(VecModel::from(
-        chat.messages
-            .iter()
-            .map(|m| ChatMessage {
-                role: m.role.clone().into(),
-                content: m.content.clone().into(),
-                display: markdown::display(&m.content).into(),
-            })
-            .collect::<Vec<_>>(),
-    )));
+    let filter = ui.get_chat_filter_query().trim().to_lowercase();
+    let terms: Vec<&str> = filter.split_whitespace().collect();
+    let mut messages = Vec::new();
+    let mut minimap = Vec::new();
+    for message in &chat.messages {
+        let haystack = format!("{} {}", message.role, message.content).to_lowercase();
+        let matches = terms.is_empty() || terms.iter().all(|term| haystack.contains(term));
+        if !matches {
+            continue;
+        }
+        messages.push(ChatMessage {
+            role: message.role.clone().into(),
+            content: message.content.clone().into(),
+            display: markdown::display(&message.content).into(),
+        });
+        let clean: String = message.content.split_whitespace().collect::<Vec<_>>().join(" ");
+        let preview: String = if clean.chars().count() > 110 {
+            format!("{}…", clean.chars().take(107).collect::<String>())
+        } else {
+            clean
+        };
+        minimap.push(MinimapItem {
+            role: message.role.clone().into(),
+            preview: preview.into(),
+            fraction: 0.0,
+        });
+    }
+    let filtered_count = minimap.len();
+    for (index, item) in minimap.iter_mut().enumerate() {
+        item.fraction = if filtered_count == 0 {
+            0.0
+        } else {
+            (index as f32 + 0.5) / filtered_count as f32
+        };
+    }
+    ui.set_messages(ModelRc::new(VecModel::from(messages)));
+    ui.set_minimap_items(ModelRc::new(VecModel::from(minimap)));
+    ui.set_chat_filter_active(!terms.is_empty());
+    ui.set_chat_filter_count(if terms.is_empty() {
+        0
+    } else {
+        filtered_count as i32
+    });
+    ui.set_chat_temporary(chat.temporary);
     ui.set_chat_titles(ModelRc::new(VecModel::from(
         w.chats
             .iter()
             .map(|c| slint::SharedString::from(c.title.clone()))
             .collect::<Vec<_>>(),
+    )));
+    ui.set_chat_temporary_flags(ModelRc::new(VecModel::from(
+        w.chats.iter().map(|c| c.temporary).collect::<Vec<_>>(),
     )));
     let metadata = w.chat_list_metadata();
     ui.set_chat_timestamps(ModelRc::new(VecModel::from(
@@ -60,6 +97,7 @@ fn refresh(ui: &MainWindow, w: &Workspace) {
             .collect::<Vec<_>>(),
     )));
     ui.set_chat_index(w.selected as i32);
+    ui.set_chat_scroll_token(ui.get_chat_scroll_token() + 1);
     search(ui, w, &ui.get_search_query());
 }
 fn search(ui: &MainWindow, w: &Workspace, q: &str) {
@@ -125,6 +163,22 @@ fn pick_file(filter: &str) -> String {
     let safe = filter.replace('\'', "''");
     let script = format!(
         "Add-Type -AssemblyName System.Windows.Forms; $d=New-Object System.Windows.Forms.OpenFileDialog; $d.Filter='{safe}'; if($d.ShowDialog() -eq 'OK'){{$d.FileName}}"
+    );
+    match std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-STA", "-Command", &script])
+        .output()
+    {
+        Ok(output) if output.status.success() => {
+            String::from_utf8_lossy(&output.stdout).trim().to_string()
+        }
+        _ => String::new(),
+    }
+}
+fn save_file(default_name: &str, filter: &str) -> String {
+    let safe_name = default_name.replace('\'', "''");
+    let safe_filter = filter.replace('\'', "''");
+    let script = format!(
+        "Add-Type -AssemblyName System.Windows.Forms; $d=New-Object System.Windows.Forms.SaveFileDialog; $d.FileName='{safe_name}'; $d.Filter='{safe_filter}'; if($d.ShowDialog() -eq 'OK'){{$d.FileName}}"
     );
     match std::process::Command::new("powershell.exe")
         .args(["-NoProfile", "-STA", "-Command", &script])
@@ -522,6 +576,62 @@ fn main() -> Result<(), slint::PlatformError> {
     let model_commands = commands.clone();
     ui.on_refresh_models(move || {
         let _ = model_commands.send(Command::ListModels);
+        let _ = model_commands.send(Command::ListModelOptions);
+    });
+    let filter_ui = ui.as_weak();
+    let filter_workspace = workspace.clone();
+    ui.on_filter_messages(move |value| {
+        if let Some(ui) = filter_ui.upgrade() {
+            ui.set_chat_filter_query(value);
+            let w = filter_workspace.lock().unwrap_or_else(|p| p.into_inner());
+            refresh(&ui, &w);
+        }
+    });
+    let export_ui = ui.as_weak();
+    let export_workspace = workspace.clone();
+    ui.on_export_chat(move |format| {
+        let Some(ui) = export_ui.upgrade() else {
+            return;
+        };
+        let (name, content) = {
+            let w = export_workspace.lock().unwrap_or_else(|p| p.into_inner());
+            match w.export_selected_as(&format) {
+                Ok(value) => value,
+                Err(e) => {
+                    ui.set_status(e.into());
+                    return;
+                }
+            }
+        };
+        let filter = match format.as_str() {
+            "md" => "Markdown|*.md",
+            "txt" => "Text|*.txt",
+            "json" => "JSON|*.json",
+            "html" => "HTML|*.html",
+            _ => "All files|*.*",
+        };
+        let weak = export_ui.clone();
+        std::thread::spawn(move || {
+            let path = save_file(&name, filter);
+            if path.is_empty() {
+                return;
+            }
+            let message = match std::fs::write(&path, content) {
+                Ok(()) => format!("Chat exported: {path}"),
+                Err(e) => format!("Export failed: {e}"),
+            };
+            let _ = weak.upgrade_in_event_loop(move |ui| ui.set_status(message.into()));
+        });
+    });
+    let model_select_commands = commands.clone();
+    ui.on_select_model(move |id| {
+        if !id.trim().is_empty() {
+            let _ = model_select_commands.send(Command::SetModel(id.to_string()));
+        }
+    });
+    let memory_commands = commands.clone();
+    ui.on_save_memory_context(move |enabled| {
+        let _ = memory_commands.send(Command::SetMemoryContext(enabled));
     });
     let agent_commands = commands.clone();
     ui.on_refresh_agents(move || {
@@ -694,6 +804,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     let weak = ui.as_weak();
     let w = workspace.clone();
+    let temp_commands = commands.clone();
     ui.on_new_chat(move || {
         if let Some(ui) = weak.upgrade() {
             if !ui.get_locked() {
@@ -701,14 +812,40 @@ fn main() -> Result<(), slint::PlatformError> {
                 w.set_draft(ui.get_prompt().to_string());
                 w.new_chat();
                 persist(&ui, &w);
+                ui.set_chat_filter_query("".into());
+                ui.set_chat_filter_open(false);
+                ui.set_export_open(false);
                 refresh(&ui, &w);
                 ui.set_prompt(w.draft().into());
                 ui.set_title_draft("".into());
+                let _ = temp_commands.send(Command::SetTemporaryChat(w.chats[w.selected].temporary));
             }
         }
     });
     let weak = ui.as_weak();
     let w = workspace.clone();
+    let temp_commands = commands.clone();
+    ui.on_new_temporary_chat(move || {
+        if let Some(ui) = weak.upgrade() {
+            if !ui.get_locked() {
+                let mut w = w.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                w.set_draft(ui.get_prompt().to_string());
+                w.new_temporary_chat();
+                persist(&ui, &w);
+                ui.set_chat_filter_query("".into());
+                ui.set_chat_filter_open(false);
+                ui.set_export_open(false);
+                refresh(&ui, &w);
+                ui.set_prompt(w.draft().into());
+                ui.set_title_draft("".into());
+                ui.set_page("Chat".into());
+                let _ = temp_commands.send(Command::SetTemporaryChat(w.chats[w.selected].temporary));
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    let w = workspace.clone();
+    let temp_commands = commands.clone();
     ui.on_select_chat(move |i| {
         if let Some(ui) = weak.upgrade() {
             if !ui.get_locked() && i >= 0 {
@@ -716,21 +853,30 @@ fn main() -> Result<(), slint::PlatformError> {
                 w.set_draft(ui.get_prompt().to_string());
                 w.select(i as usize);
                 persist(&ui, &w);
+                ui.set_chat_filter_query("".into());
+                ui.set_chat_filter_open(false);
+                ui.set_export_open(false);
                 refresh(&ui, &w);
                 ui.set_prompt(w.draft().into());
+                let _ = temp_commands.send(Command::SetTemporaryChat(w.chats[w.selected].temporary));
             }
         }
     });
     let weak = ui.as_weak();
     let w = workspace.clone();
+    let temp_commands = commands.clone();
     ui.on_delete_chat(move || {
         if let Some(ui) = weak.upgrade() {
             if !ui.get_locked() {
                 let mut w = w.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 w.delete();
                 persist(&ui, &w);
+                ui.set_chat_filter_query("".into());
+                ui.set_chat_filter_open(false);
+                ui.set_export_open(false);
                 refresh(&ui, &w);
                 ui.set_prompt(w.draft().into());
+                let _ = temp_commands.send(Command::SetTemporaryChat(w.chats[w.selected].temporary));
             }
         }
     });
@@ -789,6 +935,12 @@ fn main() -> Result<(), slint::PlatformError> {
                             let _ = settings_commands.send(Command::GetSettings);
                             let _ = settings_commands.send(Command::ListAudioDevices);
                             let _ = settings_commands.send(Command::ListModels);
+                            let _ = settings_commands.send(Command::ListModelOptions);
+                            let temporary = {
+                                let guard = w.lock().unwrap_or_else(|p| p.into_inner());
+                                guard.chats[guard.selected].temporary
+                            };
+                            let _ = settings_commands.send(Command::SetTemporaryChat(temporary));
                             let _ = settings_commands.send(Command::ListAgents);
                             let _ = settings_commands.send(Command::ListTools);
                             let _ = settings_commands.send(Command::GetTaskPlan);
@@ -902,6 +1054,21 @@ fn main() -> Result<(), slint::PlatformError> {
                         Event::ProviderModels(lmstudio, ollama) => {
                             ui.set_lmstudio_models(lmstudio.into());
                             ui.set_ollama_models(ollama.into());
+                        }
+                        Event::ModelOptions(models, active, provider) => {
+                            let (names, ids, row) = voice_rows(models, &active);
+                            ui.set_model_names(names);
+                            ui.set_model_ids(ids);
+                            ui.set_model_row(row);
+                            ui.set_model_active(active.clone().into());
+                            ui.set_model_provider(provider.into());
+                            if !active.is_empty() {
+                                log_activity(&ui, &activity, &format!("Model selected: {active}"));
+                            }
+                        }
+                        Event::MemoryContext(enabled, active) => {
+                            ui.set_memory_context(enabled);
+                            ui.set_memory_context_active(active);
                         }
                         Event::ScreenResult(data) => {
                             if let Ok(value) = serde_json::from_str::<serde_json::Value>(&data) {
@@ -1145,6 +1312,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             let preview = turn.preview();
                             ui.set_streaming_display(markdown::display(&preview).into());
                             ui.set_streaming_text(preview.into());
+                            ui.set_chat_follow_token(ui.get_chat_follow_token() + 1);
                         }
                         Event::Replace(t) => {
                             let mut turn = turn.lock().unwrap_or_else(|p| p.into_inner());
@@ -1152,6 +1320,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             let preview = turn.preview();
                             ui.set_streaming_display(markdown::display(&preview).into());
                             ui.set_streaming_text(preview.into());
+                            ui.set_chat_follow_token(ui.get_chat_follow_token() + 1);
                         }
                         Event::Reply(t) => {
                             let mut turn = turn.lock().unwrap_or_else(|p| p.into_inner());
@@ -1159,6 +1328,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             let preview = turn.preview();
                             ui.set_streaming_display(markdown::display(&preview).into());
                             ui.set_streaming_text(preview.into());
+                            ui.set_chat_follow_token(ui.get_chat_follow_token() + 1);
                         }
                         event @ (Event::Cancelled | Event::Failed) => {
                             ui.set_voice_state("idle".into());

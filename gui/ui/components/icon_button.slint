@@ -28,6 +28,7 @@ export component IconButton inherits Rectangle {
     if root.icon == "approvals": Image { source: @image-url("../../assets/icons/approvals.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
     if root.icon == "saarthi": Image { source: @image-url("../../assets/icons/saarthi.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
     if root.icon == "edit": Image { source: @image-url("../../assets/icons/edit.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
+    if root.icon == "incognito": Image { source: @image-url("../../assets/icons/incognito.svg"); x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: 18px; height: 18px; }
     touch := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
     if root.label != "": Tooltip { text: @markdown("\{root.label}"); }
 }
