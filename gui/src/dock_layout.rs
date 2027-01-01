@@ -104,6 +104,55 @@ impl Default for LayoutModel {
 }
 
 impl LayoutModel {
+    /// Returns a registered view by its stable ID.
+    pub fn view(&self, view_id: &str) -> Option<&View> {
+        self.views.iter().find(|view| view.id == view_id)
+    }
+
+    /// Changes whether a view is shown in its current container.
+    pub fn set_view_visible(&mut self, view_id: &str, visible: bool) -> Result<(), String> {
+        let view = self.views.iter_mut().find(|view| view.id == view_id)
+            .ok_or_else(|| format!("Unknown view: {view_id}"))?;
+        view.visible = visible;
+        Ok(())
+    }
+
+    /// Changes a view's collapsed state without changing its visibility.
+    pub fn set_view_collapsed(&mut self, view_id: &str, collapsed: bool) -> Result<(), String> {
+        let view = self.views.iter_mut().find(|view| view.id == view_id)
+            .ok_or_else(|| format!("Unknown view: {view_id}"))?;
+        view.collapsed = collapsed;
+        Ok(())
+    }
+
+    /// Toggles the collapsed state and returns the new state.
+    pub fn toggle_view_collapsed(&mut self, view_id: &str) -> Result<bool, String> {
+        let view = self.views.iter_mut().find(|view| view.id == view_id)
+            .ok_or_else(|| format!("Unknown view: {view_id}"))?;
+        view.collapsed = !view.collapsed;
+        Ok(view.collapsed)
+    }
+
+    /// Reorders a view within its current container. The target index is the
+    /// final index after moving. Cross-container moves belong to Phase 3.
+    pub fn reorder_view(
+        &mut self,
+        container_id: &str,
+        view_id: &str,
+        target_index: usize,
+    ) -> Result<(), String> {
+        let container = self.containers.iter_mut().find(|c| c.id == container_id)
+            .ok_or_else(|| format!("Unknown container: {container_id}"))?;
+        let current_index = container.views.iter().position(|id| id == view_id)
+            .ok_or_else(|| format!("View '{view_id}' is not in container '{container_id}'"))?;
+        if target_index >= container.views.len() {
+            return Err(format!("Target index {target_index} is out of range for container '{container_id}'"));
+        }
+        let view = container.views.remove(current_index);
+        container.views.insert(target_index, view);
+        self.validate()
+    }
+
     /// Checks identity, ownership, and ordering references before a layout is used.
     pub fn validate(&self) -> Result<(), String> {
         if self.version != LAYOUT_VERSION {
@@ -265,6 +314,88 @@ fn required_bool(value: &Value, key: &str) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn layout_with_three_views() -> LayoutModel {
+        let mut layout = LayoutModel::default();
+        layout.containers[0].views.extend(["files".into(), "outline".into()]);
+        layout.views.extend([
+            View { id: "files".into(), title: "Files".into(), container_id: "primary-sidebar".into(), visible: true, collapsed: false },
+            View { id: "outline".into(), title: "Outline".into(), container_id: "primary-sidebar".into(), visible: true, collapsed: false },
+        ]);
+        layout
+    }
+
+    #[test]
+    fn can_hide_and_show_a_view_without_changing_its_collapse_state() {
+        let mut layout = LayoutModel::default();
+        layout.set_view_collapsed("conversations", true).unwrap();
+        layout.set_view_visible("conversations", false).unwrap();
+        assert!(!layout.view("conversations").unwrap().visible);
+        assert!(layout.view("conversations").unwrap().collapsed);
+        layout.set_view_visible("conversations", true).unwrap();
+        assert!(layout.view("conversations").unwrap().visible);
+        assert!(layout.view("conversations").unwrap().collapsed);
+    }
+
+    #[test]
+    fn can_collapse_and_expand_a_view() {
+        let mut layout = LayoutModel::default();
+        layout.set_view_collapsed("conversations", true).unwrap();
+        assert!(layout.view("conversations").unwrap().collapsed);
+        layout.set_view_collapsed("conversations", false).unwrap();
+        assert!(!layout.view("conversations").unwrap().collapsed);
+    }
+
+    #[test]
+    fn toggle_returns_the_new_collapsed_state() {
+        let mut layout = LayoutModel::default();
+        assert!(layout.toggle_view_collapsed("conversations").unwrap());
+        assert!(!layout.toggle_view_collapsed("conversations").unwrap());
+    }
+
+    #[test]
+    fn can_reorder_views_inside_their_container() {
+        let mut layout = layout_with_three_views();
+        layout.reorder_view("primary-sidebar", "outline", 0).unwrap();
+        assert_eq!(layout.containers[0].views, vec!["outline", "conversations", "files"]);
+        assert!(layout.validate().is_ok());
+    }
+
+    #[test]
+    fn reordering_to_the_same_index_is_valid() {
+        let mut layout = layout_with_three_views();
+        layout.reorder_view("primary-sidebar", "files", 1).unwrap();
+        assert_eq!(layout.containers[0].views, vec!["conversations", "files", "outline"]);
+    }
+
+    #[test]
+    fn rejects_reordering_to_an_out_of_range_index() {
+        let mut layout = layout_with_three_views();
+        assert!(layout.reorder_view("primary-sidebar", "files", 3).unwrap_err().contains("out of range"));
+    }
+
+    #[test]
+    fn rejects_reordering_a_view_from_another_container() {
+        let mut layout = layout_with_three_views();
+        assert!(layout.reorder_view("bottom-panel", "files", 0).unwrap_err().contains("is not in container"));
+    }
+
+    #[test]
+    fn rejects_unknown_view_state_changes() {
+        let mut layout = LayoutModel::default();
+        assert!(layout.set_view_visible("missing", false).is_err());
+        assert!(layout.set_view_collapsed("missing", true).is_err());
+        assert!(layout.toggle_view_collapsed("missing").is_err());
+    }
+
+    #[test]
+    fn visibility_and_collapse_state_survive_json_round_trip() {
+        let mut layout = LayoutModel::default();
+        layout.set_view_visible("conversations", false).unwrap();
+        layout.set_view_collapsed("conversations", true).unwrap();
+        let restored = LayoutModel::from_json(&layout.to_json().unwrap()).unwrap();
+        assert_eq!(restored, layout);
+    }
 
     #[test]
     fn default_layout_is_valid_and_has_all_dock_locations() {
