@@ -490,7 +490,7 @@ export component MainWindow inherits Window {
                         value <=> root.right-dock-width;
                         minimum: 180px;
                         maximum: 480px;
-                        resized(value) => { root.dock-panel-size-changed("system", value / 1px); }
+                        resized(value) => { root.dock-panel-size-changed("right", value / 1px); }
                     }
                     if root.conversations-view-visible && root.conversations-view-location == "right" && !root.conversations-view-collapsed: DockConversationsPanel {
                         dock-location: "right";
@@ -528,7 +528,7 @@ export component MainWindow inherits Window {
                         value <=> root.system-panel-width;
                         minimum: 210px;
                         maximum: 380px;
-                        resized(value) => { root.dock-panel-size-changed("right", value / 1px); }
+                        resized(value) => { root.dock-panel-size-changed("system", value / 1px); }
                     }
                     if root.width >= 1200px: SystemPanel {
                         width: root.system-panel-width;
