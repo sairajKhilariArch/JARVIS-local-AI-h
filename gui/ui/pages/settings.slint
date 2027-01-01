@@ -92,8 +92,8 @@ export component SettingsPage inherits Rectangle {
                     height: 152px; background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
                     VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2;
                         Text { text: "Appearance"; color: Palette.text; font-size: 15px; }
-                        HudButton { text: root.reduce-motion ? "Reduced motion: On" : "Reduced motion: Off"; clicked => { root.save-motion(!root.reduce-motion); } }
-                        HudButton { text: root.compact ? "Compact spacing: On" : "Compact spacing: Off"; clicked => { root.save-compact(!root.compact); } }
+                        HudButton { text: root.reduce-motion ? "Reduced motion  •  ON" : "Reduced motion  •  OFF"; active: root.reduce-motion; clicked => { root.save-motion(!root.reduce-motion); } }
+                        HudButton { text: root.compact ? "Compact spacing  •  ON" : "Compact spacing  •  OFF"; active: root.compact; clicked => { root.save-compact(!root.compact); } }
                     }
                 }
                 if root.section == "AI Models": Rectangle {
@@ -111,13 +111,13 @@ export component SettingsPage inherits Rectangle {
                     Rectangle { background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
                         VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2;
                             Text { text: "Voice & responses"; color: Palette.text; font-size: 15px; }
-                            HudButton { text: root.auto-speak ? "Speak replies: On" : "Speak replies: Off"; clicked => { root.save-auto-speak(!root.auto-speak); } }
+                            HudButton { text: root.auto-speak ? "Speak replies  •  ON" : "Speak replies  •  OFF"; active: root.auto-speak; clicked => { root.save-auto-speak(!root.auto-speak); } }
                             if root.ready: VerticalLayout {
                                 spacing: Sizing.space-2;
                                 Text { text: "Voice modes"; color: Palette.muted; font-size: 12px; }
                                 HorizontalLayout {
                                     spacing: 6px;
-                                    HudButton { text: root.continuous-voice ? "Stop voice" : "Voice conversation"; accessible-label: "Voice conversation"; enabled: root.continuous-voice || root.voice-state == "idle"; clicked => { if root.continuous-voice { root.continuous-voice-stop(); } else { root.continuous-voice-start(); } } }
+                                    HudButton { text: root.continuous-voice ? "Voice conversation  •  ON" : "Voice conversation  •  OFF"; accessible-label: "Voice conversation"; active: root.continuous-voice; enabled: root.continuous-voice || root.voice-state == "idle"; clicked => { if root.continuous-voice { root.continuous-voice-stop(); } else { root.continuous-voice-start(); } } }
                                     HudButton { text: "Hey JARVIS"; accessible-label: "Hey JARVIS wake word mode"; enabled: !root.continuous-voice && root.voice-state == "idle"; clicked => { root.wake-voice-start(); } }
                                     if root.voice-state == "speaking": HudButton { text: "Interrupt"; clicked => { root.interrupt-speech(); } }
                                 }
@@ -181,7 +181,7 @@ export component SettingsPage inherits Rectangle {
                         background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
                         VerticalLayout { padding: Sizing.space-3; spacing: Sizing.space-2;
                             Text { text: "Managed memory"; color: Palette.accent; }
-                            HudButton { text: root.memory-enabled ? "Disable managed memory" : "Enable managed memory"; clicked => { root.manage-memory("privacy", "", "", root.memory-enabled ? 0 : 1); } }
+                            HudButton { text: root.memory-enabled ? "Managed memory  •  ON" : "Managed memory  •  OFF"; active: root.memory-enabled; clicked => { root.manage-memory("privacy", "", "", root.memory-enabled ? 0 : 1); } }
                             memory-query := LineEdit { placeholder-text: "Memory text or search"; }
                             memory-id := SpinBox { minimum: 0; maximum: 1000000; }
                             HorizontalLayout { HudButton { text: "Search"; clicked => { root.manage-memory("list", memory-query.text, "", 0); } } HudButton { text: "Add"; clicked => { root.manage-memory("prepare", memory-query.text, "add", 0); } } HudButton { text: "Edit"; clicked => { root.manage-memory("prepare", memory-query.text, "edit", memory-id.value); } } HudButton { text: "Delete"; clicked => { root.manage-memory("prepare", memory-query.text, "delete", memory-id.value); } } }
