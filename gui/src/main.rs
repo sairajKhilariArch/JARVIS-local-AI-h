@@ -272,6 +272,9 @@ fn voice_rows(
 }
 fn main() -> Result<(), slint::PlatformError> {
     let ui = MainWindow::new()?;
+    let dock_transfer = ui.global::<DockTransferApi>();
+    dock_transfer.on_make_transfer(|view_id| slint::DataTransfer::from(view_id));
+    dock_transfer.on_read_transfer(|transfer| transfer.plain_text().unwrap_or_default());
     if let Ok(size) = std::env::var("JARVIS_GUI_WINDOW_SIZE") {
         let mut parts = size.split('x');
         if let (Some(w), Some(h)) = (
