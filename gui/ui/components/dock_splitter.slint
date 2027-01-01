@@ -1,0 +1,34 @@
+import { Palette } from "../theme.slint";
+
+/// Reusable mouse/touch splitter. The value is clamped to its configured bounds.
+export component DockSplitter inherits Rectangle {
+    in-out property <length> value: 244px;
+    in property <length> minimum: 180px;
+    in property <length> maximum: 420px;
+    in property <bool> vertical: true;
+    in property <bool> reverse: false;
+
+    width: root.vertical ? 6px : 100%;
+    height: root.vertical ? 100% : 6px;
+    background: touch.pressed ? Palette.accent : touch.has-hover ? Palette.border : transparent;
+
+    touch := TouchArea {
+        mouse-cursor: root.vertical ? MouseCursor.ew-resize : MouseCursor.ns-resize;
+        property <length> initial-value: root.value;
+
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                self.initial-value = root.value;
+            }
+        }
+
+        moved => {
+            if (self.pressed) {
+                property <length> unused;
+                root.value = max(root.minimum, min(root.maximum,
+                    self.initial-value + (root.reverse ? -1 : 1) *
+                    (root.vertical ? self.mouse-x - self.pressed-x : self.mouse-y - self.pressed-y)));
+            }
+        }
+    }
+}
