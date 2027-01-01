@@ -9,7 +9,7 @@ export component ToolsPage inherits Rectangle {
     in property <bool> ready: false;
     callback refresh();
     background: transparent;
-    VerticalLayout {
+    VerticalLayout { x: 0px; y: 0px; width: parent.width; height: parent.height;
         horizontal-stretch: 1;
         vertical-stretch: 1;
         alignment: start;
@@ -35,9 +35,11 @@ export component ToolsPage inherits Rectangle {
             horizontal-stretch: 1;
             vertical-stretch: 1;
             VerticalLayout {
+                width: parent.width;
                 alignment: start;
                 spacing: 12px;
                 if root.recent.length > 0: Rectangle {
+                    horizontal-stretch: 1;
                     background: Palette.panel;
                     border-radius: 14px;
                     border-width: 1px;
@@ -50,6 +52,7 @@ export component ToolsPage inherits Rectangle {
                     }
                 }
                 if root.tools.length > 0: Rectangle {
+                    horizontal-stretch: 1;
                     background: Palette.panel;
                     border-radius: 14px;
                     border-width: 1px;

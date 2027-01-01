@@ -8,7 +8,7 @@ export component AgentsPage inherits Rectangle {
     in property <bool> ready: false;
     callback refresh();
     background: transparent;
-    VerticalLayout {
+    VerticalLayout { x: 0px; y: 0px; width: parent.width; height: parent.height;
         horizontal-stretch: 1;
         vertical-stretch: 1;
         alignment: start;
@@ -31,6 +31,7 @@ export component AgentsPage inherits Rectangle {
             Text { text: "Connect the backend to list agents."; color: Palette.muted; horizontal-alignment: center; vertical-alignment: center; }
         }
         if root.agents.length > 0: Rectangle {
+            horizontal-stretch: 1;
             vertical-stretch: 1;
             background: Palette.panel;
             border-radius: 14px;
@@ -39,6 +40,7 @@ export component AgentsPage inherits Rectangle {
             ScrollView {
                 vertical-stretch: 1;
                 VerticalLayout {
+                    width: parent.width;
                     alignment: start;
                     padding: 14px;
                     spacing: 10px;
