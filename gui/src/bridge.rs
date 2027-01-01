@@ -33,6 +33,9 @@ pub enum Command {
     ListAudioDevices,
     SetAudioDevices(Option<i64>, Option<i64>),
     SetSpeechLanguage(String),
+    SetSpeechEngine(String),
+    SetVoice(String, String),
+    PreviewVoice(String, String),
     SetVoiceParameters(i32, i32),
     ResolveApproval(String, bool),
     Text(String),
@@ -63,6 +66,8 @@ pub enum Event {
     VoiceTranscript(String),
     VoiceDone,
     SpeechLanguage(String),
+    VoiceEngines(Vec<(String, String)>, String),
+    VoiceList(String, Vec<(String, String)>, String),
     ProviderModels(String, String),
     ScreenResult(String),
     SaarthiResult(String),
@@ -382,6 +387,48 @@ fn reader<R: std::io::Read, W: Write>(
                     scoped(&tx, generation, Event::SpeechLanguage(language.into()));
                 }
             }
+            "voice_engines" => {
+                let engines = value
+                    .get("engines")
+                    .and_then(Value::as_array)
+                    .map(|items| {
+                        items
+                            .iter()
+                            .map(|item| {
+                                (field(item, "id").to_owned(), field(item, "name").to_owned())
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                scoped(
+                    &tx,
+                    generation,
+                    Event::VoiceEngines(engines, field(&value, "active").to_owned()),
+                );
+            }
+            "voice_list" => {
+                let voices = value
+                    .get("voices")
+                    .and_then(Value::as_array)
+                    .map(|items| {
+                        items
+                            .iter()
+                            .map(|item| {
+                                (field(item, "id").to_owned(), field(item, "name").to_owned())
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                scoped(
+                    &tx,
+                    generation,
+                    Event::VoiceList(
+                        field(&value, "language").to_owned(),
+                        voices,
+                        field(&value, "selected").to_owned(),
+                    ),
+                );
+            }
             "provider_models" => scoped(
                 &tx,
                 generation,
@@ -468,6 +515,9 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                 | Command::ListAudioDevices
                 | Command::SetAudioDevices(_, _)
                 | Command::SetSpeechLanguage(_)
+                | Command::SetSpeechEngine(_)
+                | Command::SetVoice(_, _)
+                | Command::PreviewVoice(_, _)
                 | Command::SetVoiceParameters(_, _)
                 | Command::ResolveApproval(_, _) => {
                     if let Some((_, writer, ready, _)) = &session {
@@ -540,6 +590,27 @@ pub fn start() -> (mpsc::Sender<Command>, mpsc::Receiver<Event>) {
                                     continue;
                                 }
                                 json!({"type":"set_speech_language","language":language})
+                            }
+                            Command::SetSpeechEngine(engine) => {
+                                if !matches!(engine.as_str(), "piper" | "maya") {
+                                    emit(&event_tx, "Unsupported speech engine");
+                                    continue;
+                                }
+                                json!({"type":"set_speech_engine","engine":engine})
+                            }
+                            Command::SetVoice(language, voice) => {
+                                if !matches!(language.as_str(), "en" | "hi" | "mr") || voice.is_empty() {
+                                    emit(&event_tx, "Invalid voice selection");
+                                    continue;
+                                }
+                                json!({"type":"set_voice","language":language,"voice":voice})
+                            }
+                            Command::PreviewVoice(language, voice) => {
+                                if !matches!(language.as_str(), "en" | "hi" | "mr") || voice.is_empty() {
+                                    emit(&event_tx, "Invalid voice preview");
+                                    continue;
+                                }
+                                json!({"type":"preview_voice","language":language,"voice":voice})
                             }
                             _ => unreachable!(),
                         };

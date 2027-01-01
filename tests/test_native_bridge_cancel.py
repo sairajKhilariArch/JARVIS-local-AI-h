@@ -364,7 +364,7 @@ bridge.main(Fake(), commands())
             if not done.wait(2):
                 raise RuntimeError("speaker operation timeout")
             yield json.dumps({"type": "shutdown"})
-        with patch.dict(sys.modules, {"brain.voice.speaker": speaker}), patch.object(bridge, "emit", side_effect=capture):
+        with patch.dict(sys.modules, {"brain.voice.speaker": speaker}), patch.object(bridge, "emit", side_effect=capture), patch.object(bridge, "load_voice_preferences", return_value=None):
             bridge.main(Assistant(), commands())
         self.assertTrue(any(kind == "error" for kind, _ in events))
         self.assertEqual(sum(kind == "voice_done" for kind, _ in events), 1)

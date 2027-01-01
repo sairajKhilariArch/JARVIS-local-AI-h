@@ -180,6 +180,26 @@ fn flush_queue(
     refresh_queue(ui, queue);
     true
 }
+fn voice_rows(
+    rows: Vec<(String, String)>,
+    selected: &str,
+) -> (ModelRc<slint::SharedString>, ModelRc<slint::SharedString>, i32) {
+    let mut names = Vec::new();
+    let mut ids = Vec::new();
+    let mut row = 0i32;
+    for (index, (id, name)) in rows.into_iter().enumerate() {
+        if id == selected {
+            row = index as i32;
+        }
+        ids.push(slint::SharedString::from(id));
+        names.push(slint::SharedString::from(name));
+    }
+    (
+        ModelRc::new(VecModel::from(names)),
+        ModelRc::new(VecModel::from(ids)),
+        row,
+    )
+}
 fn main() -> Result<(), slint::PlatformError> {
     let ui = MainWindow::new()?;
     if let Ok(size) = std::env::var("JARVIS_GUI_WINDOW_SIZE") {
@@ -515,6 +535,24 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_set_speech_language(move |language| {
         let _ = language_commands.send(Command::SetSpeechLanguage(language.to_string()));
     });
+    let engine_commands = commands.clone();
+    ui.on_select_speech_engine(move |engine| {
+        if !engine.is_empty() {
+            let _ = engine_commands.send(Command::SetSpeechEngine(engine.to_string()));
+        }
+    });
+    let voice_commands = commands.clone();
+    ui.on_select_language_voice(move |language, voice| {
+        if !language.is_empty() && !voice.is_empty() {
+            let _ = voice_commands.send(Command::SetVoice(language.to_string(), voice.to_string()));
+        }
+    });
+    let preview_commands = commands.clone();
+    ui.on_preview_language_voice(move |language, voice| {
+        if !language.is_empty() && !voice.is_empty() {
+            let _ = preview_commands.send(Command::PreviewVoice(language.to_string(), voice.to_string()));
+        }
+    });
     let settings_commands = commands.clone();
     let connect = commands.clone();
     let state = session.clone();
@@ -834,6 +872,33 @@ fn main() -> Result<(), slint::PlatformError> {
                             ui.set_approval_message("".into());
                         }
                         Event::SpeechLanguage(language) => ui.set_speech_language(language.into()),
+                        Event::VoiceEngines(engines, active) => {
+                            let (names, ids, row) = voice_rows(engines, &active);
+                            ui.set_voice_engine_names(names);
+                            ui.set_voice_engine_ids(ids);
+                            ui.set_voice_engine_row(row);
+                        }
+                        Event::VoiceList(language, voices, selected) => {
+                            let (names, ids, row) = voice_rows(voices, &selected);
+                            match language.as_str() {
+                                "en" => {
+                                    ui.set_voice_en_names(names);
+                                    ui.set_voice_en_ids(ids);
+                                    ui.set_voice_en_row(row);
+                                }
+                                "hi" => {
+                                    ui.set_voice_hi_names(names);
+                                    ui.set_voice_hi_ids(ids);
+                                    ui.set_voice_hi_row(row);
+                                }
+                                "mr" => {
+                                    ui.set_voice_mr_names(names);
+                                    ui.set_voice_mr_ids(ids);
+                                    ui.set_voice_mr_row(row);
+                                }
+                                _ => {}
+                            }
+                        }
                         Event::ProviderModels(lmstudio, ollama) => {
                             ui.set_lmstudio_models(lmstudio.into());
                             ui.set_ollama_models(ollama.into());

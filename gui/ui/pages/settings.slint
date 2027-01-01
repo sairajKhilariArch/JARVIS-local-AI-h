@@ -40,6 +40,21 @@ export component SettingsPage inherits Rectangle {
     callback select-audio(int,int);
     callback set-language(string);
     callback set-voice(int,int);
+    in property <[string]> voice-engine-names;
+    in property <[string]> voice-engine-ids;
+    in-out property <int> voice-engine-row: 0;
+    in property <[string]> voice-en-names;
+    in property <[string]> voice-en-ids;
+    in-out property <int> voice-en-row: 0;
+    in property <[string]> voice-hi-names;
+    in property <[string]> voice-hi-ids;
+    in-out property <int> voice-hi-row: 0;
+    in property <[string]> voice-mr-names;
+    in property <[string]> voice-mr-ids;
+    in-out property <int> voice-mr-row: 0;
+    callback select-speech-engine(string);
+    callback select-language-voice(string,string);
+    callback preview-language-voice(string,string);
     callback refresh-saarthi();
     callback saarthi-action(string,string,string,string);
     callback manage-memory(string,string,string,int);
@@ -106,8 +121,25 @@ export component SettingsPage inherits Rectangle {
                                     HudButton { text: "Hey JARVIS"; accessible-label: "Hey JARVIS wake word mode"; enabled: !root.continuous-voice && root.voice-state == "idle"; clicked => { root.wake-voice-start(); } }
                                     if root.voice-state == "speaking": HudButton { text: "Interrupt"; clicked => { root.interrupt-speech(); } }
                                 }
+                                Text { text: "Speech engine"; color: Palette.muted; font-size: 12px; }
+                                if root.voice-engine-names.length > 0: ComboBox { model: root.voice-engine-names; current-index <=> root.voice-engine-row; selected(value) => { if root.voice-engine-row >= 0 && root.voice-engine-row < root.voice-engine-ids.length { root.select-speech-engine(root.voice-engine-ids[root.voice-engine-row]); } } }
+                                Text { text: "English voice"; color: Palette.muted; font-size: 12px; }
+                                if root.voice-en-names.length > 0: HorizontalLayout { spacing: 6px;
+                                    ComboBox { horizontal-stretch: 1; model: root.voice-en-names; current-index <=> root.voice-en-row; selected(value) => { if root.voice-en-row >= 0 && root.voice-en-row < root.voice-en-ids.length { root.select-language-voice("en", root.voice-en-ids[root.voice-en-row]); } } }
+                                    HudButton { text: "Preview"; accessible-label: "Preview English voice"; enabled: root.voice-en-row >= 0 && root.voice-en-row < root.voice-en-ids.length && root.voice-en-ids[root.voice-en-row] != ""; clicked => { root.preview-language-voice("en", root.voice-en-ids[root.voice-en-row]); } }
+                                }
+                                Text { text: "Hindi voice"; color: Palette.muted; font-size: 12px; }
+                                if root.voice-hi-names.length > 0: HorizontalLayout { spacing: 6px;
+                                    ComboBox { horizontal-stretch: 1; model: root.voice-hi-names; current-index <=> root.voice-hi-row; selected(value) => { if root.voice-hi-row >= 0 && root.voice-hi-row < root.voice-hi-ids.length { root.select-language-voice("hi", root.voice-hi-ids[root.voice-hi-row]); } } }
+                                    HudButton { text: "Preview"; accessible-label: "Preview Hindi voice"; enabled: root.voice-hi-row >= 0 && root.voice-hi-row < root.voice-hi-ids.length && root.voice-hi-ids[root.voice-hi-row] != ""; clicked => { root.preview-language-voice("hi", root.voice-hi-ids[root.voice-hi-row]); } }
+                                }
+                                Text { text: "Marathi voice"; color: Palette.muted; font-size: 12px; }
+                                if root.voice-mr-names.length > 0: HorizontalLayout { spacing: 6px;
+                                    ComboBox { horizontal-stretch: 1; model: root.voice-mr-names; current-index <=> root.voice-mr-row; selected(value) => { if root.voice-mr-row >= 0 && root.voice-mr-row < root.voice-mr-ids.length { root.select-language-voice("mr", root.voice-mr-ids[root.voice-mr-row]); } } }
+                                    HudButton { text: "Preview"; accessible-label: "Preview Marathi voice"; enabled: root.voice-mr-row >= 0 && root.voice-mr-row < root.voice-mr-ids.length && root.voice-mr-ids[root.voice-mr-row] != ""; clicked => { root.preview-language-voice("mr", root.voice-mr-ids[root.voice-mr-row]); } }
+                                }
                                 Text { text: "Speech language"; color: Palette.muted; font-size: 12px; }
-                                ComboBox { model: ["Automatic", "English", "Hindi", "Marathi"]; current-index: root.speech-language == "en" ? 1 : root.speech-language == "hi" ? 2 : root.speech-language == "mr" ? 3 : 0; selected(index) => { root.set-language(index == 1 ? "en" : index == 2 ? "hi" : index == 3 ? "mr" : "auto"); } }
+                                ComboBox { model: ["Automatic", "English", "Hindi", "Marathi"]; current-index: root.speech-language == "en" ? 1 : root.speech-language == "hi" ? 2 : root.speech-language == "mr" ? 3 : 0; selected(value) => { root.set-language(value == "English" ? "en" : value == "Hindi" ? "hi" : value == "Marathi" ? "mr" : "auto"); } }
                                 HorizontalLayout { Text { text: "Voice speed"; color: Palette.muted; } Rectangle { horizontal-stretch: 1; } Text { text: root.voice-speed + "%"; color: Palette.text; } }
                                 Slider { minimum: 50; maximum: 200; value: root.voice-speed; changed(value) => { root.set-voice(value, root.voice-volume); } }
                                 HorizontalLayout { Text { text: "Voice volume"; color: Palette.muted; } Rectangle { horizontal-stretch: 1; } Text { text: root.voice-volume + "%"; color: Palette.text; } }

@@ -257,6 +257,138 @@ def wait_for_wake(stop):
                 return True
     return False
 
+_VOICE_LANGUAGES = ("en", "hi", "mr")
+_ENGINE_LABELS = {"piper": "Piper", "maya": "Maya 2 Native"}
+
+def load_voice_preferences():
+    """User interface preferences, or None when they cannot be read."""
+    try:
+        from brain.app.ui.prefs import Preferences
+        return Preferences()
+    except Exception:
+        return None
+
+def _engine_rows(agent):
+    return [{"id": engine_id, "name": _ENGINE_LABELS.get(engine_id, engine_id.title())}
+            for engine_id in agent.available_engines()]
+
+def _voice_rows(agent, prefs, code):
+    """Voice rows and the selected id for one language on the active engine."""
+    if agent.active_engine_id == "maya":
+        try:
+            from brain.voice.maya_engine import DEFAULT_VOICE, VOICES, voices_for
+        except Exception:
+            return [{"id": "", "name": "No voice downloaded"}], ""
+        saved = prefs.get("maya_voice_choices") if prefs is not None else None
+        saved = saved if isinstance(saved, dict) else {}
+        picked = str(saved.get(code) or "")
+        rows, names = [], []
+        for info in voices_for(code):
+            name = str(info.get("name", ""))
+            if not name:
+                continue
+            gender = str(info.get("gender", "")).strip()
+            names.append(name)
+            rows.append({"id": name, "name": f"{name} · {gender}" if gender else name})
+        if picked not in names:
+            default = str(DEFAULT_VOICE)
+            picked = default if default in names else (names[0] if names else "")
+        if not rows:
+            rows = [{"id": "", "name": "No voice downloaded"}]
+            picked = ""
+        return rows, picked
+    catalog = getattr(Settings, "PIPER_VOICES", {}) or {}
+    choices = getattr(Settings, "PIPER_VOICE_CHOICES", {}) or {}
+    picked = str(choices.get(code) or "")
+    rows = []
+    for voice_id, info in catalog.items():
+        if not isinstance(info, dict) or info.get("language") != code:
+            continue
+        path = info.get("path")
+        if not path or not Path(path).is_file():
+            continue
+        name = str(info.get("name") or voice_id)
+        gender = str(info.get("gender") or "").strip()
+        label = f"{name} · {gender}" if gender else name
+        if info.get("default"):
+            label += " · Default"
+        rows.append({"id": str(voice_id), "name": label})
+    ids = [row["id"] for row in rows]
+    if picked not in ids:
+        picked = ids[0] if ids else ""
+    if not rows:
+        rows = [{"id": "", "name": "No voice downloaded"}]
+    return rows, picked
+
+def emit_voice_settings(agent, prefs):
+    emit("voice_engines", engines=_engine_rows(agent), active=agent.active_engine_id)
+    for code in _VOICE_LANGUAGES:
+        rows, selected = _voice_rows(agent, prefs, code)
+        emit("voice_list", language=code, voices=rows, selected=selected)
+
+def apply_saved_voices(agent, prefs, engine_id):
+    """Apply saved per-language voices to one engine. Errors stay quiet."""
+    if prefs is None:
+        return
+    choices = prefs.get("maya_voice_choices" if engine_id == "maya" else "voice_choices")
+    if not isinstance(choices, dict):
+        return
+    catalog = getattr(Settings, "PIPER_VOICES", {}) or {}
+    for code, value in choices.items():
+        if code not in _VOICE_LANGUAGES or not isinstance(value, str) or not value.strip():
+            continue
+        if engine_id != "maya":
+            info = catalog.get(value)
+            if not isinstance(info, dict) or info.get("language") != code:
+                continue
+            Settings.PIPER_VOICE_CHOICES[code] = value
+        try:
+            agent.engine.set_voice(code, value)
+        except Exception:
+            pass
+
+def create_speech_agent():
+    """Shared speech agent with the saved engine and voices applied."""
+    from brain.voice.speech_agent import SpeechAgent
+    prefs = load_voice_preferences()
+    agent = SpeechAgent()
+    if prefs is not None:
+        engine_id = str(prefs.get("speech_engine") or "piper")
+        if engine_id in agent.available_engines():
+            try:
+                agent.set_engine(engine_id)
+            except Exception:
+                pass
+        apply_saved_voices(agent, prefs, agent.active_engine_id)
+    return agent, prefs
+
+def reply_language(text, assistant=None):
+    """Speech language for one reply: the text first, then saved defaults."""
+    try:
+        from brain.language.detector import detect_language
+        detection = detect_language(text)
+        if not detection.needs_clarification and detection.language in _VOICE_LANGUAGES:
+            return detection.language
+    except Exception:
+        pass
+    language = getattr(assistant, "language", None)
+    if language in _VOICE_LANGUAGES:
+        return language
+    code = str(getattr(Settings, "SPEECH_DEFAULT_LANGUAGE", "en") or "en").lower()
+    return code if code in _VOICE_LANGUAGES else "en"
+
+def speak_with_agent(agent, text, stop_event=None, assistant=None):
+    """Speak one reply with the selected engine and return True on sound."""
+    if stop_event is not None and stop_event.is_set():
+        return False
+    return bool(agent.speak(text, language=reply_language(text, assistant)))
+
+def stop_speech(agent):
+    try:
+        agent.stop()
+    except Exception:
+        pass
+
 def main(assistant=None, commands=None):
     sys.stdout = sys.stderr
     if assistant is None:
@@ -284,6 +416,7 @@ def main(assistant=None, commands=None):
     saarthi = NativeSaarthi()
     from brain.native_screen import NativeScreen
     computer = NativeScreen()
+    speech, prefs = create_speech_agent()
     operation = None  # owned by the command loop; only the matching worker uses it
     def run(text, auto_speak=False, approval=None, release=True, turn_playback=None):
         failed = False
@@ -309,18 +442,12 @@ def main(assistant=None, commands=None):
                 emit("speak", text=reply)
                 if auto_speak and reply.strip() and not stop.is_set():
                     try:
-                        from brain.voice.speaker import Speaker
                         playback = turn_playback if turn_playback is not None else playback_stop
                         playback.clear()
-                        emit("status", text="Speaking", output="piper")
-                        output_device = getattr(Settings, "VOICE_OUTPUT_DEVICE", None)
-                        speaker = Speaker()
-                        if output_device is None:
-                            spoken = speaker.speak(reply, stop_event=playback)
-                        else:
-                            spoken = speaker.speak(reply, stop_event=playback, output_device=output_device)
+                        emit("status", text="Speaking", output=speech.active_engine_id)
+                        spoken = speak_with_agent(speech, reply, playback, assistant)
                         if not spoken and not playback.is_set() and not stop.is_set():
-                            emit("error", text="Speech playback failed. Check the voice model and output device.")
+                            emit("error", text=speech.last_error or "Speech playback failed. Check the voice model and output device.")
                         elif spoken and not playback.is_set():
                             emit("status", text="Speech finished")
                     except Exception as exc:
@@ -529,6 +656,7 @@ def main(assistant=None, commands=None):
                     Settings.VOICE_INPUT_DEVICE = Settings.VOICE_OUTPUT_DEVICE = None
                 emit("settings", supported_languages=["en", "hi", "mr"], speech_language=("auto" if Settings.SPEECH_AUTO_DETECT else Settings.SPEECH_DEFAULT_LANGUAGE),
                      input_device=Settings.VOICE_INPUT_DEVICE, output_device=Settings.VOICE_OUTPUT_DEVICE)
+                emit_voice_settings(speech, prefs)
                 continue
             if kind == "list_models":
                 list_local_models()
@@ -584,14 +712,71 @@ def main(assistant=None, commands=None):
                 emit("settings", speech_language=language,
                      input_device=Settings.VOICE_INPUT_DEVICE, output_device=Settings.VOICE_OUTPUT_DEVICE)
                 continue
+            if kind == "set_speech_engine":
+                engine_id = command.get("engine")
+                if not isinstance(engine_id, str) or engine_id not in speech.available_engines():
+                    emit("error", text="Speech engine is not available")
+                    continue
+                stop_speech(speech)
+                if not speech.set_engine(engine_id):
+                    emit("error", text=speech.last_error or "Speech engine is not available")
+                    continue
+                if prefs is not None:
+                    prefs.set("speech_engine", engine_id)
+                apply_saved_voices(speech, prefs, engine_id)
+                emit_voice_settings(speech, prefs)
+                continue
+            if kind == "set_voice":
+                language = command.get("language")
+                voice_id = command.get("voice")
+                if language not in _VOICE_LANGUAGES or not isinstance(voice_id, str) or not voice_id.strip():
+                    emit("error", text="Invalid voice selection")
+                    continue
+                try:
+                    ok = bool(speech.set_voice(language, voice_id))
+                except Exception:
+                    ok = False
+                if not ok:
+                    emit("error", text=speech.last_error or "That voice is not available")
+                    continue
+                if speech.active_engine_id == "piper":
+                    Settings.PIPER_VOICE_CHOICES[language] = voice_id
+                if prefs is not None:
+                    key = "maya_voice_choices" if speech.active_engine_id == "maya" else "voice_choices"
+                    choices = prefs.get(key)
+                    choices = dict(choices) if isinstance(choices, dict) else {}
+                    choices[language] = voice_id
+                    prefs.set(key, choices)
+                emit_voice_settings(speech, prefs)
+                continue
+            if kind == "preview_voice":
+                language = command.get("language")
+                voice_id = command.get("voice")
+                if language not in _VOICE_LANGUAGES or not isinstance(voice_id, str) or not voice_id.strip():
+                    emit("error", text="Invalid voice preview")
+                    continue
+                if executor_lock.locked():
+                    emit("error", text="Assistant busy")
+                    continue
+                def preview(language=language, voice_id=voice_id):
+                    try:
+                        emit("status", text="Playing voice preview", output=speech.active_engine_id)
+                        if not speech.preview_voice(language, voice_id):
+                            emit("error", text=speech.last_error or "Voice preview failed")
+                    except Exception as exc:
+                        emit("error", text=f"Voice preview failed: {exc}")
+                threading.Thread(target=preview, daemon=True).start()
+                continue
             if kind == "shutdown":
                 stop.set()
                 playback_stop.set()
+                stop_speech(speech)
                 break
             if kind == "cancel":
                 if executor_lock.locked() and operation in ("text", "speech"):
                     stop.set()
                     playback_stop.set()
+                    stop_speech(speech)
                     emit("status", text="Cancelling", operation=operation)
                 continue
             if kind == "voice_output":
@@ -610,15 +795,10 @@ def main(assistant=None, commands=None):
                 playback_stop.clear()
                 def speak_text(text=text):
                     try:
-                        from brain.voice.speaker import Speaker
-                        emit("status", text="Speaking", output="piper")
-                        output_device = getattr(Settings, "VOICE_OUTPUT_DEVICE", None)
-                        if output_device is None:
-                            spoken = Speaker().speak(text, stop_event=playback_stop)
-                        else:
-                            spoken = Speaker().speak(text, stop_event=playback_stop, output_device=output_device)
+                        emit("status", text="Speaking", output=speech.active_engine_id)
+                        spoken = speak_with_agent(speech, text, playback_stop, assistant)
                         if not spoken and not playback_stop.is_set() and not stop.is_set():
-                            emit("error", text="Speech playback failed. Check the voice model and output device.")
+                            emit("error", text=speech.last_error or "Speech playback failed. Check the voice model and output device.")
                     except Exception as exc:
                         if not stop.is_set():
                             emit("error", text=f"Speech playback failed: {exc}")
@@ -630,12 +810,14 @@ def main(assistant=None, commands=None):
                 continue
             if kind == "interrupt_speech":
                 playback_stop.set()
+                stop_speech(speech)
                 emit("status", text="Speech stopped")
                 continue
             if kind == "continuous_stop":
                 if operation == "continuous":
                     stop.set()
                     playback_stop.set()
+                    stop_speech(speech)
                 continue
             if kind in ("continuous_start", "wake_start"):
                 if not executor_lock.acquire(blocking=False):
@@ -779,6 +961,7 @@ def main(assistant=None, commands=None):
             emit("error", text=str(exc))
     stop.set()
     playback_stop.set()
+    stop_speech(speech)
     saarthi.close()
     if worker:
         worker.join(timeout=2)

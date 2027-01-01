@@ -136,6 +136,8 @@ class Speaker:
 
         try:
             if self._player is play_wav:
+                if output_device is None:
+                    output_device = getattr(Settings, "VOICE_OUTPUT_DEVICE", None)
                 self._player(self.output_path, stop_event=stop_event, device=output_device, volume=getattr(Settings, "TTS_VOLUME", 1.0))
             else:
                 self._player(self.output_path)
@@ -209,7 +211,10 @@ class Speaker:
             return False
 
         try:
-            self._player(self.output_path)
+            if self._player is play_wav:
+                self._player(self.output_path, device=getattr(Settings, "VOICE_OUTPUT_DEVICE", None), volume=getattr(Settings, "TTS_VOLUME", 1.0))
+            else:
+                self._player(self.output_path)
         except Exception as error:
             print(f"\nI could not play the preview: {error}")
             return False

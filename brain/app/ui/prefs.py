@@ -25,6 +25,8 @@ DEFAULTS = {
     "freellmapi_model": "auto",
     "voice_mode": "text_voice",
     "voice_choices": {},
+    "maya_voice_choices": {},
+    "speech_engine": "piper",
     "wake_word": False,
     "animations": True,
     "sidebar": True,
@@ -107,6 +109,12 @@ class Preferences:
 
         if not isinstance(self.values.get("voice_choices"), dict):
             self.values["voice_choices"] = {}
+
+        if not isinstance(self.values.get("maya_voice_choices"), dict):
+            self.values["maya_voice_choices"] = {}
+
+        if self.values.get("speech_engine") not in ("piper", "maya"):
+            self.values["speech_engine"] = DEFAULTS["speech_engine"]
 
         for key in ("animations", "sidebar", "right_panel", "wake_word",
                     "hud_enabled", "hud_always_on_top", "hud_launch_on_start",
