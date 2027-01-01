@@ -8,6 +8,7 @@ import { GlassPanel } from "components/glass_panel.slint";
 import { IconButton } from "components/icon_button.slint";
 import { NavItem } from "components/nav_item.slint";
 import { ConversationRow } from "components/conversation_row.slint";
+import { DockConversationsPanel } from "components/dock_conversations_panel.slint";
 import { ChatMinimap, MinimapItem } from "components/chat_minimap.slint";
 import { MessageCard, MessageBlock } from "components/message.slint";
 import { ApprovalCard } from "components/approval_card.slint";
@@ -222,6 +223,11 @@ export component MainWindow inherits Window {
     in property <[DockMenuView]> dock-views;
     in-out property <bool> conversations-view-visible: true;
     in-out property <bool> activity-view-visible: false;
+    in-out property <string> conversations-view-location: "left";
+    in-out property <string> activity-view-location: "bottom";
+    in-out property <bool> conversations-view-collapsed: false;
+    in-out property <bool> activity-view-collapsed: false;
+    in-out property <length> bottom-dock-height: 220px;
     callback dock-set-visibility(string, bool);
     callback dock-set-collapsed(string, bool);
     callback dock-move-view(string, string);
@@ -277,7 +283,7 @@ export component MainWindow inherits Window {
                     NavItem { icon: "approvals"; label: "Approvals"; active: root.page == "Approvals"; collapsed: root.rail-collapsed || root.narrow; badge: root.approval-token != "" && root.approval-result == "" ? 1 : 0; clicked => { root.page = "Approvals"; } }
                     NavItem { icon: "saarthi"; label: "Saarthi"; active: root.page == "Saarthi"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Saarthi"; if root.ready { root.refresh-saarthi(); } } }
                     Rectangle { height: 1px; background: Palette.border; }
-                    if !root.rail-collapsed && !root.narrow && root.conversations-view-visible: VerticalLayout {
+                    if !root.rail-collapsed && !root.narrow && root.conversations-view-visible && root.conversations-view-location == "left": VerticalLayout {
                         spacing: 8px; vertical-stretch: 1;
                         HorizontalLayout { cross-axis-alignment: center; Text { text: "CONVERSATIONS"; color: Palette.muted; font-family: Palette.heading-font; font-size: 9px; letter-spacing: 1px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; } IconButton { icon: "edit"; label: "Rename or delete current chat"; clicked => { root.rename-open = !root.rename-open; root.confirm-delete = false; } } IconButton { icon: root.archive-open ? "chevron-left" : "chevron-right"; label: root.archive-open ? "Hide conversations" : "Show conversations"; clicked => { root.archive-open = !root.archive-open; } } }
                         if root.archive-open: archive-search := LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } }
@@ -303,7 +309,9 @@ export component MainWindow inherits Window {
 
             Rectangle {
                 horizontal-stretch: 1; vertical-stretch: 1; background: transparent;
-                HorizontalLayout { x: 0px; y: 0px; width: parent.width; height: parent.height; padding: 20px; spacing: 20px;
+                VerticalLayout {
+                    spacing: 0px;
+                    HorizontalLayout { vertical-stretch: 1; padding: 20px; spacing: 20px;
                     Rectangle {
                         horizontal-stretch: 1; vertical-stretch: 1; background: transparent;
                         if root.page == "Chat": Rectangle {
@@ -450,6 +458,28 @@ export component MainWindow inherits Window {
                         if root.page == "Saarthi": SaarthiPage { status: root.saarthi-status; ready: root.ready; refresh => { root.refresh-saarthi(); } action(action,id,text,token) => { root.saarthi-action(action,id,text,token); } }
                         if root.page == "Approvals": ApprovalsPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; tool: root.approval-tool; message: root.approval-message; result: root.approval-result; pending: root.approval-token != "" && root.approval-result == ""; approve => { root.resolve-approval(true); root.approval-result = "Approved"; } deny => { root.resolve-approval(false); root.approval-result = "Denied"; } }
                     }
+                    if root.conversations-view-visible && root.conversations-view-location == "right" && !root.conversations-view-collapsed: DockConversationsPanel {
+                        width: 280px;
+                        vertical-stretch: 1;
+                        titles: root.chat-titles;
+                        timestamps: root.chat-timestamps;
+                        headings: root.chat-headings;
+                        matches: root.chat-matches;
+                        temporary-flags: root.chat-temporary-flags;
+                        active-index: root.chat-index;
+                        query <=> root.search-query;
+                        select-chat(index) => { root.confirm-delete = false; root.select-chat(index); }
+                        search-chats(query) => { root.search-chats(query); }
+                    }
+                    if root.conversations-view-visible && root.conversations-view-location == "right" && root.conversations-view-collapsed: Rectangle {
+                        width: 48px; vertical-stretch: 1; background: Palette.rail; border-color: Palette.border; border-width: 1px;
+                        Text { text: "CHATS"; color: Palette.muted; font-size: 9px; rotation-angle: 90deg; }
+                    }
+                    if root.activity-view-visible && root.activity-view-location == "right" && !root.activity-view-collapsed: ActivityPage {
+                        width: 300px; vertical-stretch: 1;
+                        state: root.displayed-state; entries: root.activity;
+                        connect => { root.connect(); } clear => { root.clear-activity(); }
+                    }
                     if root.width >= 1200px: DockSplitter {
                         vertical: true;
                         reverse: true;
@@ -467,6 +497,39 @@ export component MainWindow inherits Window {
                         microphone-name: root.audio-input-row < root.audio-input-names.length ? root.audio-input-names[root.audio-input-row] : "";
                         needs-approval: root.approval-token != "" && root.approval-result == "";
                         computer: root.connection-state == "Offline" || root.connection-state == "Connecting" || root.connection-state == "Error" ? "Unavailable" : root.approval-token != "" && root.approval-result == "" ? "Needs approval" : "Available";
+                    }
+                    }
+                    if (root.conversations-view-visible && root.conversations-view-location == "bottom") || (root.activity-view-visible && root.activity-view-location == "bottom"): DockSplitter {
+                        vertical: false;
+                        reverse: true;
+                        value <=> root.bottom-dock-height;
+                        minimum: 120px;
+                        maximum: 360px;
+                    }
+                    if root.conversations-view-visible && root.conversations-view-location == "bottom": DockConversationsPanel {
+                        height: root.conversations-view-collapsed ? 42px : root.bottom-dock-height;
+                        vertical-stretch: 0;
+                        titles: root.chat-titles;
+                        timestamps: root.chat-timestamps;
+                        headings: root.chat-headings;
+                        matches: root.chat-matches;
+                        temporary-flags: root.chat-temporary-flags;
+                        active-index: root.chat-index;
+                        collapsed: root.conversations-view-collapsed;
+                        dock-title: "Conversations";
+                        query <=> root.search-query;
+                        select-chat(index) => { root.confirm-delete = false; root.select-chat(index); }
+                        search-chats(query) => { root.search-chats(query); }
+                    }
+                    if root.activity-view-visible && root.activity-view-location == "bottom": Rectangle {
+                        height: root.activity-view-collapsed ? 42px : root.bottom-dock-height;
+                        background: Palette.rail; border-color: Palette.border; border-width: 1px; border-radius: 8px;
+                        if root.activity-view-collapsed: Text { text: "ACTIVITY · COLLAPSED"; color: Palette.muted; font-size: 10px; vertical-alignment: center; horizontal-alignment: center; }
+                        if !root.activity-view-collapsed: ActivityPage {
+                            x: 0px; y: 0px; width: parent.width; height: parent.height;
+                            state: root.displayed-state; entries: root.activity;
+                            connect => { root.connect(); } clear => { root.clear-activity(); }
+                        }
                     }
                 }
             }
