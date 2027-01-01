@@ -317,7 +317,7 @@ fn refresh_dock_views(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
             dock_layout::DockLocation::Left => "left",
             dock_layout::DockLocation::Right => "right",
             dock_layout::DockLocation::Bottom => "bottom",
-        }).unwrap_or("left");
+        }).unwrap_or("left")
     };
     ui.set_conversations_view_location(location_for("conversations").into());
     ui.set_activity_view_location(location_for("activity").into());
