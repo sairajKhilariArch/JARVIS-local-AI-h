@@ -298,6 +298,18 @@ fn refresh_dock_views(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
     ui.set_activity_view_visible(
         layout.view("activity").map(|view| view.visible).unwrap_or(false),
     );
+    let activity_before_conversations = layout.view("activity")
+        .zip(layout.view("conversations"))
+        .filter(|(activity, conversations)| activity.container_id == conversations.container_id)
+        .and_then(|(activity, conversations)| {
+            let container = layout.containers.iter()
+                .find(|container| container.id == activity.container_id)?;
+            let activity_index = container.views.iter().position(|id| id == "activity")?;
+            let conversations_index = container.views.iter().position(|id| id == "conversations")?;
+            Some(activity_index < conversations_index)
+        })
+        .unwrap_or(false);
+    ui.set_activity_before_conversations(activity_before_conversations);
     let location_for = |view_id: &str| {
         layout.view(view_id).and_then(|view| {
             layout.containers.iter().find(|container| container.id == view.container_id)
