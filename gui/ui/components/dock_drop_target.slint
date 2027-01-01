@@ -1,0 +1,26 @@
+import { Palette } from "../theme.slint";
+import { DockTransferApi } from "dock_transfer.slint";
+
+/// Transparent drop target that highlights only while a supported view is dragged over it.
+export component DockDropTarget inherits Rectangle {
+    in property <string> container-id;
+    callback view-dropped(string, string);
+
+    background: drop.has-drag ? Palette.active : transparent;
+    border-width: drop.has-drag ? 1px : 0px;
+    border-color: Palette.accent;
+    border-radius: 6px;
+
+    drop := DropArea {
+        can-drop(event) => {
+            if DockTransferApi.read-transfer(event.data) != "" {
+                return DragAction.move;
+            }
+            return DragAction.none;
+        }
+        dropped(event) => {
+            root.view-dropped(DockTransferApi.read-transfer(event.data), root.container-id);
+            return event.proposed-action;
+        }
+    }
+}

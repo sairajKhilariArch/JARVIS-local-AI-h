@@ -27,6 +27,10 @@ import { HudPage } from "pages/hud.slint";
 import { Composer } from "components/composer.slint";
 import { ChatWelcome } from "pages/chat.slint";
 import { ErrorCard } from "components/error_card.slint";
+import { DockSplitter } from "components/dock_splitter.slint";
+import { DockDragHandle } from "components/dock_drag_handle.slint";
+import { DockDropTarget } from "components/dock_drop_target.slint";
+import { DockTransferApi } from "components/dock_transfer.slint";
 
 export struct ChatMessage { role: string, content: string, display: string, blocks: [MessageBlock] }
 
@@ -205,6 +209,8 @@ export component MainWindow inherits Window {
     callback delete-chat();
     callback rename-chat(string);
     in-out property <bool> rail-collapsed: false;
+    in-out property <length> rail-width: 244px;
+    in-out property <length> system-panel-width: 264px;
     in-out property <bool> tools-open: false;
     in-out property <string> settings-section: "Appearance";
 
@@ -239,7 +245,7 @@ export component MainWindow inherits Window {
         HorizontalLayout {
             spacing: 0px; height: root.height - 84px;
             Rectangle {
-                width: root.rail-collapsed || root.narrow ? 64px : 244px;
+                width: root.rail-collapsed || root.narrow ? 64px : root.rail-width;
                 background: Palette.rail; border-width: 0px;
                 Rectangle { x: parent.width - 1px; y: 0px; width: 1px; height: parent.height; background: Palette.border; }
                 VerticalLayout { padding: 12px; padding-left: 10px; padding-right: 10px; spacing: 8px;
@@ -267,6 +273,12 @@ export component MainWindow inherits Window {
                     }
                     NavItem { icon: "settings"; label: "Settings"; active: root.page == "Settings"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Settings"; root.settings-section = "Appearance"; } }
                 }
+            }
+            if !root.narrow && !root.rail-collapsed: DockSplitter {
+                vertical: true;
+                value <=> root.rail-width;
+                minimum: 190px;
+                maximum: 360px;
             }
             if root.narrow && root.page == "Chat" && root.archive-open: Rectangle {
                 width: 220px; background: Palette.rail; border-width: 0px;
@@ -395,7 +407,24 @@ export component MainWindow inherits Window {
                         if root.page == "Saarthi": SaarthiPage { status: root.saarthi-status; ready: root.ready; refresh => { root.refresh-saarthi(); } action(action,id,text,token) => { root.saarthi-action(action,id,text,token); } }
                         if root.page == "Approvals": ApprovalsPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; tool: root.approval-tool; message: root.approval-message; result: root.approval-result; pending: root.approval-token != "" && root.approval-result == ""; approve => { root.resolve-approval(true); root.approval-result = "Approved"; } deny => { root.resolve-approval(false); root.approval-result = "Denied"; } }
                     }
-                    if root.width >= 1200px: SystemPanel { state: root.connection-state; voice: root.connection-state != "Connected" && root.connection-state != "Working" && root.connection-state != "Needs approval" ? "Off" : root.voice-state == "listening" ? "Listening" : root.voice-state == "speaking" ? "Speaking" : "Idle"; lmstudio-status: root.lmstudio-models; ollama-status: root.ollama-models; microphones: root.audio-device-count; microphone-name: root.audio-input-row < root.audio-input-names.length ? root.audio-input-names[root.audio-input-row] : ""; needs-approval: root.approval-token != "" && root.approval-result == ""; computer: root.connection-state == "Offline" || root.connection-state == "Connecting" || root.connection-state == "Error" ? "Unavailable" : root.approval-token != "" && root.approval-result == "" ? "Needs approval" : "Available"; }
+                    if root.width >= 1200px: DockSplitter {
+                        vertical: true;
+                        reverse: true;
+                        value <=> root.system-panel-width;
+                        minimum: 210px;
+                        maximum: 380px;
+                    }
+                    if root.width >= 1200px: SystemPanel {
+                        width: root.system-panel-width;
+                        state: root.connection-state;
+                        voice: root.connection-state != "Connected" && root.connection-state != "Working" && root.connection-state != "Needs approval" ? "Off" : root.voice-state == "listening" ? "Listening" : root.voice-state == "speaking" ? "Speaking" : "Idle";
+                        lmstudio-status: root.lmstudio-models;
+                        ollama-status: root.ollama-models;
+                        microphones: root.audio-device-count;
+                        microphone-name: root.audio-input-row < root.audio-input-names.length ? root.audio-input-names[root.audio-input-row] : "";
+                        needs-approval: root.approval-token != "" && root.approval-result == "";
+                        computer: root.connection-state == "Offline" || root.connection-state == "Connecting" || root.connection-state == "Error" ? "Unavailable" : root.approval-token != "" && root.approval-result == "" ? "Needs approval" : "Available";
+                    }
                 }
             }
         }
