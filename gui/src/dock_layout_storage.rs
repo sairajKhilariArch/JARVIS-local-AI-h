@@ -63,11 +63,12 @@ pub fn load() -> Result<LayoutModel, String> { load_at(&path()?) }
 /// Saves a validated layout and preserves the previous valid copy for recovery.
 pub fn save(layout: &LayoutModel) -> Result<(), String> { save_at(&path()?, layout) }
 /// Resets the persisted layout to the default arrangement.
-pub fn reset() -> Result<LayoutModel, String> {
+fn reset_at(path: &Path) -> Result<LayoutModel, String> {
     let layout = LayoutModel::default();
-    save(&layout)?;
+    save_at(path, &layout)?;
     Ok(layout)
 }
+pub fn reset() -> Result<LayoutModel, String> { reset_at(&path()?) }
 
 #[cfg(test)]
 mod tests {
@@ -112,7 +113,7 @@ mod tests {
         let mut changed = LayoutModel::default();
         changed.set_view_visible("activity", true).unwrap();
         save_at(&path, &changed).unwrap();
-        save_at(&path, &LayoutModel::default()).unwrap();
+        assert_eq!(reset_at(&path).unwrap(), LayoutModel::default());
         assert_eq!(load_at(&path).unwrap(), LayoutModel::default());
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }
