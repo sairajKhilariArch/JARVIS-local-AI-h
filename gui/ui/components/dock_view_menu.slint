@@ -1,5 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Palette, HudButton } from "../theme.slint";
+import { DockDragHandle } from "dock_drag_handle.slint";
+import { DockDropTarget } from "dock_drop_target.slint";
 
 export struct DockMenuView {
     id: string,
@@ -9,8 +11,8 @@ export struct DockMenuView {
     collapsed: bool,
 }
 
-// Reusable management surface. Phase 7 connects these actions to the live
-// LayoutModel and the rendered dock containers.
+// Reusable management surface. Drag a view handle onto a location target, or use
+// the buttons. Both paths update the same authoritative LayoutModel callback.
 export component DockViewMenu inherits Rectangle {
     in property <[DockMenuView]> views;
     in property <bool> open: false;
@@ -64,14 +66,11 @@ export component DockViewMenu inherits Rectangle {
                         padding: 8px;
                         spacing: 6px;
                         HorizontalLayout {
-                            Text {
-                                text: view.title;
-                                color: Palette.text;
-                                font-size: 12px;
-                                font-weight: 600;
-                                vertical-alignment: center;
+                            DockDragHandle {
+                                view-id: view.id;
+                                title: view.title;
+                                horizontal-stretch: 1;
                             }
-                            Rectangle { horizontal-stretch: 1px; }
                             Text {
                                 text: view.visible ? "Visible" : "Hidden";
                                 color: view.visible ? Palette.success : Palette.muted;
@@ -89,6 +88,31 @@ export component DockViewMenu inherits Rectangle {
                                 text: view.collapsed ? "Expand" : "Collapse";
                                 enabled: view.visible;
                                 clicked => { root.set-collapsed(view.id, !view.collapsed); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Text { text: "Drop on"; color: Palette.muted; font-size: 10px; vertical-alignment: center; }
+                            DockDropTarget {
+                                container-id: "primary-sidebar";
+                                width: 52px;
+                                height: 28px;
+                                view-dropped(id, container) => { root.move-view(id, "left"); }
+                                Text { text: "Left"; color: Palette.text; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            DockDropTarget {
+                                container-id: "secondary-sidebar";
+                                width: 52px;
+                                height: 28px;
+                                view-dropped(id, container) => { root.move-view(id, "right"); }
+                                Text { text: "Right"; color: Palette.text; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            DockDropTarget {
+                                container-id: "bottom-panel";
+                                width: 58px;
+                                height: 28px;
+                                view-dropped(id, container) => { root.move-view(id, "bottom"); }
+                                Text { text: "Bottom"; color: Palette.text; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; }
                             }
                         }
                         HorizontalLayout {
