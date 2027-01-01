@@ -9,6 +9,8 @@ export component AgentsPage inherits Rectangle {
     callback refresh();
     background: transparent;
     VerticalLayout {
+        horizontal-stretch: 1;
+        vertical-stretch: 1;
         alignment: start;
         spacing: 14px;
         HorizontalLayout {
@@ -20,7 +22,8 @@ export component AgentsPage inherits Rectangle {
         }
         Text { text: "Legacy agents wired into the local Python backend. Use the example wording in Chat."; color: Palette.muted; font-family: Palette.body-font; font-size: 13px; wrap: word-wrap; }
         if root.agents.length == 0: Rectangle {
-            height: 84px;
+            horizontal-stretch: 1;
+            vertical-stretch: 1;
             background: Palette.panel;
             border-radius: 14px;
             border-width: 1px;
@@ -40,6 +43,7 @@ export component AgentsPage inherits Rectangle {
                     padding: 14px;
                     spacing: 10px;
                     for agent in root.agents: Rectangle {
+                        horizontal-stretch: 1;
                         background: Palette.glass;
                         border-radius: 10px;
                         border-width: 1px;
