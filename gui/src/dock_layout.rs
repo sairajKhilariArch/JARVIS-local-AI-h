@@ -48,7 +48,7 @@ pub struct ViewContainer {
     pub id: String,
     pub title: String,
     pub location: DockLocation,
-    /// Ordered view IDs. The order is data only in Phase 1.
+    /// Ordered view IDs; this is the authoritative display order within the dock.
     pub views: Vec<String>,
 }
 
@@ -210,7 +210,7 @@ impl LayoutModel {
     }
 
     /// Reorders a view within its current container. The target index is the
-    /// final index after moving. Cross-container moves belong to Phase 3.
+    /// final index after moving; the order is retained by layout serialization.
     pub fn reorder_view(
         &mut self,
         container_id: &str,
@@ -636,6 +636,25 @@ mod tests {
         layout.reorder_view("primary-sidebar", "outline", 0).unwrap();
         assert_eq!(layout.containers[0].views, vec!["outline", "conversations", "files"]);
         assert!(layout.validate().is_ok());
+    }
+
+    #[test]
+    fn reordered_view_order_survives_layout_serialization() {
+        let mut layout = layout_with_three_views();
+        layout.reorder_view("primary-sidebar", "outline", 0).unwrap();
+        let expected = vec!["outline", "conversations", "files"];
+        assert_eq!(
+            layout.views_in_container("primary-sidebar").unwrap()
+                .iter().map(|view| view.id.as_str()).collect::<Vec<_>>(),
+            expected
+        );
+
+        let restored = LayoutModel::from_json(&layout.to_json().unwrap()).unwrap();
+        assert_eq!(
+            restored.views_in_container("primary-sidebar").unwrap()
+                .iter().map(|view| view.id.as_str()).collect::<Vec<_>>(),
+            expected
+        );
     }
 
     #[test]
