@@ -1,5 +1,6 @@
 import { Palette, Sizing } from "../theme.slint";
 import { DockTransferApi } from "dock_transfer.slint";
+import { ScrollView } from "std-widgets.slint";
 import { ConversationsView } from "conversations_view.slint";
 import { ContextView } from "context_view.slint";
 import { SystemPanel } from "system_panel.slint";
@@ -203,20 +204,29 @@ export component DockViewHost inherits Rectangle {
         if !root.collapsed && root.view-id == "system": Rectangle {
             vertical-stretch: 1;
             background: transparent;
-            SystemPanel {
-                x: 10px;
-                y: 6px;
-                width: parent.width - 20px;
-                height: parent.height - 12px;
-                show-title: false;
-                state: root.status-state;
-                voice: root.system-voice;
-                lmstudio-status: root.lmstudio-status;
-                ollama-status: root.ollama-status;
-                microphones: root.microphones;
-                microphone-name: root.microphone-name;
-                needs-approval: root.needs-approval;
-                computer: root.computer;
+            ScrollView {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                content-width: parent.width;
+                content := Rectangle {
+                    width: parent.width;
+                    SystemPanel {
+                        x: 10px;
+                        y: 4px;
+                        width: parent.width - 20px;
+                        show-title: false;
+                        state: root.status-state;
+                        voice: root.system-voice;
+                        lmstudio-status: root.lmstudio-status;
+                        ollama-status: root.ollama-status;
+                        microphones: root.microphones;
+                        microphone-name: root.microphone-name;
+                        needs-approval: root.needs-approval;
+                        computer: root.computer;
+                    }
+                }
             }
         }
 
