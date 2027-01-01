@@ -1,6 +1,7 @@
 import { LineEdit, ScrollView } from "std-widgets.slint";
 import { Palette, HudButton } from "../theme.slint";
 import { ConversationRow } from "conversation_row.slint";
+import { DockDropTarget } from "dock_drop_target.slint";
 
 export component DockConversationsPanel inherits Rectangle {
     in property <[string]> titles;
@@ -12,6 +13,8 @@ export component DockConversationsPanel inherits Rectangle {
     in-out property <string> query: "";
     in property <bool> collapsed: false;
     in property <string> dock-title: "Conversations";
+    in property <string> dock-location: "left";
+    callback move-view(string, string);
     callback select-chat(int);
     callback search-chats(string);
 
@@ -35,6 +38,12 @@ export component DockConversationsPanel inherits Rectangle {
                 vertical-alignment: center;
             }
             Rectangle { horizontal-stretch: 1; }
+            DockDropTarget {
+                width: 72px;
+                height: 24px;
+                container-id: root.dock-location;
+                view-dropped(id, location) => { root.move-view(id, location); }
+            }
             Text {
                 text: root.collapsed ? "Collapsed" : root.matches.length + " chats";
                 color: Palette.muted;
