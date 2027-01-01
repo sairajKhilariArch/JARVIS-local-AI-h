@@ -236,6 +236,7 @@ export component MainWindow inherits Window {
     callback dock-set-visibility(string, bool);
     callback dock-set-collapsed(string, bool);
     callback dock-move-view(string, string);
+    callback dock-reorder-view(string, int);
     callback dock-reset-layout();
     callback dock-panel-size-changed(string, float);
 
@@ -592,6 +593,7 @@ export component MainWindow inherits Window {
             set-visibility(id, visible) => { root.dock-set-visibility(id, visible); }
             set-collapsed(id, collapsed) => { root.dock-set-collapsed(id, collapsed); }
             move-view(id, location) => { root.dock-move-view(id, location); }
+            reorder-view(id, target-index) => { root.dock-reorder-view(id, target-index); }
             reset-layout => { root.dock-reset-layout(); }
             close-menu => { root.dock-menu-open = false; }
         }
