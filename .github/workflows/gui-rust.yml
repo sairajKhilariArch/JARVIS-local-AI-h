@@ -1,0 +1,41 @@
+name: GUI Rust validation
+
+on:
+  pull_request:
+    paths:
+      - "gui/**"
+      - ".github/workflows/gui-rust.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "gui/**"
+      - ".github/workflows/gui-rust.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-gui:
+    name: Windows GUI compile and tests
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: gui
+
+      - name: Compile and run Rust tests
+        run: cargo test --locked
+
+      - name: Build GUI
+        run: cargo build --locked
