@@ -1,0 +1,36 @@
+import { Palette, Sizing } from "../theme.slint";
+import { DockTransferApi } from "../main.slint";
+
+/// Drag source for a registered docking view.
+export component DockDragHandle inherits Rectangle {
+    in property <string> view-id;
+    in property <string> title;
+    callback drag-finished();
+
+    height: 34px;
+    border-radius: Sizing.control-radius;
+    background: drag.dragging ? Palette.active : Palette.control;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text {
+            text: root.title;
+            color: Palette.text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        Text {
+            text: "⠿";
+            color: Palette.muted;
+            vertical-alignment: center;
+        }
+    }
+
+    drag := DragArea {
+        data: DockTransferApi.make-transfer(root.view-id);
+        allow-move: true;
+        drag-finished(action) => { root.drag-finished(); }
+    }
+}
