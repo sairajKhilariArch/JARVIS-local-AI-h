@@ -6,11 +6,12 @@ export component TasksPage inherits Rectangle {
     in property <string> plan-text: "No task plan loaded.";
     callback refresh();
     background: transparent;
-    VerticalLayout { x: 0px; y: 0px; width: parent.width; height: parent.height;
-        horizontal-stretch: 1;
-        vertical-stretch: 1;
-        alignment: start;
+
+    VerticalLayout {
+        x: 0px; y: 0px;
+        width: parent.width; height: parent.height;
         spacing: 14px;
+
         HorizontalLayout {
             cross-axis-alignment: center;
             spacing: 10px;
@@ -18,17 +19,24 @@ export component TasksPage inherits Rectangle {
             Rectangle { horizontal-stretch: 1; }
             if root.ready: HudButton { text: "Refresh"; clicked => { root.refresh(); } }
         }
-        Text { text: "The last checked task plan from the backend. Each step runs through the normal tool permission and approval rules."; color: Palette.muted; font-family: Palette.body-font; font-size: 13px; wrap: word-wrap; }
+
+        Text {
+            text: "The last checked task plan from the backend. Each step runs through the normal tool permission and approval rules.";
+            color: Palette.muted; font-family: Palette.body-font; font-size: 13px; wrap: word-wrap;
+        }
+
         Rectangle {
             horizontal-stretch: 1;
+            vertical-stretch: 1;
             background: Palette.glass;
             border-radius: Sizing.card-radius;
             border-width: 1px;
             border-color: Palette.border;
-            vertical-stretch: 1;
+
             ScrollView {
-                vertical-stretch: 1;
-                VerticalLayout {
+                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                content-width: content.width;
+                content := VerticalLayout {
                     width: parent.width;
                     padding: Sizing.space-4;
                     spacing: 8px;

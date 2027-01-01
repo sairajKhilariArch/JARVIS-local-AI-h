@@ -8,11 +8,12 @@ export component AgentsPage inherits Rectangle {
     in property <bool> ready: false;
     callback refresh();
     background: transparent;
-    VerticalLayout { x: 0px; y: 0px; width: parent.width; height: parent.height;
-        horizontal-stretch: 1;
-        vertical-stretch: 1;
-        alignment: start;
+
+    VerticalLayout {
+        x: 0px; y: 0px;
+        width: parent.width; height: parent.height;
         spacing: 14px;
+
         HorizontalLayout {
             cross-axis-alignment: center;
             spacing: 10px;
@@ -20,26 +21,32 @@ export component AgentsPage inherits Rectangle {
             Rectangle { horizontal-stretch: 1; }
             if root.ready: HudButton { text: "Refresh"; clicked => { root.refresh(); } }
         }
-        Text { text: "Legacy agents wired into the local Python backend. Use the example wording in Chat."; color: Palette.muted; font-family: Palette.body-font; font-size: 13px; wrap: word-wrap; }
-        if root.agents.length == 0: Rectangle {
-            horizontal-stretch: 1;
-            vertical-stretch: 1;
-            background: Palette.panel;
-            border-radius: 14px;
-            border-width: 1px;
-            border-color: Palette.border;
-            Text { text: "Connect the backend to list agents."; color: Palette.muted; horizontal-alignment: center; vertical-alignment: center; }
+
+        Text {
+            text: "Legacy agents wired into the local Python backend. Use the example wording in Chat.";
+            color: Palette.muted; font-family: Palette.body-font; font-size: 13px; wrap: word-wrap;
         }
-        if root.agents.length > 0: Rectangle {
+
+        Rectangle {
             horizontal-stretch: 1;
             vertical-stretch: 1;
             background: Palette.panel;
             border-radius: 14px;
             border-width: 1px;
             border-color: Palette.border;
-            ScrollView {
-                vertical-stretch: 1;
-                VerticalLayout {
+
+            if root.agents.length == 0: Text {
+                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                text: "Connect the backend to list agents.";
+                color: Palette.muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            if root.agents.length > 0: ScrollView {
+                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                content-width: content.width;
+                content := VerticalLayout {
                     width: parent.width;
                     alignment: start;
                     padding: 14px;
