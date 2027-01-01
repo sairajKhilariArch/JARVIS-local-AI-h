@@ -1,0 +1,71 @@
+import { LineEdit, ScrollView } from "std-widgets.slint";
+import { Palette, HudButton } from "../theme.slint";
+import { ConversationRow } from "conversation_row.slint";
+
+export component DockConversationsPanel inherits Rectangle {
+    in property <[string]> titles;
+    in property <[string]> timestamps;
+    in property <[string]> headings;
+    in property <[int]> matches;
+    in property <[bool]> temporary-flags;
+    in property <int> active-index: -1;
+    in-out property <string> query: "";
+    in property <bool> collapsed: false;
+    in property <string> dock-title: "Conversations";
+    callback select-chat(int);
+    callback search-chats(string);
+
+    background: Palette.rail;
+    border-color: Palette.border;
+    border-width: 1px;
+    border-radius: 8px;
+    clip: true;
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        HorizontalLayout {
+            height: 30px;
+            Text {
+                text: root.dock-title;
+                color: Palette.text;
+                font-family: Palette.heading-font;
+                font-size: 10px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Text {
+                text: root.collapsed ? "Collapsed" : root.matches.length + " chats";
+                color: Palette.muted;
+                font-size: 10px;
+                vertical-alignment: center;
+            }
+        }
+        if !root.collapsed: LineEdit {
+            text <=> root.query;
+            placeholder-text: "Search chats";
+            edited(value) => { root.search-chats(value); }
+        }
+        if !root.collapsed: ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                spacing: 3px;
+                if root.matches.length == 0: Text {
+                    text: "No conversations found.";
+                    color: Palette.muted;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+                for index in root.matches: ConversationRow {
+                    title: index < root.titles.length ? root.titles[index] : "";
+                    timestamp: index < root.timestamps.length ? root.timestamps[index] : "";
+                    group-heading: index < root.headings.length ? root.headings[index] : "";
+                    active: index == root.active-index;
+                    temporary: index < root.temporary-flags.length ? root.temporary-flags[index] : false;
+                    clicked => { root.select-chat(index); }
+                }
+            }
+        }
+    }
+}
