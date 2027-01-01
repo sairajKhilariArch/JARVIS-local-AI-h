@@ -217,8 +217,10 @@ export component MainWindow inherits Window {
     in-out property <bool> rail-collapsed: false;
     in-out property <length> rail-width: 244px;
     in-out property <length> system-panel-width: 264px;
+    in-out property <length> right-dock-width: 280px;
     in-out property <int> dock-left-width: 244;
-    in-out property <int> dock-right-width: 264;
+    in-out property <int> dock-right-width: 280;
+    in-out property <int> dock-system-panel-width: 264;
     in-out property <int> dock-bottom-height: 220;
     in-out property <bool> tools-open: false;
     in-out property <string> settings-section: "Appearance";
@@ -241,7 +243,8 @@ export component MainWindow inherits Window {
     property <bool> narrow: root.width < 960px;
     changed page => { root.chat-menu-open = false; root.export-open = false; }
     changed dock-left-width => { root.rail-width = root.dock-left-width * 1px; }
-    changed dock-right-width => { root.system-panel-width = root.dock-right-width * 1px; }
+    changed dock-right-width => { root.right-dock-width = root.dock-right-width * 1px; }
+    changed dock-system-panel-width => { root.system-panel-width = root.dock-system-panel-width * 1px; }
     changed dock-bottom-height => { root.bottom-dock-height = root.dock-bottom-height * 1px; }
 
     FocusScope {
@@ -481,10 +484,18 @@ export component MainWindow inherits Window {
                         if root.page == "Saarthi": SaarthiPage { status: root.saarthi-status; ready: root.ready; refresh => { root.refresh-saarthi(); } action(action,id,text,token) => { root.saarthi-action(action,id,text,token); } }
                         if root.page == "Approvals": ApprovalsPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; tool: root.approval-tool; message: root.approval-message; result: root.approval-result; pending: root.approval-token != "" && root.approval-result == ""; approve => { root.resolve-approval(true); root.approval-result = "Approved"; } deny => { root.resolve-approval(false); root.approval-result = "Denied"; } }
                     }
+                    if (root.conversations-view-visible && root.conversations-view-location == "right") || (root.activity-view-visible && root.activity-view-location == "right"): DockSplitter {
+                        vertical: true;
+                        reverse: true;
+                        value <=> root.right-dock-width;
+                        minimum: 180px;
+                        maximum: 480px;
+                        resized(value) => { root.dock-panel-size-changed("right", value / 1px); }
+                    }
                     if root.conversations-view-visible && root.conversations-view-location == "right" && !root.conversations-view-collapsed: DockConversationsPanel {
                         dock-location: "right";
                         move-view(id, location) => { root.dock-move-view(id, location); }
-                        width: 280px;
+                        width: root.right-dock-width - ((root.activity-view-visible && root.activity-view-location == "right") ? (root.activity-view-collapsed ? 48px : root.right-dock-width / 2) : 0px);
                         vertical-stretch: 1;
                         titles: root.chat-titles;
                         timestamps: root.chat-timestamps;
@@ -505,7 +516,7 @@ export component MainWindow inherits Window {
                         Text { text: "ACTIVITY"; color: Palette.muted; font-size: 9px; rotation-angle: 90deg; }
                     }
                     if root.activity-view-visible && root.activity-view-location == "right" && !root.activity-view-collapsed: ActivityPage {
-                        width: 300px; vertical-stretch: 1;
+                        width: root.right-dock-width - ((root.conversations-view-visible && root.conversations-view-location == "right") ? (root.conversations-view-collapsed ? 48px : root.right-dock-width / 2) : 0px); vertical-stretch: 1;
                         dock-location: "right";
                         move-view(id, location) => { root.dock-move-view(id, location); }
                         state: root.displayed-state; entries: root.activity;
@@ -517,7 +528,7 @@ export component MainWindow inherits Window {
                         value <=> root.system-panel-width;
                         minimum: 210px;
                         maximum: 380px;
-                        resized(value) => { root.dock-panel-size-changed("right", value / 1px); }
+                        resized(value) => { root.dock-panel-size-changed("system", value / 1px); }
                     }
                     if root.width >= 1200px: SystemPanel {
                         width: root.system-panel-width;

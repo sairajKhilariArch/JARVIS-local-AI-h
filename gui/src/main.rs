@@ -312,7 +312,8 @@ fn refresh_dock_views(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
         layout.view("activity").map(|view| view.collapsed).unwrap_or(false),
     );
     ui.set_dock_left_width(layout.left_width);
-    ui.set_dock_right_width(layout.right_width);
+    ui.set_dock_right_width(layout.right_dock_width);
+    ui.set_dock_system_panel_width(layout.system_panel_width);
     ui.set_dock_bottom_height(layout.bottom_height);
 }
 
@@ -404,18 +405,18 @@ fn main() -> Result<(), slint::PlatformError> {
     let layout = dock_layout.clone();
     ui.on_dock_panel_size_changed(move |location, size| {
         if let Some(ui) = weak.upgrade() {
-            let target = match location.as_str() {
-                "left" => Some(dock_layout::DockLocation::Left),
-                "right" => Some(dock_layout::DockLocation::Right),
-                "bottom" => Some(dock_layout::DockLocation::Bottom),
-                _ => None,
+            let mut layout = layout.lock().unwrap_or_else(|p| p.into_inner());
+            let size = size.round() as i32;
+            let result = match location.as_str() {
+                "left" => layout.set_panel_size(dock_layout::DockLocation::Left, size),
+                "right" => layout.set_panel_size(dock_layout::DockLocation::Right, size),
+                "bottom" => layout.set_panel_size(dock_layout::DockLocation::Bottom, size),
+                "system" => layout.set_system_panel_size(size),
+                _ => return,
             };
-            if let Some(target) = target {
-                let mut layout = layout.lock().unwrap_or_else(|p| p.into_inner());
-                match layout.set_panel_size(target, size.round() as i32) {
-                    Ok(()) => persist_dock_layout(&ui, &layout),
-                    Err(error) => ui.set_status(format!("Dock resize failed: {error}").into()),
-                }
+            match result {
+                Ok(()) => persist_dock_layout(&ui, &layout),
+                Err(error) => ui.set_status(format!("Dock resize failed: {error}").into()),
             }
         }
     });

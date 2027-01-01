@@ -58,7 +58,8 @@ pub struct LayoutModel {
     pub containers: Vec<ViewContainer>,
     pub views: Vec<View>,
     pub left_width: i32,
-    pub right_width: i32,
+    pub right_dock_width: i32,
+    pub system_panel_width: i32,
     pub bottom_height: i32,
 }
 
@@ -103,7 +104,8 @@ impl Default for LayoutModel {
                 },
             ],
             left_width: 244,
-            right_width: 264,
+            right_dock_width: 280,
+            system_panel_width: 264,
             bottom_height: 220,
         }
     }
@@ -310,9 +312,15 @@ impl LayoutModel {
     pub fn set_panel_size(&mut self, location: DockLocation, size: i32) -> Result<(), String> {
         match location {
             DockLocation::Left => self.left_width = size.clamp(190, 360),
-            DockLocation::Right => self.right_width = size.clamp(210, 380),
+            DockLocation::Right => self.right_dock_width = size.clamp(180, 480),
             DockLocation::Bottom => self.bottom_height = size.clamp(120, 360),
         }
+        self.validate()
+    }
+
+    /// Updates the system information panel width, clamped to its UI bounds.
+    pub fn set_system_panel_size(&mut self, size: i32) -> Result<(), String> {
+        self.system_panel_width = size.clamp(210, 380);
         self.validate()
     }
 
@@ -323,7 +331,8 @@ impl LayoutModel {
         }
 
         if !(190..=360).contains(&self.left_width) { return Err("Left dock width out of range".into()); }
-        if !(210..=380).contains(&self.right_width) { return Err("Right dock width out of range".into()); }
+        if !(180..=480).contains(&self.right_dock_width) { return Err("Right dock width out of range".into()); }
+        if !(210..=380).contains(&self.system_panel_width) { return Err("System panel width out of range".into()); }
         if !(120..=360).contains(&self.bottom_height) { return Err("Bottom dock height out of range".into()); }
 
         let mut container_ids = HashSet::new();
@@ -402,7 +411,8 @@ impl LayoutModel {
             })).collect::<Vec<_>>(),
             "panel_sizes": {
                 "left_width": self.left_width,
-                "right_width": self.right_width,
+                "right_dock_width": self.right_dock_width,
+                "system_panel_width": self.system_panel_width,
                 "bottom_height": self.bottom_height,
             },
         });
@@ -464,9 +474,10 @@ impl LayoutModel {
 
         let sizes = value.get("panel_sizes");
         let left_width = optional_i32(sizes, "left_width", 244)?;
-        let right_width = optional_i32(sizes, "right_width", 264)?;
+        let right_dock_width = optional_i32(sizes, "right_dock_width", 280)?;
+        let system_panel_width = optional_i32(sizes, "system_panel_width", optional_i32(sizes, "right_width", 264)?)?;
         let bottom_height = optional_i32(sizes, "bottom_height", 220)?;
-        let layout = Self { version, containers, views, left_width, right_width, bottom_height };
+        let layout = Self { version, containers, views, left_width, right_dock_width, system_panel_width, bottom_height };
         layout.validate()?;
         Ok(layout)
     }
@@ -513,10 +524,12 @@ mod tests {
     fn splitter_sizes_are_clamped_and_persisted() {
         let mut layout = LayoutModel::default();
         layout.set_panel_size(DockLocation::Left, 500).unwrap();
-        layout.set_panel_size(DockLocation::Right, 180).unwrap();
+        layout.set_panel_size(DockLocation::Right, 100).unwrap();
+        layout.set_system_panel_size(180).unwrap();
         layout.set_panel_size(DockLocation::Bottom, 300).unwrap();
         assert_eq!(layout.left_width, 360);
-        assert_eq!(layout.right_width, 210);
+        assert_eq!(layout.right_dock_width, 180);
+        assert_eq!(layout.system_panel_width, 210);
         assert_eq!(layout.bottom_height, 300);
         assert_eq!(LayoutModel::from_json(&layout.to_json().unwrap()).unwrap(), layout);
     }
@@ -527,7 +540,19 @@ mod tests {
         let mut value: Value = serde_json::from_str(&source).unwrap();
         value.as_object_mut().unwrap().remove("panel_sizes");
         let restored = LayoutModel::from_json(&value.to_string()).unwrap();
-        assert_eq!((restored.left_width, restored.right_width, restored.bottom_height), (244, 264, 220));
+        assert_eq!((restored.left_width, restored.right_dock_width, restored.system_panel_width, restored.bottom_height), (244, 280, 264, 220));
+    }
+
+    #[test]
+    fn previous_right_width_setting_migrates_to_system_panel_width() {
+        let mut value: Value = serde_json::from_str(&LayoutModel::default().to_json().unwrap()).unwrap();
+        let sizes = value.get_mut("panel_sizes").unwrap().as_object_mut().unwrap();
+        sizes.remove("right_dock_width");
+        sizes.remove("system_panel_width");
+        sizes.insert("right_width".into(), Value::from(320));
+        let restored = LayoutModel::from_json(&value.to_string()).unwrap();
+        assert_eq!(restored.system_panel_width, 320);
+        assert_eq!(restored.right_dock_width, 280);
     }
 
     #[test]
