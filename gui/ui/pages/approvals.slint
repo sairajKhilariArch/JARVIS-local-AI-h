@@ -9,7 +9,7 @@ export component ApprovalsPage inherits Rectangle {
     callback approve();
     callback deny();
     background: transparent;
-    VerticalLayout {
+    VerticalLayout { x: 0px; y: 0px; width: parent.width; height: parent.height;
         horizontal-stretch: 1;
         vertical-stretch: 1;
         alignment: start;
@@ -23,6 +23,8 @@ export component ApprovalsPage inherits Rectangle {
             border-color: Palette.border;
             border-radius: 14px;
             VerticalLayout {
+                width: parent.width;
+                height: parent.height;
                 padding: 14px;
                 spacing: 10px;
                 if root.pending: ApprovalCard { tool: root.tool; message: root.message; pending: true; approve => { root.approve(); } deny => { root.deny(); } }
