@@ -279,7 +279,7 @@ export component MainWindow inherits Window {
                     NavItem { icon: "tasks"; label: "Tasks"; active: root.page == "Tasks"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Tasks"; if root.ready { root.refresh-tasks(); } } }
                     NavItem { icon: "tools"; label: "Tools"; active: root.page == "Tools"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Tools"; if root.ready { root.refresh-tools(); } } }
                     NavItem { icon: "memory"; label: "Memory"; active: root.page == "Memory"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Memory"; if root.ready { root.refresh-memory(); } } }
-                    if root.activity-view-visible: NavItem { icon: "activity"; label: "Activity"; active: root.page == "Activity"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Activity"; } }
+                    if root.activity-view-visible && root.activity-view-location != "left": NavItem { icon: "activity"; label: "Activity"; active: root.page == "Activity"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Activity"; } }
                     NavItem { icon: "approvals"; label: "Approvals"; active: root.page == "Approvals"; collapsed: root.rail-collapsed || root.narrow; badge: root.approval-token != "" && root.approval-result == "" ? 1 : 0; clicked => { root.page = "Approvals"; } }
                     NavItem { icon: "saarthi"; label: "Saarthi"; active: root.page == "Saarthi"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Saarthi"; if root.ready { root.refresh-saarthi(); } } }
                     Rectangle { height: 1px; background: Palette.border; }
@@ -291,6 +291,15 @@ export component MainWindow inherits Window {
                         if root.archive-open && root.rename-open: Rectangle { height: 1px; background: Palette.border; }
                         if root.archive-open && root.rename-open: HorizontalLayout { spacing: 6px; LineEdit { horizontal-stretch: 1; text <=> root.title-draft; placeholder-text: "Rename chat"; accessible-label: "Chat title"; } HudButton { text: "Rename"; width: 66px; enabled: root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; root.rename-open = false; } } }
                         if root.archive-open && root.rename-open: HorizontalLayout { spacing: 6px; HudButton { text: root.confirm-delete ? "Confirm" : "Delete"; enabled: root.chat-matches.length > 0; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; root.rename-open = false; } else { root.confirm-delete = true; } } } if root.confirm-delete: HudButton { text: "Cancel"; clicked => { root.confirm-delete = false; } } }
+                    }
+                    if root.activity-view-visible && root.activity-view-location == "left" && !root.activity-view-collapsed: ActivityPage {
+                        vertical-stretch: 1;
+                        state: root.displayed-state; entries: root.activity;
+                        connect => { root.connect(); } clear => { root.clear-activity(); }
+                    }
+                    if root.activity-view-visible && root.activity-view-location == "left" && root.activity-view-collapsed: Rectangle {
+                        height: 38px; background: Palette.control; border-radius: 6px;
+                        Text { text: "ACTIVITY"; color: Palette.muted; font-size: 9px; horizontal-alignment: center; vertical-alignment: center; }
                     }
                     if root.conversations-view-visible && root.conversations-view-location == "left" && root.conversations-view-collapsed: Rectangle {
                         height: 38px; background: Palette.control; border-radius: 6px;
