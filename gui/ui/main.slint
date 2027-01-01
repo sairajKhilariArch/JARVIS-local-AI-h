@@ -228,6 +228,7 @@ export component MainWindow inherits Window {
     in property <[DockMenuView]> dock-views;
     in-out property <bool> conversations-view-visible: true;
     in-out property <bool> activity-view-visible: false;
+    in-out property <bool> activity-before-conversations: false;
     in-out property <string> conversations-view-location: "left";
     in-out property <string> activity-view-location: "bottom";
     in-out property <bool> conversations-view-collapsed: false;
@@ -294,6 +295,17 @@ export component MainWindow inherits Window {
                     NavItem { icon: "approvals"; label: "Approvals"; active: root.page == "Approvals"; collapsed: root.rail-collapsed || root.narrow; badge: root.approval-token != "" && root.approval-result == "" ? 1 : 0; clicked => { root.page = "Approvals"; } }
                     NavItem { icon: "saarthi"; label: "Saarthi"; active: root.page == "Saarthi"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Saarthi"; if root.ready { root.refresh-saarthi(); } } }
                     Rectangle { height: 1px; background: Palette.border; }
+                    if root.activity-view-visible && root.activity-view-location == "left" && root.activity-before-conversations && !root.activity-view-collapsed: ActivityPage {
+                        vertical-stretch: 1;
+                        dock-location: "left";
+                        move-view(id, location) => { root.dock-move-view(id, location); }
+                        state: root.displayed-state; entries: root.activity;
+                        connect => { root.connect(); } clear => { root.clear-activity(); }
+                    }
+                    if root.activity-view-visible && root.activity-view-location == "left" && root.activity-before-conversations && root.activity-view-collapsed: Rectangle {
+                        height: 38px; background: Palette.control; border-radius: 6px;
+                        Text { text: "ACTIVITY"; color: Palette.muted; font-size: 9px; horizontal-alignment: center; vertical-alignment: center; }
+                    }
                     if !root.rail-collapsed && !root.narrow && root.conversations-view-visible && root.conversations-view-location == "left": VerticalLayout {
                         spacing: 8px; vertical-stretch: 1;
                         HorizontalLayout { cross-axis-alignment: center; Text { text: "CONVERSATIONS"; color: Palette.muted; font-family: Palette.heading-font; font-size: 9px; letter-spacing: 1px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; } DockDropTarget { width: 72px; height: 24px; container-id: "left"; view-dropped(id, location) => { root.dock-move-view(id, location); } } IconButton { icon: "edit"; label: "Rename or delete current chat"; clicked => { root.rename-open = !root.rename-open; root.confirm-delete = false; } } IconButton { icon: root.archive-open ? "chevron-left" : "chevron-right"; label: root.archive-open ? "Hide conversations" : "Show conversations"; clicked => { root.archive-open = !root.archive-open; } } }
@@ -303,14 +315,14 @@ export component MainWindow inherits Window {
                         if root.archive-open && root.rename-open: HorizontalLayout { spacing: 6px; LineEdit { horizontal-stretch: 1; text <=> root.title-draft; placeholder-text: "Rename chat"; accessible-label: "Chat title"; } HudButton { text: "Rename"; width: 66px; enabled: root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; root.rename-open = false; } } }
                         if root.archive-open && root.rename-open: HorizontalLayout { spacing: 6px; HudButton { text: root.confirm-delete ? "Confirm" : "Delete"; enabled: root.chat-matches.length > 0; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; root.rename-open = false; } else { root.confirm-delete = true; } } } if root.confirm-delete: HudButton { text: "Cancel"; clicked => { root.confirm-delete = false; } } }
                     }
-                    if root.activity-view-visible && root.activity-view-location == "left" && !root.activity-view-collapsed: ActivityPage {
+                    if root.activity-view-visible && root.activity-view-location == "left" && !root.activity-before-conversations && !root.activity-view-collapsed: ActivityPage {
                         vertical-stretch: 1;
                         dock-location: "left";
                         move-view(id, location) => { root.dock-move-view(id, location); }
                         state: root.displayed-state; entries: root.activity;
                         connect => { root.connect(); } clear => { root.clear-activity(); }
                     }
-                    if root.activity-view-visible && root.activity-view-location == "left" && root.activity-view-collapsed: Rectangle {
+                    if root.activity-view-visible && root.activity-view-location == "left" && !root.activity-before-conversations && root.activity-view-collapsed: Rectangle {
                         height: 38px; background: Palette.control; border-radius: 6px;
                         Text { text: "ACTIVITY"; color: Palette.muted; font-size: 9px; horizontal-alignment: center; vertical-alignment: center; }
                     }
@@ -493,6 +505,17 @@ export component MainWindow inherits Window {
                         maximum: 480px;
                         resized(value) => { root.dock-panel-size-changed("right", value / 1px); }
                     }
+                    if root.activity-view-visible && root.activity-view-location == "right" && root.activity-before-conversations && root.activity-view-collapsed: Rectangle {
+                        width: 48px; vertical-stretch: 1; background: Palette.rail; border-color: Palette.border; border-width: 1px;
+                        Text { text: "ACTIVITY"; color: Palette.muted; font-size: 9px; rotation-angle: 90deg; }
+                    }
+                    if root.activity-view-visible && root.activity-view-location == "right" && root.activity-before-conversations && !root.activity-view-collapsed: ActivityPage {
+                        width: root.right-dock-width - ((root.conversations-view-visible && root.conversations-view-location == "right") ? (root.conversations-view-collapsed ? 48px : root.right-dock-width / 2) : 0px); vertical-stretch: 1;
+                        dock-location: "right";
+                        move-view(id, location) => { root.dock-move-view(id, location); }
+                        state: root.displayed-state; entries: root.activity;
+                        connect => { root.connect(); } clear => { root.clear-activity(); }
+                    }
                     if root.conversations-view-visible && root.conversations-view-location == "right" && !root.conversations-view-collapsed: DockConversationsPanel {
                         dock-location: "right";
                         move-view(id, location) => { root.dock-move-view(id, location); }
@@ -512,11 +535,11 @@ export component MainWindow inherits Window {
                         width: 48px; vertical-stretch: 1; background: Palette.rail; border-color: Palette.border; border-width: 1px;
                         Text { text: "CHATS"; color: Palette.muted; font-size: 9px; rotation-angle: 90deg; }
                     }
-                    if root.activity-view-visible && root.activity-view-location == "right" && root.activity-view-collapsed: Rectangle {
+                    if root.activity-view-visible && root.activity-view-location == "right" && !root.activity-before-conversations && root.activity-view-collapsed: Rectangle {
                         width: 48px; vertical-stretch: 1; background: Palette.rail; border-color: Palette.border; border-width: 1px;
                         Text { text: "ACTIVITY"; color: Palette.muted; font-size: 9px; rotation-angle: 90deg; }
                     }
-                    if root.activity-view-visible && root.activity-view-location == "right" && !root.activity-view-collapsed: ActivityPage {
+                    if root.activity-view-visible && root.activity-view-location == "right" && !root.activity-before-conversations && !root.activity-view-collapsed: ActivityPage {
                         width: root.right-dock-width - ((root.conversations-view-visible && root.conversations-view-location == "right") ? (root.conversations-view-collapsed ? 48px : root.right-dock-width / 2) : 0px); vertical-stretch: 1;
                         dock-location: "right";
                         move-view(id, location) => { root.dock-move-view(id, location); }
@@ -551,6 +574,18 @@ export component MainWindow inherits Window {
                         maximum: 360px;
                         resized(value) => { root.dock-panel-size-changed("bottom", value / 1px); }
                     }
+                    if root.activity-view-visible && root.activity-view-location == "bottom" && root.activity-before-conversations: Rectangle {
+                        height: root.activity-view-collapsed ? 42px : ((root.conversations-view-visible && root.conversations-view-location == "bottom") ? (root.conversations-view-collapsed ? root.bottom-dock-height - 42px : root.bottom-dock-height / 2) : root.bottom-dock-height);
+                        background: Palette.rail; border-color: Palette.border; border-width: 1px; border-radius: 8px;
+                        if root.activity-view-collapsed: Text { text: "ACTIVITY · COLLAPSED"; color: Palette.muted; font-size: 10px; vertical-alignment: center; horizontal-alignment: center; }
+                        if !root.activity-view-collapsed: ActivityPage {
+                            x: 0px; y: 0px; width: parent.width; height: parent.height;
+                            dock-location: "bottom";
+                            move-view(id, location) => { root.dock-move-view(id, location); }
+                            state: root.displayed-state; entries: root.activity;
+                            connect => { root.connect(); } clear => { root.clear-activity(); }
+                        }
+                    }
                     if root.conversations-view-visible && root.conversations-view-location == "bottom": DockConversationsPanel {
                         dock-location: "bottom";
                         move-view(id, location) => { root.dock-move-view(id, location); }
@@ -568,7 +603,7 @@ export component MainWindow inherits Window {
                         select-chat(index) => { root.confirm-delete = false; root.select-chat(index); }
                         search-chats(query) => { root.search-chats(query); }
                     }
-                    if root.activity-view-visible && root.activity-view-location == "bottom": Rectangle {
+                    if root.activity-view-visible && root.activity-view-location == "bottom" && !root.activity-before-conversations: Rectangle {
                         height: root.activity-view-collapsed ? 42px : ((root.conversations-view-visible && root.conversations-view-location == "bottom") ? (root.conversations-view-collapsed ? root.bottom-dock-height - 42px : root.bottom-dock-height / 2) : root.bottom-dock-height);
                         background: Palette.rail; border-color: Palette.border; border-width: 1px; border-radius: 8px;
                         if root.activity-view-collapsed: Text { text: "ACTIVITY · COLLAPSED"; color: Palette.muted; font-size: 10px; vertical-alignment: center; horizontal-alignment: center; }
