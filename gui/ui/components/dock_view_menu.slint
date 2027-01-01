@@ -17,6 +17,7 @@ export component DockViewMenu inherits Rectangle {
     callback set-visibility(string, bool);
     callback set-collapsed(string, bool);
     callback move-view(string, string);
+    callback reset-layout();
     callback close-menu();
 
     background: Palette.panel;
@@ -43,6 +44,7 @@ export component DockViewMenu inherits Rectangle {
                 vertical-alignment: center;
             }
             Rectangle { horizontal-stretch: 1; }
+            HudButton { text: "Reset"; clicked => { root.reset-layout(); } }
             HudButton { text: "Close"; clicked => { root.close-menu(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }

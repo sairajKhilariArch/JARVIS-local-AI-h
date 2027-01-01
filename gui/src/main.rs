@@ -269,17 +269,117 @@ fn voice_rows(
         row,
     )
 }
+fn refresh_dock_views(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
+    let views = layout.views.iter().map(|view| {
+        let location = layout.containers.iter()
+            .find(|container| container.id == view.container_id)
+            .map(|container| match container.location {
+                dock_layout::DockLocation::Left => "left",
+                dock_layout::DockLocation::Right => "right",
+                dock_layout::DockLocation::Bottom => "bottom",
+            })
+            .unwrap_or("left");
+        DockMenuView {
+            id: view.id.clone().into(),
+            title: view.title.clone().into(),
+            location: location.into(),
+            visible: view.visible,
+            collapsed: view.collapsed,
+        }
+    }).collect::<Vec<_>>();
+    ui.set_dock_views(ModelRc::new(VecModel::from(views)));
+    ui.set_conversations_view_visible(
+        layout.view("conversations").map(|view| view.visible).unwrap_or(false),
+    );
+    ui.set_activity_view_visible(
+        layout.view("activity").map(|view| view.visible).unwrap_or(false),
+    );
+}
+
+fn persist_dock_layout(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
+    if let Err(error) = dock_layout_storage::save(layout) {
+        ui.set_status(format!("Dock layout save failed: {error}").into());
+    }
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     let ui = MainWindow::new()?;
-    // Load the user's last validated dock layout before the window is shown.
-    // Phase 7 connects this restored model to the live view containers.
-    let _dock_layout = match dock_layout_storage::load() {
+    let dock_layout = Arc::new(Mutex::new(match dock_layout_storage::load() {
         Ok(layout) => layout,
         Err(error) => {
             eprintln!("Dock layout load failed; using defaults: {error}");
             dock_layout::LayoutModel::default()
         }
-    };
+    }));
+    {
+        let layout = dock_layout.lock().unwrap_or_else(|p| p.into_inner());
+        refresh_dock_views(&ui, &layout);
+    }
+    let weak = ui.as_weak();
+    let layout = dock_layout.clone();
+    ui.on_dock_set_visibility(move |id, visible| {
+        if let Some(ui) = weak.upgrade() {
+            let mut layout = layout.lock().unwrap_or_else(|p| p.into_inner());
+            match layout.set_view_visible(&id, visible) {
+                Ok(()) => {
+                    persist_dock_layout(&ui, &layout);
+                    refresh_dock_views(&ui, &layout);
+                }
+                Err(error) => ui.set_status(format!("Dock view update failed: {error}").into()),
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    let layout = dock_layout.clone();
+    ui.on_dock_set_collapsed(move |id, collapsed| {
+        if let Some(ui) = weak.upgrade() {
+            let mut layout = layout.lock().unwrap_or_else(|p| p.into_inner());
+            match layout.set_view_collapsed(&id, collapsed) {
+                Ok(()) => {
+                    persist_dock_layout(&ui, &layout);
+                    refresh_dock_views(&ui, &layout);
+                }
+                Err(error) => ui.set_status(format!("Dock view update failed: {error}").into()),
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    let layout = dock_layout.clone();
+    ui.on_dock_move_view(move |id, location| {
+        if let Some(ui) = weak.upgrade() {
+            let target = match location.as_str() {
+                "left" => Some(dock_layout::DockLocation::Left),
+                "right" => Some(dock_layout::DockLocation::Right),
+                "bottom" => Some(dock_layout::DockLocation::Bottom),
+                _ => None,
+            };
+            if let Some(target) = target {
+                let mut layout = layout.lock().unwrap_or_else(|p| p.into_inner());
+                match layout.move_view_to_location(&id, target) {
+                    Ok(()) => {
+                        persist_dock_layout(&ui, &layout);
+                        refresh_dock_views(&ui, &layout);
+                    }
+                    Err(error) => ui.set_status(format!("Dock move failed: {error}").into()),
+                }
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    let layout = dock_layout.clone();
+    ui.on_dock_reset_layout(move || {
+        if let Some(ui) = weak.upgrade() {
+            match dock_layout_storage::reset() {
+                Ok(defaults) => {
+                    *layout.lock().unwrap_or_else(|p| p.into_inner()) = defaults;
+                    let layout = layout.lock().unwrap_or_else(|p| p.into_inner());
+                    refresh_dock_views(&ui, &layout);
+                    ui.set_status("Dock layout reset to defaults".into());
+                }
+                Err(error) => ui.set_status(format!("Dock reset failed: {error}").into()),
+            }
+        }
+    });
     let dock_transfer = ui.global::<DockTransferApi>();
     dock_transfer.on_make_transfer(|view_id| slint::DataTransfer::from(view_id));
     dock_transfer.on_read_transfer(|transfer| transfer.plain_text().unwrap_or_default());

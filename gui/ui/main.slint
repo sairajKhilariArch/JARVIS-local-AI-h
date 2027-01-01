@@ -34,6 +34,7 @@ import { DockSplitter } from "components/dock_splitter.slint";
 import { DockDragHandle } from "components/dock_drag_handle.slint";
 import { DockDropTarget } from "components/dock_drop_target.slint";
 import { DockTransferApi } from "components/dock_transfer.slint";
+import { DockViewMenu, DockMenuView } from "components/dock_view_menu.slint";
 
 export struct ChatMessage { role: string, content: string, display: string, blocks: [MessageBlock] }
 
@@ -217,6 +218,14 @@ export component MainWindow inherits Window {
     in-out property <length> system-panel-width: 264px;
     in-out property <bool> tools-open: false;
     in-out property <string> settings-section: "Appearance";
+    in-out property <bool> dock-menu-open: false;
+    in property <[DockMenuView]> dock-views;
+    in-out property <bool> conversations-view-visible: true;
+    in-out property <bool> activity-view-visible: false;
+    callback dock-set-visibility(string, bool);
+    callback dock-set-collapsed(string, bool);
+    callback dock-move-view(string, string);
+    callback dock-reset-layout();
 
     property <string> displayed-state: root.approval-token != "" && root.approval-result == "" ? "Needs approval" : root.connection-state;
     property <bool> narrow: root.width < 960px;
@@ -242,6 +251,7 @@ export component MainWindow inherits Window {
                 Rectangle { horizontal-stretch: 1; }
                 StatusPill { state: root.displayed-state; phase: root.reactor-phase; clicked => { if root.connection-state == "Offline" || root.connection-state == "Error" { root.connect(); } } }
                 if root.narrow && root.page == "Chat": IconButton { icon: "sidebar"; label: root.archive-open ? "Hide conversations" : "Show conversations"; clicked => { root.archive-open = !root.archive-open; } }
+                IconButton { icon: "layout"; label: root.dock-menu-open ? "Close view management" : "Manage dock views"; clicked => { root.dock-menu-open = !root.dock-menu-open; } }
                 IconButton { icon: "hud"; label: "Open HUD"; clicked => { root.open-hud(); } }
                 IconButton { icon: "settings"; label: "Settings"; clicked => { root.page = "Settings"; root.settings-section = "Appearance"; } }
             }
@@ -263,11 +273,11 @@ export component MainWindow inherits Window {
                     NavItem { icon: "tasks"; label: "Tasks"; active: root.page == "Tasks"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Tasks"; if root.ready { root.refresh-tasks(); } } }
                     NavItem { icon: "tools"; label: "Tools"; active: root.page == "Tools"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Tools"; if root.ready { root.refresh-tools(); } } }
                     NavItem { icon: "memory"; label: "Memory"; active: root.page == "Memory"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Memory"; if root.ready { root.refresh-memory(); } } }
-                    NavItem { icon: "activity"; label: "Activity"; active: root.page == "Activity"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Activity"; } }
+                    if root.activity-view-visible: NavItem { icon: "activity"; label: "Activity"; active: root.page == "Activity"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Activity"; } }
                     NavItem { icon: "approvals"; label: "Approvals"; active: root.page == "Approvals"; collapsed: root.rail-collapsed || root.narrow; badge: root.approval-token != "" && root.approval-result == "" ? 1 : 0; clicked => { root.page = "Approvals"; } }
                     NavItem { icon: "saarthi"; label: "Saarthi"; active: root.page == "Saarthi"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Saarthi"; if root.ready { root.refresh-saarthi(); } } }
                     Rectangle { height: 1px; background: Palette.border; }
-                    if !root.rail-collapsed && !root.narrow: VerticalLayout {
+                    if !root.rail-collapsed && !root.narrow && root.conversations-view-visible: VerticalLayout {
                         spacing: 8px; vertical-stretch: 1;
                         HorizontalLayout { cross-axis-alignment: center; Text { text: "CONVERSATIONS"; color: Palette.muted; font-family: Palette.heading-font; font-size: 9px; letter-spacing: 1px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; } IconButton { icon: "edit"; label: "Rename or delete current chat"; clicked => { root.rename-open = !root.rename-open; root.confirm-delete = false; } } IconButton { icon: root.archive-open ? "chevron-left" : "chevron-right"; label: root.archive-open ? "Hide conversations" : "Show conversations"; clicked => { root.archive-open = !root.archive-open; } } }
                         if root.archive-open: archive-search := LineEdit { text <=> root.search-query; placeholder-text: "Search chats"; edited(value) => { root.search-chats(value); } }
@@ -462,6 +472,17 @@ export component MainWindow inherits Window {
             }
         }
         StatusBar { state: root.displayed-state; reduce-motion: root.reduce-motion; toggle-motion => { root.reduce-motion = !root.reduce-motion; root.save-motion(root.reduce-motion); } }
+        }
+        DockViewMenu {
+            x: root.width - self.width - 18px;
+            y: 62px;
+            views: root.dock-views;
+            open: root.dock-menu-open;
+            set-visibility(id, visible) => { root.dock-set-visibility(id, visible); }
+            set-collapsed(id, collapsed) => { root.dock-set-collapsed(id, collapsed); }
+            move-view(id, location) => { root.dock-move-view(id, location); }
+            reset-layout => { root.dock-reset-layout(); }
+            close-menu => { root.dock-menu-open = false; }
         }
     }
 }
