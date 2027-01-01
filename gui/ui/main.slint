@@ -79,6 +79,7 @@ export component MainWindow inherits Window {
     callback search-chats(string);
     callback copy-conversation();
     in property <[MinimapItem]> minimap-items;
+    in property <string> chat-context-label: "0 / 8192 tokens (0%)";
     in-out property <int> chat-scroll-token: 0;
     in-out property <int> chat-follow-token: 0;
     in-out property <bool> chat-stick-bottom: true;
@@ -412,7 +413,18 @@ export component MainWindow inherits Window {
                                     if root.export-open: ChatMenuItem { text: "JSON (.json)"; submenu: true; clicked => { root.export-chat("json"); root.export-open = false; root.chat-menu-open = false; } }
                                     if root.export-open: ChatMenuItem { text: "HTML (.html)"; submenu: true; clicked => { root.export-chat("html"); root.export-open = false; root.chat-menu-open = false; } }
                                     Rectangle { height: 1px; background: Palette.border; }
-                                    ChatMenuItem { text: root.memory-context && root.memory-context-active ? "Memory context: On" : root.memory-context ? "Memory context: Paused" : "Memory context: Off"; active: root.memory-context; clicked => { root.memory-context = !root.memory-context; root.save-memory-context(root.memory-context); root.chat-menu-open = false; root.export-open = false; } }
+                                    Rectangle {
+                                        height: 46px;
+                                        background: transparent;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            padding-left: 12px;
+                                            padding-right: 12px;
+                                            spacing: 2px;
+                                            Text { text: "CONTEXT USED"; color: Palette.accent; font-family: Palette.heading-font; font-size: 9px; letter-spacing: 1px; horizontal-alignment: left; }
+                                            Text { text: root.chat-context-label; color: Palette.text; font-family: Palette.body-font; font-size: 12px; horizontal-alignment: left; overflow: elide; }
+                                        }
+                                    }
                                 }
                             }
                         }

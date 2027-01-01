@@ -47,6 +47,16 @@ fn message_blocks(source: &str) -> ModelRc<MessageBlock> {
             .collect::<Vec<_>>(),
     ))
 }
+fn context_label(messages: &[history::Message]) -> String {
+    let chars: usize = messages
+        .iter()
+        .map(|message| message.content.chars().count())
+        .sum();
+    let tokens = (chars + 3) / 4;
+    let limit: usize = 8192;
+    let percent = (tokens.min(limit) * 100) / limit;
+    format!("{tokens} / {limit} tokens ({percent}%)")
+}
 fn refresh(ui: &MainWindow, w: &Workspace) {
     let chat = &w.chats[w.selected];
     let filter = ui.get_chat_filter_query().trim().to_lowercase();
@@ -92,6 +102,7 @@ fn refresh(ui: &MainWindow, w: &Workspace) {
         filtered_count as i32
     });
     ui.set_chat_temporary(chat.temporary);
+    ui.set_chat_context_label(context_label(&chat.messages).into());
     ui.set_chat_titles(ModelRc::new(VecModel::from(
         w.chats
             .iter()
