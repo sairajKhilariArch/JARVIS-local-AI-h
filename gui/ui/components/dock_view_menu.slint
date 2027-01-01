@@ -9,6 +9,8 @@ export struct DockMenuView {
     location: string,
     visible: bool,
     collapsed: bool,
+    order-index: int,
+    order-count: int,
 }
 
 // Reusable management surface. Drag a view handle onto a location target, or use
@@ -19,6 +21,7 @@ export component DockViewMenu inherits Rectangle {
     callback set-visibility(string, bool);
     callback set-collapsed(string, bool);
     callback move-view(string, string);
+    callback reorder-view(string, int);
     callback reset-layout();
     callback close-menu();
 
@@ -117,6 +120,9 @@ export component DockViewMenu inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: 5px;
+                            Text { text: "Order"; color: Palette.muted; font-size: 10px; vertical-alignment: center; }
+                            HudButton { text: "Up"; tooltip: "Move view earlier in this dock"; enabled: view.order-index > 0; clicked => { root.reorder-view(view.id, view.order-index - 1); } }
+                            HudButton { text: "Down"; tooltip: "Move view later in this dock"; enabled: view.order-index + 1 < view.order-count; clicked => { root.reorder-view(view.id, view.order-index + 1); } }
                             Text { text: "Move to"; color: Palette.muted; font-size: 10px; vertical-alignment: center; }
                             HudButton { text: "Left"; enabled: view.location != "left"; clicked => { root.move-view(view.id, "left"); } }
                             HudButton { text: "Right"; enabled: view.location != "right"; clicked => { root.move-view(view.id, "right"); } }
