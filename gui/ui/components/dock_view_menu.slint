@@ -1,3 +1,4 @@
+import { ScrollView } from "std-widgets.slint";
 import { Palette, HudButton } from "../theme.slint";
 
 export struct DockMenuView {
@@ -25,7 +26,7 @@ export component DockViewMenu inherits Rectangle {
     visible: root.open;
     min-width: 260px;
     max-width: 340px;
-    height: min(440px, 72%);
+    preferred-height: 420px;
     clip: true;
 
     VerticalLayout {
@@ -41,7 +42,7 @@ export component DockViewMenu inherits Rectangle {
                 font-weight: 700;
                 vertical-alignment: center;
             }
-            Rectangle { horizontal-stretch: 1px; }
+            Rectangle { horizontal-stretch: 1; }
             HudButton { text: "Close"; clicked => { root.close-menu(); } }
         }
         Rectangle { height: 1px; background: Palette.border; }
@@ -57,8 +58,8 @@ export component DockViewMenu inherits Rectangle {
                 for view in root.views: Rectangle {
                     background: Palette.rail;
                     border-radius: 7px;
-                    padding: 8px;
                     VerticalLayout {
+                        padding: 8px;
                         spacing: 6px;
                         HorizontalLayout {
                             Text {
