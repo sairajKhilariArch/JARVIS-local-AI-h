@@ -1,10 +1,18 @@
 import { Palette } from "../theme.slint";
 import { Orb } from "orb.slint";
 
+export struct MessageBlock {
+    kind: string,
+    text: string,
+    language: string,
+    level: int,
+}
+
 component CopyButton inherits Rectangle {
     in property <string> label: "Copy";
+    in property <length> button-width: 60px;
     callback clicked();
-    width: 60px;
+    width: root.button-width;
     height: 24px;
     border-radius: 6px;
     background: touch.has-hover ? Palette.hover : transparent;
@@ -24,10 +32,118 @@ component CopyButton inherits Rectangle {
     Tooltip { text: @markdown("\{root.label}"); }
 }
 
+export component MarkdownBlock inherits Rectangle {
+    in property <MessageBlock> block;
+    callback copy(string);
+    property <bool> copied: false;
+    background: transparent;
+    width: 100%;
+    height: body.preferred-height;
+
+    body := VerticalLayout {
+        width: 100%;
+        spacing: 4px;
+        if root.block.kind == "rule": Rectangle {
+            width: 100%;
+            height: 1px;
+            background: Palette.border;
+        }
+        if root.block.kind == "code" || root.block.kind == "table": Rectangle {
+            width: 100%;
+            height: code-body.preferred-height;
+            background: #071018;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Palette.border;
+            code-body := VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: root.block.kind == "table" ? "TABLE" : (root.block.language != "" ? root.block.language : "CODE");
+                        color: Palette.accent;
+                        font-family: Palette.heading-font;
+                        font-size: 9px;
+                        letter-spacing: 1px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    CopyButton {
+                        label: root.copied ? "Copied" : (root.block.kind == "table" ? "Copy table" : "Copy code");
+                        button-width: 78px;
+                        clicked => { root.copy(root.block.text); root.copied = true; }
+                    }
+                }
+                code-text := Text {
+                    text: root.block.text;
+                    color: Palette.text;
+                    font-family: Palette.code-font;
+                    font-size: 12px;
+                    wrap: char-wrap;
+                    horizontal-alignment: left;
+                }
+            }
+        }
+        if root.block.kind == "heading": Text {
+            text: root.block.text;
+            color: root.block.level == 1 ? Palette.accent : Palette.text;
+            font-family: Palette.heading-font;
+            font-size: root.block.level == 1 ? 20px : root.block.level == 2 ? 17px : 15px;
+            font-weight: 700;
+            wrap: word-wrap;
+            horizontal-alignment: left;
+        }
+        if root.block.kind == "list": HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                width: max(0px, (root.block.level - 1) * 16px);
+                background: transparent;
+            }
+            Text {
+                text: root.block.text;
+                color: Palette.text;
+                font-family: Palette.body-font;
+                font-size: 15px;
+                wrap: word-wrap;
+                horizontal-alignment: left;
+                horizontal-stretch: 1;
+            }
+        }
+        if root.block.kind == "quote": HorizontalLayout {
+            spacing: 10px;
+            Rectangle {
+                width: 3px;
+                height: quote-text.preferred-height;
+                background: Palette.accent;
+                border-radius: 2px;
+            }
+            quote-text := Text {
+                text: root.block.text;
+                color: Palette.muted;
+                font-family: Palette.body-font;
+                font-size: 14px;
+                wrap: word-wrap;
+                horizontal-alignment: left;
+                horizontal-stretch: 1;
+            }
+        }
+        if root.block.kind == "paragraph": Text {
+            text: root.block.text;
+            color: Palette.text;
+            font-family: Palette.body-font;
+            font-size: 15px;
+            wrap: word-wrap;
+            horizontal-alignment: left;
+        }
+    }
+}
+
 export component MessageCard inherits Rectangle {
     in property <string> role;
     in property <string> content;
     in property <string> display;
+    in property <[MessageBlock]> blocks;
     in property <bool> reduce-motion: false;
     callback copy(string);
     property <bool> copied: false;
@@ -40,7 +156,7 @@ export component MessageCard inherits Rectangle {
         if root.role == "YOU": HorizontalLayout {
             alignment: end;
             user-bubble := Rectangle {
-                width: min(bubble-body.preferred-width, root.width * 0.7);
+                width: root.blocks.length > 0 ? min(root.width * 0.82, 680px) : min(bubble-body.preferred-width, root.width * 0.7);
                 height: bubble-body.preferred-height;
                 background: Palette.control;
                 border-radius: 12px;
@@ -49,7 +165,7 @@ export component MessageCard inherits Rectangle {
                 bubble-body := VerticalLayout {
                     padding: 12px;
                     padding-bottom: 6px;
-                    spacing: 4px;
+                    spacing: 6px;
                     Text {
                         text: "YOU";
                         color: Palette.accent;
@@ -58,7 +174,11 @@ export component MessageCard inherits Rectangle {
                         font-weight: 700;
                         horizontal-alignment: left;
                     }
-                    user-content := Text {
+                    for block in root.blocks: MarkdownBlock {
+                        block: block;
+                        copy(text) => { root.copy(text); }
+                    }
+                    if root.blocks.length == 0 && root.display != "": user-content := Text {
                         text: root.display;
                         color: Palette.text;
                         font-family: Palette.body-font;
@@ -82,7 +202,7 @@ export component MessageCard inherits Rectangle {
             Orb { diameter: 26px; state: "Connected"; reduce-motion: root.reduce-motion; }
             VerticalLayout {
                 horizontal-stretch: 1;
-                spacing: 4px;
+                spacing: 6px;
                 Text {
                     text: "J.A.R.V.I.S.";
                     color: Palette.accent;
@@ -91,7 +211,11 @@ export component MessageCard inherits Rectangle {
                     font-weight: 700;
                     horizontal-alignment: left;
                 }
-                Text {
+                for block in root.blocks: MarkdownBlock {
+                    block: block;
+                    copy(text) => { root.copy(text); }
+                }
+                if root.blocks.length == 0 && root.display != "": Text {
                     text: root.display;
                     color: Palette.text;
                     font-family: Palette.body-font;

@@ -9,7 +9,7 @@ import { IconButton } from "components/icon_button.slint";
 import { NavItem } from "components/nav_item.slint";
 import { ConversationRow } from "components/conversation_row.slint";
 import { ChatMinimap, MinimapItem } from "components/chat_minimap.slint";
-import { MessageCard } from "components/message.slint";
+import { MessageCard, MessageBlock } from "components/message.slint";
 import { ApprovalCard } from "components/approval_card.slint";
 import { SystemPanel } from "components/system_panel.slint";
 import { StatusPill } from "components/status_pill.slint";
@@ -28,7 +28,7 @@ import { Composer } from "components/composer.slint";
 import { ChatWelcome } from "pages/chat.slint";
 import { ErrorCard } from "components/error_card.slint";
 
-export struct ChatMessage { role: string, content: string, display: string }
+export struct ChatMessage { role: string, content: string, display: string, blocks: [MessageBlock] }
 
 export component HudWindow inherits Window {
     title: "J.A.R.V.I.S. | HUD";
@@ -65,6 +65,7 @@ export component MainWindow inherits Window {
     callback clear-activity();
     in-out property <string> streaming-text;
     in-out property <string> streaming-display;
+    in property <[MessageBlock]> streaming-blocks;
     in property <[string]> chat-titles;
     in property <[string]> chat-timestamps;
     in property <[string]> chat-headings;
@@ -317,8 +318,8 @@ export component MainWindow inherits Window {
                                     content := VerticalLayout { width: parent.width; padding-left: 24px; padding-right: 24px; alignment: start; spacing: 14px;
                                         if root.messages.length == 0 && root.streaming-text == "" && !root.chat-filter-active: ChatWelcome { state: root.displayed-state; phase: root.reactor-phase; reduced-motion: root.reduce-motion; read-screen => { root.read-screen(); } analyze-screen => { root.screen-action("vision_screen", "", "Describe this screen"); } analyze-image => { root.pick-image(); } list-applications => { root.screen-action("list_applications", "", ""); } }
                                         if root.messages.length == 0 && root.streaming-text == "" && root.chat-filter-active: Text { text: "No messages match this filter."; color: Palette.muted; font-size: 13px; horizontal-alignment: center; }
-                                        for message in root.messages: MessageCard { role: message.role; content: message.content; display: message.display; reduce-motion: root.reduce-motion; copy(text) => { root.copy-text(text); } }
-                                        if root.streaming-text != "": MessageCard { role: "JARVIS"; content: root.streaming-text; display: root.streaming-display; reduce-motion: root.reduce-motion; copy(text) => { root.copy-text(text); } }
+                                        for message in root.messages: MessageCard { role: message.role; content: message.content; display: message.display; blocks: message.blocks; reduce-motion: root.reduce-motion; copy(text) => { root.copy-text(text); } }
+                                        if root.streaming-text != "": MessageCard { role: "JARVIS"; content: root.streaming-text; display: root.streaming-display; blocks: root.streaming-blocks; reduce-motion: root.reduce-motion; copy(text) => { root.copy-text(text); } }
                                         if root.approval-tool != "" && root.approval-message != "": ApprovalCard { tool: root.approval-tool; message: root.approval-message; pending: root.approval-token != "" && root.approval-result == ""; result: root.approval-result; approve => { root.resolve-approval(true); root.approval-result = "Approved"; } deny => { root.resolve-approval(false); root.approval-result = "Denied"; } }
                                         if root.error-message != "": ErrorCard { message: root.error-message; }
                                     }

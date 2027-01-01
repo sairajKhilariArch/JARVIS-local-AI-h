@@ -34,6 +34,19 @@ fn is_connection_error(status: &str) -> bool {
         || status.starts_with("Unsupported backend protocol version")
         || status.starts_with("Read error:")
 }
+fn message_blocks(source: &str) -> ModelRc<MessageBlock> {
+    ModelRc::new(VecModel::from(
+        markdown::blocks(source)
+            .into_iter()
+            .map(|block| MessageBlock {
+                kind: block.kind.into(),
+                text: block.text.into(),
+                language: block.language.into(),
+                level: block.level,
+            })
+            .collect::<Vec<_>>(),
+    ))
+}
 fn refresh(ui: &MainWindow, w: &Workspace) {
     let chat = &w.chats[w.selected];
     let filter = ui.get_chat_filter_query().trim().to_lowercase();
@@ -50,6 +63,7 @@ fn refresh(ui: &MainWindow, w: &Workspace) {
             role: message.role.clone().into(),
             content: message.content.clone().into(),
             display: markdown::display(&message.content).into(),
+            blocks: message_blocks(&message.content),
         });
         let clean: String = message.content.split_whitespace().collect::<Vec<_>>().join(" ");
         let preview: String = if clean.chars().count() > 110 {
@@ -1000,6 +1014,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             }
                             ui.set_streaming_text("".into());
                             ui.set_streaming_display("".into());
+                            ui.set_streaming_blocks(message_blocks(""));
                             apply_session(&ui, *state);
                         }
                         Event::VoiceDone => {
@@ -1278,6 +1293,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             turn.lock().unwrap_or_else(|p| p.into_inner()).discard();
                             ui.set_streaming_text("".into());
                             ui.set_streaming_display("".into());
+                            ui.set_streaming_blocks(message_blocks(""));
                             {
                                 let mut session = state.lock().unwrap_or_else(|p| p.into_inner());
                                 if session.can_submit() {
@@ -1311,6 +1327,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             turn.delta(&t);
                             let preview = turn.preview();
                             ui.set_streaming_display(markdown::display(&preview).into());
+                            ui.set_streaming_blocks(message_blocks(&preview));
                             ui.set_streaming_text(preview.into());
                             ui.set_chat_follow_token(ui.get_chat_follow_token() + 1);
                         }
@@ -1319,6 +1336,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             turn.replace(&t);
                             let preview = turn.preview();
                             ui.set_streaming_display(markdown::display(&preview).into());
+                            ui.set_streaming_blocks(message_blocks(&preview));
                             ui.set_streaming_text(preview.into());
                             ui.set_chat_follow_token(ui.get_chat_follow_token() + 1);
                         }
@@ -1327,6 +1345,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             turn.reply(&t);
                             let preview = turn.preview();
                             ui.set_streaming_display(markdown::display(&preview).into());
+                            ui.set_streaming_blocks(message_blocks(&preview));
                             ui.set_streaming_text(preview.into());
                             ui.set_chat_follow_token(ui.get_chat_follow_token() + 1);
                         }
@@ -1344,6 +1363,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             };
                             ui.set_streaming_text("".into());
                             ui.set_streaming_display("".into());
+                            ui.set_streaming_blocks(message_blocks(""));
                             log_activity(
                                 &ui,
                                 &activity,
@@ -1389,6 +1409,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             }
                             ui.set_streaming_text("".into());
                             ui.set_streaming_display("".into());
+                            ui.set_streaming_blocks(message_blocks(""));
                             apply_session(&ui, *state);
                             drop(state);
                             flush_queue(
