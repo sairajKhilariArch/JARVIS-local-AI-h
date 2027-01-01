@@ -276,7 +276,7 @@ export component MainWindow inherits Window {
         }
 
         HorizontalLayout {
-            spacing: 0px; height: root.height - 84px;
+            spacing: 0px; vertical-stretch: 1;
             Rectangle {
                 width: root.rail-collapsed || root.narrow ? 64px : root.rail-width;
                 background: Palette.rail; border-width: 0px;
