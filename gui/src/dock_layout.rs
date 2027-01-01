@@ -153,6 +153,77 @@ impl LayoutModel {
         self.validate()
     }
 
+    /// Returns the container assigned to a docking location.
+    pub fn container_at(&self, location: DockLocation) -> Option<&ViewContainer> {
+        self.containers.iter().find(|container| container.location == location)
+    }
+
+    /// Moves a view to a target container and insertion index.
+    ///
+    /// The operation is atomic: invalid destinations or indexes leave the
+    /// original layout unchanged. The destination index is measured after
+    /// removing the view from its source container.
+    pub fn move_view_to_container(
+        &mut self,
+        view_id: &str,
+        target_container_id: &str,
+        target_index: usize,
+    ) -> Result<(), String> {
+        let view_index = self.views.iter().position(|view| view.id == view_id)
+            .ok_or_else(|| format!("Unknown view: {view_id}"))?;
+        let target_container_index = self.containers.iter()
+            .position(|container| container.id == target_container_id)
+            .ok_or_else(|| format!("Unknown container: {target_container_id}"))?;
+        let source_container_id = self.views[view_index].container_id.clone();
+        let source_container_index = self.containers.iter()
+            .position(|container| container.id == source_container_id)
+            .ok_or_else(|| format!("View '{view_id}' references missing source container"))?;
+
+        let source_position = self.containers[source_container_index].views.iter()
+            .position(|id| id == view_id)
+            .ok_or_else(|| format!("View '{view_id}' is not listed in its source container"))?;
+
+        if source_container_index == target_container_index {
+            let count = self.containers[target_container_index].views.len();
+            if target_index >= count {
+                return Err(format!("Target index {target_index} is out of range"));
+            }
+            return self.reorder_view(target_container_id, view_id, target_index);
+        }
+
+        let target_count = self.containers[target_container_index].views.len();
+        if target_index > target_count {
+            return Err(format!("Target index {target_index} is out of range"));
+        }
+
+        self.containers[source_container_index].views.remove(source_position);
+        self.containers[target_container_index].views.insert(target_index, view_id.to_owned());
+        self.views[view_index].container_id = target_container_id.to_owned();
+
+        if let Err(error) = self.validate() {
+            // Roll back the move if any invariant unexpectedly fails.
+            self.containers[target_container_index].views.remove(target_index);
+            self.containers[source_container_index].views.insert(source_position, view_id.to_owned());
+            self.views[view_index].container_id = source_container_id;
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Moves a view to the container assigned to the requested dock location.
+    /// The view is appended after the destination container's existing views.
+    pub fn move_view_to_location(
+        &mut self,
+        view_id: &str,
+        location: DockLocation,
+    ) -> Result<(), String> {
+        let target = self.container_at(location)
+            .ok_or_else(|| format!("No container is registered at the {:?} dock location", location))?;
+        let target_id = target.id.clone();
+        let target_index = target.views.len();
+        self.move_view_to_container(view_id, &target_id, target_index)
+    }
+
     /// Checks identity, ownership, and ordering references before a layout is used.
     pub fn validate(&self) -> Result<(), String> {
         if self.version != LAYOUT_VERSION {
@@ -393,6 +464,110 @@ mod tests {
         let mut layout = LayoutModel::default();
         layout.set_view_visible("conversations", false).unwrap();
         layout.set_view_collapsed("conversations", true).unwrap();
+        let restored = LayoutModel::from_json(&layout.to_json().unwrap()).unwrap();
+        assert_eq!(restored, layout);
+    }
+
+    #[test]
+    fn can_move_a_view_from_left_to_right_container() {
+        let mut layout = LayoutModel::default();
+        layout.move_view_to_location("conversations", DockLocation::Right).unwrap();
+        assert_eq!(layout.view("conversations").unwrap().container_id, "secondary-sidebar");
+        assert!(layout.containers[0].views.is_empty());
+        assert_eq!(layout.containers[1].views, vec!["conversations"]);
+        assert!(layout.validate().is_ok());
+    }
+
+    #[test]
+    fn can_move_a_view_from_left_to_bottom_container() {
+        let mut layout = LayoutModel::default();
+        layout.move_view_to_location("conversations", DockLocation::Bottom).unwrap();
+        assert_eq!(layout.view("conversations").unwrap().container_id, "bottom-panel");
+        assert_eq!(layout.containers[2].views, vec!["activity", "conversations"]);
+        assert!(layout.validate().is_ok());
+    }
+
+    #[test]
+    fn can_move_a_view_from_bottom_to_right_container() {
+        let mut layout = LayoutModel::default();
+        layout.move_view_to_container("activity", "secondary-sidebar", 0).unwrap();
+        assert_eq!(layout.view("activity").unwrap().container_id, "secondary-sidebar");
+        assert_eq!(layout.containers[1].views, vec!["activity"]);
+        assert!(layout.containers[2].views.is_empty());
+    }
+
+    #[test]
+    fn can_insert_a_moved_view_at_a_specific_position() {
+        let mut layout = layout_with_three_views();
+        layout.move_view_to_container("activity", "primary-sidebar", 1).unwrap();
+        assert_eq!(layout.containers[0].views, vec!["conversations", "activity", "files", "outline"]);
+        assert!(layout.validate().is_ok());
+    }
+
+    #[test]
+    fn moving_to_the_same_container_uses_reorder_semantics() {
+        let mut layout = layout_with_three_views();
+        layout.move_view_to_container("outline", "primary-sidebar", 0).unwrap();
+        assert_eq!(layout.containers[0].views, vec!["outline", "conversations", "files"]);
+    }
+
+    #[test]
+    fn rejects_move_to_unknown_container_without_mutating_layout() {
+        let mut layout = LayoutModel::default();
+        let before = layout.clone();
+        assert!(layout.move_view_to_container("conversations", "missing", 0).is_err());
+        assert_eq!(layout, before);
+    }
+
+    #[test]
+    fn rejects_move_of_unknown_view_without_mutating_layout() {
+        let mut layout = LayoutModel::default();
+        let before = layout.clone();
+        assert!(layout.move_view_to_container("missing", "secondary-sidebar", 0).is_err());
+        assert_eq!(layout, before);
+    }
+
+    #[test]
+    fn rejects_out_of_range_cross_container_move_without_mutating_layout() {
+        let mut layout = LayoutModel::default();
+        let before = layout.clone();
+        assert!(layout.move_view_to_container("conversations", "secondary-sidebar", 1).is_err());
+        assert_eq!(layout, before);
+    }
+
+    #[test]
+    fn rejects_move_to_unregistered_dock_location_without_mutating_layout() {
+        let mut layout = LayoutModel::default();
+        layout.containers.retain(|container| container.location != DockLocation::Right);
+        let before = layout.clone();
+        assert!(layout.move_view_to_location("conversations", DockLocation::Right).is_err());
+        assert_eq!(layout, before);
+    }
+
+    #[test]
+    fn dock_location_lookup_returns_the_matching_container() {
+        let layout = LayoutModel::default();
+        assert_eq!(layout.container_at(DockLocation::Left).unwrap().id, "primary-sidebar");
+        assert_eq!(layout.container_at(DockLocation::Right).unwrap().id, "secondary-sidebar");
+        assert_eq!(layout.container_at(DockLocation::Bottom).unwrap().id, "bottom-panel");
+    }
+
+    #[test]
+    fn moved_view_keeps_visibility_and_collapse_state() {
+        let mut layout = LayoutModel::default();
+        layout.set_view_visible("conversations", false).unwrap();
+        layout.set_view_collapsed("conversations", true).unwrap();
+        layout.move_view_to_location("conversations", DockLocation::Right).unwrap();
+        let view = layout.view("conversations").unwrap();
+        assert!(!view.visible);
+        assert!(view.collapsed);
+        assert_eq!(view.container_id, "secondary-sidebar");
+    }
+
+    #[test]
+    fn docked_layout_round_trips_through_json() {
+        let mut layout = LayoutModel::default();
+        layout.move_view_to_location("conversations", DockLocation::Right).unwrap();
         let restored = LayoutModel::from_json(&layout.to_json().unwrap()).unwrap();
         assert_eq!(restored, layout);
     }
