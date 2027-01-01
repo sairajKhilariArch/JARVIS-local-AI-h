@@ -58,7 +58,8 @@ pub struct LayoutModel {
     pub containers: Vec<ViewContainer>,
     pub views: Vec<View>,
     pub left_width: i32,
-    pub right_width: i32,
+    pub right_dock_width: i32,
+    pub system_panel_width: i32,
     pub bottom_height: i32,
 }
 
