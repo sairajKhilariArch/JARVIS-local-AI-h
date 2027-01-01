@@ -292,6 +292,10 @@ export component MainWindow inherits Window {
                         if root.archive-open && root.rename-open: HorizontalLayout { spacing: 6px; LineEdit { horizontal-stretch: 1; text <=> root.title-draft; placeholder-text: "Rename chat"; accessible-label: "Chat title"; } HudButton { text: "Rename"; width: 66px; enabled: root.title-draft != ""; clicked => { root.rename-chat(root.title-draft); root.title-draft = ""; root.rename-open = false; } } }
                         if root.archive-open && root.rename-open: HorizontalLayout { spacing: 6px; HudButton { text: root.confirm-delete ? "Confirm" : "Delete"; enabled: root.chat-matches.length > 0; clicked => { if root.confirm-delete { root.delete-chat(); root.confirm-delete = false; root.rename-open = false; } else { root.confirm-delete = true; } } } if root.confirm-delete: HudButton { text: "Cancel"; clicked => { root.confirm-delete = false; } } }
                     }
+                    if root.conversations-view-visible && root.conversations-view-location == "left" && root.conversations-view-collapsed: Rectangle {
+                        height: 38px; background: Palette.control; border-radius: 6px;
+                        Text { text: "CHATS"; color: Palette.muted; font-size: 9px; horizontal-alignment: center; vertical-alignment: center; }
+                    }
                     NavItem { icon: "settings"; label: "Settings"; active: root.page == "Settings"; collapsed: root.rail-collapsed || root.narrow; clicked => { root.page = "Settings"; root.settings-section = "Appearance"; } }
                 }
             }
@@ -448,7 +452,7 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                        if root.page == "Activity": ActivityPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; state: root.displayed-state; entries: root.activity; connect => { root.connect(); } clear => { root.clear-activity(); } }
+                        if root.page == "Activity" && (!root.activity-view-visible || root.activity-view-location == "left"): ActivityPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; state: root.displayed-state; entries: root.activity; connect => { root.connect(); } clear => { root.clear-activity(); } }
                         if root.page == "Settings": SettingsPage { section <=> root.settings-section; compact: root.compact; reduce-motion: root.reduce-motion; auto-speak: root.auto-speak; ready: root.ready; lmstudio-models: root.lmstudio-models; ollama-models: root.ollama-models; model-names: root.model-names; model-ids: root.model-ids; model-row <=> root.model-row; model-active: root.model-active; model-provider: root.model-provider; memory-context: root.memory-context; memory-context-active: root.memory-context-active; speech-language: root.speech-language; voice-engine-names: root.voice-engine-names; voice-engine-ids: root.voice-engine-ids; voice-engine-row <=> root.voice-engine-row; voice-en-names: root.voice-en-names; voice-en-ids: root.voice-en-ids; voice-en-row <=> root.voice-en-row; voice-hi-names: root.voice-hi-names; voice-hi-ids: root.voice-hi-ids; voice-hi-row <=> root.voice-hi-row; voice-mr-names: root.voice-mr-names; voice-mr-ids: root.voice-mr-ids; voice-mr-row <=> root.voice-mr-row; voice-speed: root.voice-speed; voice-volume: root.voice-volume; audio-input-names: root.audio-input-names; audio-output-names: root.audio-output-names; audio-input-ids: root.audio-input-ids; audio-output-ids: root.audio-output-ids; audio-input-row <=> root.audio-input-row; audio-output-row <=> root.audio-output-row; audio-device-count: root.audio-device-count; saarthi-status: root.saarthi-status; memory-text: root.memory-text; managed-rows: root.managed-rows; memory-enabled: root.memory-enabled; memory-token: root.memory-token; memory-confirmation: root.memory-confirmation; save-motion(value) => { root.reduce-motion = value; root.save-motion(value); } save-compact(value) => { root.compact = value; root.save-compact(value); } save-auto-speak(value) => { root.auto-speak = value; root.save-auto-speak(value); } select-model(model) => { root.select-model(model); } save-memory-context(value) => { root.memory-context = value; root.save-memory-context(value); } refresh-models => { root.refresh-models(); } refresh-audio => { root.refresh-audio-devices(); } select-audio(input,output) => { root.select-audio-devices(input,output); } set-language(value) => { root.speech-language = value; root.set-speech-language(value); } select-speech-engine(engine) => { root.select-speech-engine(engine); } select-language-voice(language,voice) => { root.select-language-voice(language,voice); } preview-language-voice(language,voice) => { root.preview-language-voice(language,voice); } set-voice(speed,volume) => { root.voice-speed = speed; root.voice-volume = volume; root.set-voice-parameters(speed,volume); } continuous-voice: root.continuous-voice; voice-state: root.voice-state; continuous-voice-start => { root.continuous-voice-start(); } wake-voice-start => { root.wake-voice-start(); } continuous-voice-stop => { root.continuous-voice-stop(); } interrupt-speech => { root.interrupt-speech(); } refresh-saarthi => { root.refresh-saarthi(); } saarthi-action(action,id,text,token) => { root.saarthi-action(action,id,text,token); } manage-memory(action,text,token,id) => { root.manage-memory(action,text,token,id); } open-hud => { root.open-hud(); } }
                         if root.page == "Code": CodePage { }
                         if root.page == "Agents": AgentsPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; agents: root.agents; ready: root.ready; refresh => { root.refresh-agents(); } }
@@ -474,6 +478,10 @@ export component MainWindow inherits Window {
                     if root.conversations-view-visible && root.conversations-view-location == "right" && root.conversations-view-collapsed: Rectangle {
                         width: 48px; vertical-stretch: 1; background: Palette.rail; border-color: Palette.border; border-width: 1px;
                         Text { text: "CHATS"; color: Palette.muted; font-size: 9px; rotation-angle: 90deg; }
+                    }
+                    if root.activity-view-visible && root.activity-view-location == "right" && root.activity-view-collapsed: Rectangle {
+                        width: 48px; vertical-stretch: 1; background: Palette.rail; border-color: Palette.border; border-width: 1px;
+                        Text { text: "ACTIVITY"; color: Palette.muted; font-size: 9px; rotation-angle: 90deg; }
                     }
                     if root.activity-view-visible && root.activity-view-location == "right" && !root.activity-view-collapsed: ActivityPage {
                         width: 300px; vertical-stretch: 1;
@@ -507,7 +515,7 @@ export component MainWindow inherits Window {
                         maximum: 360px;
                     }
                     if root.conversations-view-visible && root.conversations-view-location == "bottom": DockConversationsPanel {
-                        height: root.conversations-view-collapsed ? 42px : root.bottom-dock-height;
+                        height: root.conversations-view-collapsed ? 42px : ((root.activity-view-visible && root.activity-view-location == "bottom") ? root.bottom-dock-height / 2 : root.bottom-dock-height);
                         vertical-stretch: 0;
                         titles: root.chat-titles;
                         timestamps: root.chat-timestamps;
@@ -522,7 +530,7 @@ export component MainWindow inherits Window {
                         search-chats(query) => { root.search-chats(query); }
                     }
                     if root.activity-view-visible && root.activity-view-location == "bottom": Rectangle {
-                        height: root.activity-view-collapsed ? 42px : root.bottom-dock-height;
+                        height: root.activity-view-collapsed ? 42px : ((root.conversations-view-visible && root.conversations-view-location == "bottom") ? root.bottom-dock-height / 2 : root.bottom-dock-height);
                         background: Palette.rail; border-color: Palette.border; border-width: 1px; border-radius: 8px;
                         if root.activity-view-collapsed: Text { text: "ACTIVITY · COLLAPSED"; color: Palette.muted; font-size: 10px; vertical-alignment: center; horizontal-alignment: center; }
                         if !root.activity-view-collapsed: ActivityPage {
