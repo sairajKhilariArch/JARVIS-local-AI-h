@@ -2,6 +2,7 @@ mod activity;
 mod bridge;
 #[allow(dead_code)]
 mod dock_layout;
+mod dock_layout_storage;
 mod history;
 mod markdown;
 mod queue;
@@ -270,6 +271,15 @@ fn voice_rows(
 }
 fn main() -> Result<(), slint::PlatformError> {
     let ui = MainWindow::new()?;
+    // Load the user's last validated dock layout before the window is shown.
+    // Phase 7 connects this restored model to the live view containers.
+    let _dock_layout = match dock_layout_storage::load() {
+        Ok(layout) => layout,
+        Err(error) => {
+            eprintln!("Dock layout load failed; using defaults: {error}");
+            dock_layout::LayoutModel::default()
+        }
+    };
     let dock_transfer = ui.global::<DockTransferApi>();
     dock_transfer.on_make_transfer(|view_id| slint::DataTransfer::from(view_id));
     dock_transfer.on_read_transfer(|transfer| transfer.plain_text().unwrap_or_default());
