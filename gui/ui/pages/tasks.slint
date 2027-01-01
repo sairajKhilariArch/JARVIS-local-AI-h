@@ -7,6 +7,8 @@ export component TasksPage inherits Rectangle {
     callback refresh();
     background: transparent;
     VerticalLayout {
+        horizontal-stretch: 1;
+        vertical-stretch: 1;
         alignment: start;
         spacing: 14px;
         HorizontalLayout {
@@ -18,6 +20,7 @@ export component TasksPage inherits Rectangle {
         }
         Text { text: "The last checked task plan from the backend. Each step runs through the normal tool permission and approval rules."; color: Palette.muted; font-family: Palette.body-font; font-size: 13px; wrap: word-wrap; }
         Rectangle {
+            horizontal-stretch: 1;
             background: Palette.glass;
             border-radius: Sizing.card-radius;
             border-width: 1px;
