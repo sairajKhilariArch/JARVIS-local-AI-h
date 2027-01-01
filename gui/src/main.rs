@@ -55,6 +55,7 @@ fn refresh(ui: &MainWindow, w: &Workspace) {
     let terms: Vec<&str> = filter.split_whitespace().collect();
     let mut messages = Vec::new();
     let mut minimap = Vec::new();
+    let mut minimap_positions = Vec::new();
     for message in &chat.messages {
         let haystack = format!("{} {}", message.role, message.content).to_lowercase();
         let matches = terms.is_empty() || terms.iter().all(|term| haystack.contains(term));
@@ -67,24 +68,21 @@ fn refresh(ui: &MainWindow, w: &Workspace) {
             display: markdown::display(&message.content).into(),
             blocks: message_blocks(&message.content),
         });
-        let clean: String = message.content.split_whitespace().collect::<Vec<_>>().join(" ");
-        let preview: String = if clean.chars().count() > 110 {
-            format!("{}…", clean.chars().take(107).collect::<String>())
-        } else {
-            clean
-        };
-        minimap.push(MinimapItem {
-            role: message.role.clone().into(),
-            preview: preview.into(),
-            fraction: 0.0,
-        });
+        if message.role == "YOU" {
+            let clean: String = message.content.split_whitespace().collect::<Vec<_>>().join(" ");
+            minimap_positions.push(messages.len() - 1);
+            minimap.push(MinimapItem {
+                preview: clean.into(),
+                fraction: 0.0,
+            });
+        }
     }
-    let filtered_count = minimap.len();
+    let filtered_count = messages.len();
     for (index, item) in minimap.iter_mut().enumerate() {
         item.fraction = if filtered_count == 0 {
             0.0
         } else {
-            (index as f32 + 0.5) / filtered_count as f32
+            (minimap_positions[index] as f32 + 0.5) / filtered_count as f32
         };
     }
     ui.set_messages(ModelRc::new(VecModel::from(messages)));
