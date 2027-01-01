@@ -1,5 +1,7 @@
 mod activity;
 mod bridge;
+#[allow(dead_code)]
+mod dock_layout;
 mod history;
 mod markdown;
 mod queue;
