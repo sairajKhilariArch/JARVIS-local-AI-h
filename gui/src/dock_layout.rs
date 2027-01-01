@@ -294,6 +294,14 @@ impl LayoutModel {
         let target = self.container_at(location)
             .ok_or_else(|| format!("No container is registered at the {:?} dock location", location))?;
         let target_id = target.id.clone();
+        let source_id = self.view(view_id)
+            .ok_or_else(|| format!("Unknown view: {view_id}"))?
+            .container_id
+            .clone();
+        if source_id == target_id {
+            // Dropping a view onto its current dock is a valid no-op.
+            return Ok(());
+        }
         let target_index = target.views.len();
         self.move_view_to_container(view_id, &target_id, target_index)
     }
@@ -639,6 +647,26 @@ mod tests {
         layout.set_view_collapsed("conversations", true).unwrap();
         let restored = LayoutModel::from_json(&layout.to_json().unwrap()).unwrap();
         assert_eq!(restored, layout);
+    }
+
+    #[test]
+    fn moving_view_to_its_current_dock_is_a_no_op() {
+        let mut layout = LayoutModel::default();
+        layout.register_view("files", "Files", "primary-sidebar", true).unwrap();
+        let before = layout.clone();
+        layout.move_view_to_location("conversations", DockLocation::Left).unwrap();
+        assert_eq!(layout, before);
+    }
+
+    #[test]
+    fn moving_view_to_same_dock_does_not_break_shared_container_order() {
+        let mut layout = LayoutModel::default();
+        layout.register_view("files", "Files", "primary-sidebar", true).unwrap();
+        layout.reorder_view("primary-sidebar", "files", 0).unwrap();
+        let before = layout.containers[0].views.clone();
+        layout.move_view_to_location("conversations", DockLocation::Left).unwrap();
+        assert_eq!(layout.containers[0].views, before);
+        assert!(layout.validate().is_ok());
     }
 
     #[test]
