@@ -288,6 +288,12 @@ fn refresh_dock_views(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
         }
     }).collect::<Vec<_>>();
     ui.set_dock_views(ModelRc::new(VecModel::from(views)));
+    ui.set_conversations_view_visible(
+        layout.view("conversations").map(|view| view.visible).unwrap_or(false),
+    );
+    ui.set_activity_view_visible(
+        layout.view("activity").map(|view| view.visible).unwrap_or(false),
+    );
 }
 
 fn persist_dock_layout(ui: &MainWindow, layout: &dock_layout::LayoutModel) {
