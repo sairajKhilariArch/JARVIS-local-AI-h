@@ -544,6 +544,18 @@ mod tests {
     }
 
     #[test]
+    fn previous_right_width_setting_migrates_to_system_panel_width() {
+        let mut value: Value = serde_json::from_str(&LayoutModel::default().to_json().unwrap()).unwrap();
+        let sizes = value.get_mut("panel_sizes").unwrap().as_object_mut().unwrap();
+        sizes.remove("right_dock_width");
+        sizes.remove("system_panel_width");
+        sizes.insert("right_width".into(), Value::from(320));
+        let restored = LayoutModel::from_json(&value.to_string()).unwrap();
+        assert_eq!(restored.system_panel_width, 320);
+        assert_eq!(restored.right_dock_width, 280);
+    }
+
+    #[test]
     fn registers_a_view_in_the_requested_container() {
         let mut layout = LayoutModel::default();
         layout.register_view("files", "Files", "primary-sidebar", true).unwrap();
