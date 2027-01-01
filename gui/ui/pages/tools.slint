@@ -10,6 +10,8 @@ export component ToolsPage inherits Rectangle {
     callback refresh();
     background: transparent;
     VerticalLayout {
+        horizontal-stretch: 1;
+        vertical-stretch: 1;
         alignment: start;
         spacing: 14px;
         HorizontalLayout {
@@ -21,7 +23,8 @@ export component ToolsPage inherits Rectangle {
         }
         Text { text: "Real tools registered in the local Python backend. The backend checks permissions and approvals for every call."; color: Palette.muted; font-family: Palette.body-font; font-size: 13px; wrap: word-wrap; }
         if root.tools.length == 0: Rectangle {
-            height: 84px;
+            horizontal-stretch: 1;
+            vertical-stretch: 1;
             background: Palette.panel;
             border-radius: 14px;
             border-width: 1px;
@@ -29,6 +32,7 @@ export component ToolsPage inherits Rectangle {
             Text { text: "Connect the backend to list tools."; color: Palette.muted; horizontal-alignment: center; vertical-alignment: center; }
         }
         if root.tools.length > 0 || root.recent.length > 0: ScrollView {
+            horizontal-stretch: 1;
             vertical-stretch: 1;
             VerticalLayout {
                 alignment: start;
@@ -55,6 +59,7 @@ export component ToolsPage inherits Rectangle {
                         spacing: 8px;
                         Text { text: root.tools.length + " registered tools"; color: Palette.accent; font-family: Palette.heading-font; font-size: 11px; }
                         for tool in root.tools: Rectangle {
+                            horizontal-stretch: 1;
                             background: Palette.glass;
                             border-radius: 10px;
                             border-width: 1px;
