@@ -7,7 +7,8 @@ export component DockRailSplitter inherits Rectangle {
     in property <string> rail;
     in property <bool> axis;
     in property <bool> dragging;
-    callback start();
+    in-out property <int> start-pressed-x: 0;
+    callback start(int);
     callback delta(int);
     callback finish();
 
@@ -16,21 +17,22 @@ export component DockRailSplitter inherits Rectangle {
     vertical-stretch: root.axis ? 0 : 1;
     horizontal-stretch: root.axis ? 1 : 0;
     background: dragging ? Palette.active : Palette.border-strong;
-    // cursor not supported on Rectangle in this Slint version
     visible: rail != "";
 
     touched := TouchArea {
-        property <bool> _pressed: false;
+        mouse-cursor: root.axis ? MouseCursor.ns-resize : MouseCursor.ew-resize;
         pointer-event(event) => {
             if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                _pressed = true;
-                root.start();
-            } else if (_pressed && event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
-                _pressed = false;
+                root.start-pressed-x = touched.pressed-x / 1px;
+                root.start(root.start-pressed-x);
+            } else if (root.dragging && event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
                 root.finish();
-            } else if (_pressed && event.kind == PointerEventKind.move && event.button == PointerEventButton.left) {
-                let delta = root.axis ? (touched.mouse-y / 1px) : (touched.mouse-x / 1px);
-                root.delta(delta);
+            }
+        }
+        moved => {
+            if (root.dragging) {
+                let d = (touched.mouse-x / 1px) - root.start-pressed-x;
+                root.delta(d);
             }
         }
     }

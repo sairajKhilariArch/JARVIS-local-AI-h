@@ -164,6 +164,8 @@ fn refresh_dock(ui: &MainWindow, layout: &dock::DockLayout) {
     ui.set_dock_left_views(container(dock::DockLocation::Left));
     ui.set_dock_right_views(container(dock::DockLocation::Right));
     ui.set_dock_bottom_views(container(dock::DockLocation::Bottom));
+    ui.set_dock_left_width(layout.sizes.left);
+    ui.set_dock_right_width(layout.sizes.right);
     ui.set_dock_conversations_visible(
         layout
             .views
@@ -1065,15 +1067,32 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = ui.as_weak();
-    ui.on_dock_splitter_drag_start(move |rail| {
+    let layout_state = dock_layout.clone();
+    ui.on_dock_splitter_drag_start(move |rail, pressed| {
         if let Some(ui) = weak.upgrade() {
-            ui.set_dock_splitter_dragging(rail);
+            ui.set_dock_splitter_dragging(rail.clone());
+            let layout = layout_state.lock().unwrap_or_else(|p| p.into_inner());
+            let size = match rail.as_str() {
+                "left" => layout.sizes.left,
+                "right" => layout.sizes.right,
+                "bottom" => layout.sizes.bottom,
+                _ => 0,
+            };
+            ui.set_dock_splitter_drag_start_size(size);
+            ui.set_dock_splitter_drag_pressed_x(pressed);
         }
     });
     let weak = ui.as_weak();
     let layout_state = dock_layout.clone();
     ui.on_dock_splitter_drag(move |rail, delta| {
         if let Some(ui) = weak.upgrade() {
+            let start_size = ui.get_dock_splitter_drag_start_size();
+            let signed_delta = match rail.as_str() {
+                "right" => -delta,
+                "bottom" => -delta,
+                _ => delta,
+            };
+            let new_size = start_size + signed_delta;
             let mut layout = layout_state.lock().unwrap_or_else(|p| p.into_inner());
             let location = match rail.as_str() {
                 "left" => Some(dock::DockLocation::Left),
@@ -1082,15 +1101,19 @@ fn main() -> Result<(), slint::PlatformError> {
                 _ => None,
             };
             if let Some(location) = location {
-                layout.set_rail_size(location, delta);
-                persist_dock(&ui, &layout);
+                if layout.set_rail_size(location, new_size) {
+                    let _ = dock::save(&layout);
+                }
             }
         }
     });
     let weak = ui.as_weak();
+    let layout_state = dock_layout.clone();
     ui.on_dock_splitter_drag_finish(move |_rail| {
         if let Some(ui) = weak.upgrade() {
             ui.set_dock_splitter_dragging("".into());
+            let layout = layout_state.lock().unwrap_or_else(|p| p.into_inner());
+            refresh_dock(&ui, &layout);
         }
     });
     let dock_transfer = ui.global::<DockTransferApi>();
