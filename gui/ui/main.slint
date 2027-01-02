@@ -430,9 +430,9 @@ export component MainWindow inherits Window {
                                     }
                                 }
                                 HorizontalLayout { x: 0px; y: 0px; width: parent.width; height: parent.height;
-                                Rectangle { horizontal-stretch: 1; }
+                                if root.compact: Rectangle { horizontal-stretch: 1; }
                                 chat-scroll := ScrollView {
-                                    width: parent.width > 808px ? 760px : parent.width - 48px;
+                                    width: root.compact ? (parent.width > 808px ? 760px : parent.width - 48px) : parent.width;
                                     vertical-stretch: 1;
                                     content-width: content.width;
                                     content := VerticalLayout { width: parent.width; padding-left: 24px; padding-right: 24px; alignment: start; spacing: 14px;
@@ -447,7 +447,7 @@ export component MainWindow inherits Window {
                                         root.chat-stick-bottom = self.content-y + self.visible-height >= self.content-height - 80px;
                                     }
                                 }
-                                Rectangle { horizontal-stretch: 1; }
+                                if root.compact: Rectangle { horizontal-stretch: 1; }
                                 }
                                 ChatMinimap {
                                     x: parent.width - 36px; y: 0px; width: 30px; height: parent.height;
@@ -490,7 +490,7 @@ export component MainWindow inherits Window {
                                 }
                                 Rectangle { horizontal-stretch: 1; }
                             }
-                            HorizontalLayout { Rectangle { horizontal-stretch: 1; } Composer { width: parent.width > 808px ? 760px : parent.width - 48px; prompt <=> root.prompt; tools-open <=> root.tools-open; state: root.connection-state; voice-state: root.voice-state; phase: root.reactor-phase; edit(text) => { root.edit-draft(text); } send(text) => { root.send(text); } cancel => { root.cancel(); } voice-input => { root.voice-input(); } microphone-finish => { root.microphone-finish(); } microphone-cancel => { root.microphone-cancel(); } screen-action(action,path,question) => { root.screen-action(action,path,question); } pick-image => { root.pick-image(); } attach-file => { root.attach-file(); } quick-control(op,target) => { root.quick-control(op,target); } } Rectangle { horizontal-stretch: 1; } }
+                            HorizontalLayout { if root.compact: Rectangle { horizontal-stretch: 1; } Composer { width: root.compact ? (parent.width > 808px ? 760px : parent.width - 48px) : parent.width; prompt <=> root.prompt; tools-open <=> root.tools-open; state: root.connection-state; voice-state: root.voice-state; phase: root.reactor-phase; edit(text) => { root.edit-draft(text); } send(text) => { root.send(text); } cancel => { root.cancel(); } voice-input => { root.voice-input(); } microphone-finish => { root.microphone-finish(); } microphone-cancel => { root.microphone-cancel(); } screen-action(action,path,question) => { root.screen-action(action,path,question); } pick-image => { root.pick-image(); } attach-file => { root.attach-file(); } quick-control(op,target) => { root.quick-control(op,target); } } if root.compact: Rectangle { horizontal-stretch: 1; } }
                             }
                             if root.chat-menu-open: TouchArea {
                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
