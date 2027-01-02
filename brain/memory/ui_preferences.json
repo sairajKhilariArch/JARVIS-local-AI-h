@@ -8,7 +8,11 @@
   "freellmapi_model": "auto",
   "memory_context": true,
   "voice_mode": "text_voice",
-  "voice_choices": {},
+  "voice_choices": {
+    "en": "en:lessac",
+    "hi": "hi:pratham",
+    "mr": "mr:google"
+  },
   "maya_voice_choices": {},
   "speech_engine": "piper",
   "wake_word": false,

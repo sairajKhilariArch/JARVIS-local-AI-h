@@ -272,6 +272,21 @@ export component MainWindow inherits Window {
                 cross-axis-alignment: center;
                 padding-left: 16px; padding-right: 16px; spacing: 12px;
                 HorizontalLayout { horizontal-stretch: 0; spacing: 10px; Orb { diameter: 28px; state: root.displayed-state; phase: root.reactor-phase; reduce-motion: root.reduce-motion; } VerticalLayout { spacing: 0px; Text { text: "J.A.R.V.I.S."; color: Palette.text; font-family: Palette.heading-font; font-size: 16px; font-weight: 700; } Text { text: "LOCAL ASSISTANT · WINDOWS"; color: Palette.muted; font-family: Palette.heading-font; font-size: 8px; letter-spacing: 1.2px; } } }
+                HorizontalLayout { horizontal-stretch: 0; spacing: 4px; alignment: LayoutAlignment.start; padding-left: 12px; padding-top: 4px;
+                    NavItem { width: 36px; height: 36px; icon: "plus"; label: "New chat"; collapsed: true; clicked => { root.new-chat(); } }
+                    NavItem { width: 36px; height: 36px; icon: "incognito"; label: "New temporary chat (not saved)"; collapsed: true; clicked => { root.new-temporary-chat(); } }
+                    Rectangle { width: 1px; height: 24px; background: Palette.border; }
+                    NavItem { width: 36px; height: 36px; icon: "chat"; label: "Chat"; active: root.page == "Chat"; collapsed: true; clicked => { root.page = "Chat"; } }
+                    NavItem { width: 36px; height: 36px; icon: "code"; label: "Code"; active: root.page == "Code"; collapsed: true; clicked => { root.page = "Code"; } }
+                    NavItem { width: 36px; height: 36px; icon: "agents"; label: "Agents"; active: root.page == "Agents"; collapsed: true; clicked => { root.page = "Agents"; if root.ready { root.refresh-agents(); } } }
+                    NavItem { width: 36px; height: 36px; icon: "tasks"; label: "Tasks"; active: root.page == "Tasks"; collapsed: true; clicked => { root.page = "Tasks"; if root.ready { root.refresh-tasks(); } } }
+                    NavItem { width: 36px; height: 36px; icon: "tools"; label: "Tools"; active: root.page == "Tools"; collapsed: true; clicked => { root.page = "Tools"; if root.ready { root.refresh-tools(); } } }
+                    NavItem { width: 36px; height: 36px; icon: "memory"; label: "Memory"; active: root.page == "Memory"; collapsed: true; clicked => { root.page = "Memory"; if root.ready { root.refresh-memory(); } } }
+                    NavItem { width: 36px; height: 36px; icon: "activity"; label: "Activity"; active: root.page == "Activity"; collapsed: true; clicked => { root.page = "Activity"; } }
+                    NavItem { width: 36px; height: 36px; icon: "approvals"; label: "Approvals"; active: root.page == "Approvals"; collapsed: true; badge: root.approval-token != "" && root.approval-result == "" ? 1 : 0; clicked => { root.page = "Approvals"; } }
+                    NavItem { width: 36px; height: 36px; icon: "saarthi"; label: "Saarthi"; active: root.page == "Saarthi"; collapsed: true; clicked => { root.page = "Saarthi"; if root.ready { root.refresh-saarthi(); } } }
+                    NavItem { width: 36px; height: 36px; icon: "settings"; label: "Settings"; active: root.page == "Settings"; collapsed: true; clicked => { root.page = "Settings"; root.settings-section = "Appearance"; } }
+                }
                 if !root.narrow: Rectangle { width: 1px; height: 24px; background: Palette.border; }
                 if !root.narrow: Text { text: root.page + (root.chat-temporary && root.page == "Chat" ? " · Temporary" : ""); horizontal-stretch: 0; color: Palette.muted; font-family: Palette.heading-font; font-size: 12px; letter-spacing: 1.2px; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1; }
@@ -287,26 +302,6 @@ export component MainWindow inherits Window {
 
         HorizontalLayout {
             spacing: 0px; height: root.height - 84px;
-            Rectangle {
-                width: 64px; background: Palette.rail; border-width: 0px;
-                Rectangle { x: parent.width - 1px; y: 0px; width: 1px; height: parent.height; background: Palette.border; }
-                VerticalLayout { padding: 10px; spacing: 6px;
-                    IconButton { icon: "plus"; label: "New chat"; clicked => { root.new-chat(); } }
-                    IconButton { icon: "incognito"; label: "New temporary chat (not saved)"; clicked => { root.new-temporary-chat(); } }
-                    Rectangle { height: 1px; background: Palette.border; }
-                    NavItem { icon: "chat"; label: "Chat"; active: root.page == "Chat"; collapsed: true; clicked => { root.page = "Chat"; } }
-                    NavItem { icon: "code"; label: "Code"; active: root.page == "Code"; collapsed: true; clicked => { root.page = "Code"; } }
-                    NavItem { icon: "agents"; label: "Agents"; active: root.page == "Agents"; collapsed: true; clicked => { root.page = "Agents"; if root.ready { root.refresh-agents(); } } }
-                    NavItem { icon: "tasks"; label: "Tasks"; active: root.page == "Tasks"; collapsed: true; clicked => { root.page = "Tasks"; if root.ready { root.refresh-tasks(); } } }
-                    NavItem { icon: "tools"; label: "Tools"; active: root.page == "Tools"; collapsed: true; clicked => { root.page = "Tools"; if root.ready { root.refresh-tools(); } } }
-                    NavItem { icon: "memory"; label: "Memory"; active: root.page == "Memory"; collapsed: true; clicked => { root.page = "Memory"; if root.ready { root.refresh-memory(); } } }
-                    NavItem { icon: "activity"; label: "Activity"; active: root.page == "Activity"; collapsed: true; clicked => { root.page = "Activity"; } }
-                    NavItem { icon: "approvals"; label: "Approvals"; active: root.page == "Approvals"; collapsed: true; badge: root.approval-token != "" && root.approval-result == "" ? 1 : 0; clicked => { root.page = "Approvals"; } }
-                    NavItem { icon: "saarthi"; label: "Saarthi"; active: root.page == "Saarthi"; collapsed: true; clicked => { root.page = "Saarthi"; if root.ready { root.refresh-saarthi(); } } }
-                    Rectangle { vertical-stretch: 1; }
-                    NavItem { icon: "settings"; label: "Settings"; active: root.page == "Settings"; collapsed: true; clicked => { root.page = "Settings"; root.settings-section = "Appearance"; } }
-                }
-            }
             if root.dock-left-views.length > 0: Rectangle {
                 width: root.dock-left-width * 1px; vertical-stretch: 1; background: Palette.rail; border-width: 0px;
                 Rectangle { x: parent.width - 1px; y: 0px; width: 1px; height: parent.height; background: Palette.border; }
