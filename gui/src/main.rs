@@ -1064,7 +1064,36 @@ fn main() -> Result<(), slint::PlatformError> {
             persist_dock(&ui, &layout);
         }
     });
-    let dock_transfer = ui.global::<DockTransferApi>();
+    let weak = ui.as_weak();
+    ui.on_dock_splitter_drag_start(move |rail| {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_dock_splitter_dragging(rail);
+        }
+    });
+    let weak = ui.as_weak();
+    let layout_state = dock_layout.clone();
+    ui.on_dock_splitter_drag(move |rail, delta| {
+        if let Some(ui) = weak.upgrade() {
+            let mut layout = layout_state.lock().unwrap_or_else(|p| p.into_inner());
+            let location = match rail.as_str() {
+                "left" => Some(dock::DockLocation::Left),
+                "right" => Some(dock::DockLocation::Right),
+                "bottom" => Some(dock::DockLocation::Bottom),
+                _ => None,
+            };
+            if let Some(location) = location {
+                layout.set_rail_size(location, delta);
+                persist_dock(&ui, &layout);
+            }
+        }
+    });
+    let weak = ui.as_weak();
+    ui.on_dock_splitter_drag_finish(move |_rail| {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_dock_splitter_dragging("".into());
+        }
+    });
+    let dock_transfer = ui.global::<DockTransferApi>();
     dock_transfer.on_make_transfer(|view_id| slint::DataTransfer::from(view_id));
     dock_transfer.on_read_transfer(|transfer| transfer.plain_text().unwrap_or_default());
     let weak = ui.as_weak();

@@ -11,6 +11,11 @@ export component DockViewHost inherits Rectangle {
     in property <string> title;
     in property <string> location;
     in property <bool> collapsed: false;
+    in property <string> dock-rail;
+    in property <int> dock-rail-index;
+    in property <int> dock-rail-count;
+    in property <int> dock-drag-target-index;
+    in property <string> drag-data;
 
     // Conversations view
     in property <[string]> chat-titles;

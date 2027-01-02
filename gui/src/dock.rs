@@ -51,9 +51,29 @@ pub struct DockViewState {
     pub order: usize,
 }
 
+/// Sizes for the fixed dock rails. Stored in pixels so the panels stay
+/// resizable with mouse drag and restore on restart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DockRailSizes {
+    pub left: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl Default for DockRailSizes {
+    fn default() -> Self {
+        Self {
+            left: 260,
+            right: 280,
+            bottom: 240,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DockLayout {
     pub views: Vec<DockViewState>,
+    pub sizes: DockRailSizes,
 }
 
 fn default_title(id: &str) -> &'static str {
@@ -88,12 +108,13 @@ impl Default for DockLayout {
     fn default() -> Self {
         Self {
             views: VIEW_IDS.iter().map(|id| default_view(id)).collect(),
+            sizes: DockRailSizes::default(),
         }
     }
 }
 
 impl DockLayout {
-    fn position(&self, id: &str) -> Option<usize> {
+    pub fn position(&self, id: &str) -> Option<usize> {
         self.views.iter().position(|view| view.id == id)
     }
 
@@ -135,6 +156,8 @@ impl DockLayout {
         }
         self.views = out;
         self.renumber();
+        // Keep any previously stored rail sizes; only views are normalized.
+        // A missing file gets default sizes.
     }
 
     pub fn set_visible(&mut self, id: &str, visible: bool) -> bool {
@@ -211,6 +234,24 @@ impl DockLayout {
     }
 
     /// Drop a dragged view onto another view header: insert it before the target.
+    /// Update panel sizes from a live drag, clamped to sane limits.
+    pub fn set_rail_size(&mut self, rail: DockLocation, size_px: i32) -> bool {
+        let clamped = size_px.clamp(40, 1200);
+        let changed = match rail {
+            DockLocation::Left => self.sizes.left != clamped,
+            DockLocation::Right => self.sizes.right != clamped,
+            DockLocation::Bottom => self.sizes.bottom != clamped,
+        };
+        if changed {
+            match rail {
+                DockLocation::Left => self.sizes.left = clamped,
+                DockLocation::Right => self.sizes.right = clamped,
+                DockLocation::Bottom => self.sizes.bottom = clamped,
+            }
+        }
+        changed
+    }
+
     pub fn drop_before(&mut self, drag_id: &str, target_id: &str) -> bool {
         if drag_id == target_id {
             return false;
@@ -273,7 +314,15 @@ pub fn encode(layout: &DockLayout) -> Vec<u8> {
             })
         })
         .collect();
-    serde_json::to_vec(&json!({"version": VERSION, "views": views}))
+    serde_json::to_vec(&json!({
+        "version": VERSION,
+        "views": views,
+        "sizes": {
+            "left": layout.sizes.left,
+            "right": layout.sizes.right,
+            "bottom": layout.sizes.bottom,
+        },
+    }))
         .unwrap_or_else(|_| b"{}".to_vec())
 }
 
@@ -315,7 +364,16 @@ pub fn decode(bytes: &[u8]) -> Result<DockLayout, String> {
             order: entry.get("order").and_then(Value::as_u64).unwrap_or(0) as usize,
         });
     }
-    let mut layout = DockLayout { views };
+    let sizes = value
+        .get("sizes")
+        .and_then(Value::as_object)
+        .map(|obj| DockRailSizes {
+            left: obj.get("left").and_then(Value::as_i64).unwrap_or(DockRailSizes::default().left as i64) as i32,
+            right: obj.get("right").and_then(Value::as_i64).unwrap_or(DockRailSizes::default().right as i64) as i32,
+            bottom: obj.get("bottom").and_then(Value::as_i64).unwrap_or(DockRailSizes::default().bottom as i64) as i32,
+        })
+        .unwrap_or_else(DockRailSizes::default);
+    let mut layout = DockLayout { views, sizes };
     layout.normalize();
     Ok(layout)
 }
@@ -492,5 +550,74 @@ mod tests {
     fn decode_rejects_wrong_version_or_bad_json() {
         assert!(decode(br#"{"version": 2, "views": []}"#).is_err());
         assert!(decode(br#"not json"#).is_err());
+    }
+
+    #[test]
+    fn default_sizes_are_set() {
+        let layout = DockLayout::default();
+        assert_eq!(layout.sizes.left, 260);
+        assert_eq!(layout.sizes.right, 280);
+        assert_eq!(layout.sizes.bottom, 240);
+    }
+
+    #[test]
+    fn encode_decode_preserves_sizes() {
+        let mut layout = DockLayout::default();
+        layout.sizes.left = 220;
+        layout.sizes.right = 300;
+        layout.sizes.bottom = 200;
+
+        let encoded = encode(&layout);
+        let decoded = decode(&encoded).unwrap();
+        assert_eq!(decoded.sizes, layout.sizes);
+        assert_eq!(decoded.views, layout.views);
+    }
+
+    #[test]
+    fn normalize_keeps_sizes_from_file() {
+        let encoded = br#"{
+            "version": 1,
+            "views": [
+                {"id": "system", "location": "bottom", "visible": false, "collapsed": true, "order": 3}
+            ],
+            "sizes": {"left": 200, "right": 180, "bottom": 120}
+        }"#;
+        let layout = decode(encoded).unwrap();
+        assert_eq!(layout.sizes.left, 200);
+        assert_eq!(layout.sizes.right, 180);
+        assert_eq!(layout.sizes.bottom, 120);
+        assert_eq!(layout.views.len(), 4);
+    }
+
+    #[test]
+    fn set_rail_size_clamps_to_sane_limits() {
+        let mut layout = DockLayout::default();
+        layout.set_rail_size(DockLocation::Left, 20);
+        assert_eq!(layout.sizes.left, 40);
+        layout.set_rail_size(DockLocation::Left, 2000);
+        assert_eq!(layout.sizes.left, 1200);
+        assert_eq!(layout.sizes.right, 280);
+        assert_eq!(layout.sizes.bottom, 240);
+
+        layout.set_rail_size(DockLocation::Right, 600);
+        layout.set_rail_size(DockLocation::Bottom, 480);
+        assert_eq!(layout.sizes.right, 600);
+        assert_eq!(layout.sizes.bottom, 480);
+    }
+
+    #[test]
+    fn sizes_roundtrip_with_reorder_and_move() {
+        let mut layout = DockLayout::default();
+        layout.sizes.left = 240;
+        layout.sizes.right = 300;
+        layout.sizes.bottom = 220;
+        layout.move_to_location("activity", DockLocation::Left);
+        layout.drop_before("activity", "conversations");
+
+        let encoded = encode(&layout);
+        let decoded = decode(&encoded).unwrap();
+        assert_eq!(decoded.sizes, layout.sizes);
+        assert!(layout.set_rail_size(DockLocation::Left, 260));
+        assert_eq!(layout.sizes.left, 260);
     }
 }
