@@ -69,6 +69,7 @@ export component SettingsPage inherits Rectangle {
     callback manage-memory(string,string,string,int);
     callback open-hud();
     in-out property <bool> advanced-open: false;
+    in-out property <int> hud-opacity: 85;
     background: transparent;
 
     HorizontalLayout {
@@ -182,7 +183,7 @@ export component SettingsPage inherits Rectangle {
                 }
                 if root.section == "HUD": Rectangle {
                     background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;
-                    VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2; Text { text: "One HUD window is kept for this session."; color: Palette.text; wrap: word-wrap; } HudButton { text: "Open HUD"; clicked => { root.open-hud(); } } }
+                    VerticalLayout { padding: Sizing.space-4; spacing: Sizing.space-2; Text { text: "HUD window"; color: Palette.text; font-size: 15px; } Text { text: "One always-on-top HUD window is kept for this session."; color: Palette.muted; wrap: word-wrap; } HudButton { text: "Open HUD"; clicked => { root.open-hud(); } } Text { text: "Opacity"; color: Palette.muted; font-size: 12px; } HorizontalLayout { Text { text: root.hud-opacity + "%"; color: Palette.text; } Rectangle { horizontal-stretch: 1; } } Slider { minimum: 40; maximum: 100; value: root.hud-opacity; changed(value) => { root.hud-opacity = value; } } }
                 }
                 if root.section == "Saarthi": Rectangle {
                     background: Palette.glass; border-radius: Sizing.card-radius; border-width: 1px; border-color: Palette.border;

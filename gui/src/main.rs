@@ -348,7 +348,16 @@ fn main() -> Result<(), slint::PlatformError> {
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .with_winit_window_attributes_hook(|attrs| {
-            attrs.with_transparent(true).with_decorations(false).with_window_level(slint::winit_030::winit::window::WindowLevel::AlwaysOnTop)
+            // Only the HUD window is transparent, frameless, and always-on-top.
+            // The main window keeps normal decorations and stacking.
+            if attrs.title == "J.A.R.V.I.S. | HUD" {
+                attrs
+                    .with_transparent(true)
+                    .with_decorations(false)
+                    .with_window_level(slint::winit_030::winit::window::WindowLevel::AlwaysOnTop)
+            } else {
+                attrs
+            }
         })
         .select()
         .ok();
@@ -370,15 +379,31 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let main_weak = ui.as_weak();
+    let main_weak_for_connect = main_weak.clone();
     hud.on_connect(move || {
-        if let Some(ui) = main_weak.upgrade() {
+        if let Some(ui) = main_weak_for_connect.upgrade() {
             ui.invoke_connect();
         }
     });
     let hud_weak = hud.as_weak();
+    let hud_weak_for_dismiss = hud_weak.clone();
     hud.on_dismiss(move || {
-        if let Some(hud) = hud_weak.upgrade() {
+        if let Some(hud) = hud_weak_for_dismiss.upgrade() {
             let _ = hud.hide();
+        }
+    });
+    let hud_weak_for_send = hud.as_weak();
+    let main_weak_for_send = main_weak.clone();
+    hud.on_send(move |text| {
+        if let (Some(hud), Some(ui)) = (hud_weak_for_send.upgrade(), main_weak_for_send.upgrade()) {
+            ui.invoke_send(text);
+            hud.set_prompt("".into());
+        }
+    });
+    let main_weak_for_voice = main_weak.clone();
+    hud.on_voice_input(move || {
+        if let Some(ui) = main_weak_for_voice.upgrade() {
+            ui.invoke_voice_input();
         }
     });
     
@@ -1686,7 +1711,9 @@ fn main() -> Result<(), slint::PlatformError> {
                     hud.set_locked(ui.get_locked());
                     hud.set_error(ui.get_connection_state() == "Error");
                     hud.set_voice_state(ui.get_voice_state());
+                    hud.set_activity(ui.get_activity());
                     hud.set_reduced_motion(ui.get_reduce_motion());
+                    hud.set_hud_opacity(ui.get_hud_opacity());
                     hud.set_phase(next);
                 }
             }

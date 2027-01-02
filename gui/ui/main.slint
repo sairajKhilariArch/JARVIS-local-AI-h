@@ -41,9 +41,8 @@ export struct ChatMessage { role: string, content: string, display: string, bloc
 export component HudWindow inherits Window {
     title: "J.A.R.V.I.S. | HUD";
     no-frame: true;
-    preferred-width: 320px; preferred-height: 160px;
-    min-width: 320px; min-height: 160px;
-    max-width: 320px; max-height: 160px;
+    preferred-width: 400px; preferred-height: 320px;
+    min-width: 320px; min-height: 178px;
     background: transparent;
     in property <string> status: "Offline";
     in property <bool> ready: false;
@@ -53,13 +52,18 @@ export component HudWindow inherits Window {
     in property <bool> reduced-motion: false;
     in property <bool> error: false;
     in property <string> voice-state: "idle";
+    in property <int> hud-opacity: 85;
+    in property <[string]> activity;
+    in-out property <string> prompt;
     callback dismiss();
     callback connect();
+    callback send(string);
+    callback voice-input();
     WindowMoveArea {
         width: root.width;
         height: root.height;
     }
-    HudPage { state: root.status; phase: root.phase; reduced-motion: root.reduced-motion; connect => { root.connect(); } hide => { root.dismiss(); } }
+    HudPage { state: root.status; phase: root.phase; reduced-motion: root.reduced-motion; hud-opacity: root.hud-opacity; activity: root.activity; prompt <=> root.prompt; connect => { root.connect(); } hide => { root.dismiss(); } send(text) => { root.send(text); } voice-input => { root.voice-input(); } }
 }
 export component MainWindow inherits Window {
     title: "J.A.R.V.I.S. | Local Assistant";
@@ -247,6 +251,7 @@ export component MainWindow inherits Window {
     callback dock-splitter-drag-finish(string);
     callback dock-reset-layout();
     in-out property <bool> tools-open: false;
+    in-out property <int> hud-opacity: 85;
     in-out property <string> settings-section: "Appearance";
 
     property <string> displayed-state: root.approval-token != "" && root.approval-result == "" ? "Needs approval" : root.connection-state;
@@ -511,7 +516,7 @@ export component MainWindow inherits Window {
                             }
                         }
                         if root.page == "Activity": ActivityPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; state: root.displayed-state; entries: root.activity; connect => { root.connect(); } clear => { root.clear-activity(); } }
-                        if root.page == "Settings": SettingsPage { section <=> root.settings-section; compact: root.compact; reduce-motion: root.reduce-motion; auto-speak: root.auto-speak; ready: root.ready; lmstudio-models: root.lmstudio-models; ollama-models: root.ollama-models; model-names: root.model-names; model-ids: root.model-ids; model-row <=> root.model-row; model-active: root.model-active; model-provider: root.model-provider; memory-context: root.memory-context; memory-context-active: root.memory-context-active; speech-language: root.speech-language; voice-engine-names: root.voice-engine-names; voice-engine-ids: root.voice-engine-ids; voice-engine-row <=> root.voice-engine-row; voice-en-names: root.voice-en-names; voice-en-ids: root.voice-en-ids; voice-en-row <=> root.voice-en-row; voice-hi-names: root.voice-hi-names; voice-hi-ids: root.voice-hi-ids; voice-hi-row <=> root.voice-hi-row; voice-mr-names: root.voice-mr-names; voice-mr-ids: root.voice-mr-ids; voice-mr-row <=> root.voice-mr-row; voice-speed: root.voice-speed; voice-volume: root.voice-volume; audio-input-names: root.audio-input-names; audio-output-names: root.audio-output-names; audio-input-ids: root.audio-input-ids; audio-output-ids: root.audio-output-ids; audio-input-row <=> root.audio-input-row; audio-output-row <=> root.audio-output-row; audio-device-count: root.audio-device-count; saarthi-status: root.saarthi-status; memory-text: root.memory-text; managed-rows: root.managed-rows; memory-enabled: root.memory-enabled; memory-token: root.memory-token; memory-confirmation: root.memory-confirmation; save-motion(value) => { root.reduce-motion = value; root.save-motion(value); } save-compact(value) => { root.compact = value; root.save-compact(value); } save-auto-speak(value) => { root.auto-speak = value; root.save-auto-speak(value); } select-model(model) => { root.select-model(model); } save-memory-context(value) => { root.memory-context = value; root.save-memory-context(value); } refresh-models => { root.refresh-models(); } refresh-audio => { root.refresh-audio-devices(); } select-audio(input,output) => { root.select-audio-devices(input,output); } set-language(value) => { root.speech-language = value; root.set-speech-language(value); } select-speech-engine(engine) => { root.select-speech-engine(engine); } select-language-voice(language,voice) => { root.select-language-voice(language,voice); } preview-language-voice(language,voice) => { root.preview-language-voice(language,voice); } set-voice(speed,volume) => { root.voice-speed = speed; root.voice-volume = volume; root.set-voice-parameters(speed,volume); } continuous-voice: root.continuous-voice; voice-state: root.voice-state; continuous-voice-start => { root.continuous-voice-start(); } wake-voice-start => { root.wake-voice-start(); } continuous-voice-stop => { root.continuous-voice-stop(); } interrupt-speech => { root.interrupt-speech(); } refresh-saarthi => { root.refresh-saarthi(); } saarthi-action(action,id,text,token) => { root.saarthi-action(action,id,text,token); } manage-memory(action,text,token,id) => { root.manage-memory(action,text,token,id); } open-hud => { root.open-hud(); } }
+                        if root.page == "Settings": SettingsPage { section <=> root.settings-section; compact: root.compact; reduce-motion: root.reduce-motion; auto-speak: root.auto-speak; ready: root.ready; lmstudio-models: root.lmstudio-models; ollama-models: root.ollama-models; model-names: root.model-names; model-ids: root.model-ids; model-row <=> root.model-row; model-active: root.model-active; model-provider: root.model-provider; memory-context: root.memory-context; memory-context-active: root.memory-context-active; speech-language: root.speech-language; voice-engine-names: root.voice-engine-names; voice-engine-ids: root.voice-engine-ids; voice-engine-row <=> root.voice-engine-row; voice-en-names: root.voice-en-names; voice-en-ids: root.voice-en-ids; voice-en-row <=> root.voice-en-row; voice-hi-names: root.voice-hi-names; voice-hi-ids: root.voice-hi-ids; voice-hi-row <=> root.voice-hi-row; voice-mr-names: root.voice-mr-names; voice-mr-ids: root.voice-mr-ids; voice-mr-row <=> root.voice-mr-row; voice-speed: root.voice-speed; voice-volume: root.voice-volume; audio-input-names: root.audio-input-names; audio-output-names: root.audio-output-names; audio-input-ids: root.audio-input-ids; audio-output-ids: root.audio-output-ids; audio-input-row <=> root.audio-input-row; audio-output-row <=> root.audio-output-row; audio-device-count: root.audio-device-count; saarthi-status: root.saarthi-status; memory-text: root.memory-text; managed-rows: root.managed-rows; memory-enabled: root.memory-enabled; memory-token: root.memory-token; memory-confirmation: root.memory-confirmation; hud-opacity <=> root.hud-opacity; save-motion(value) => { root.reduce-motion = value; root.save-motion(value); } save-compact(value) => { root.compact = value; root.save-compact(value); } save-auto-speak(value) => { root.auto-speak = value; root.save-auto-speak(value); } select-model(model) => { root.select-model(model); } save-memory-context(value) => { root.memory-context = value; root.save-memory-context(value); } refresh-models => { root.refresh-models(); } refresh-audio => { root.refresh-audio-devices(); } select-audio(input,output) => { root.select-audio-devices(input,output); } set-language(value) => { root.speech-language = value; root.set-speech-language(value); } select-speech-engine(engine) => { root.select-speech-engine(engine); } select-language-voice(language,voice) => { root.select-language-voice(language,voice); } preview-language-voice(language,voice) => { root.preview-language-voice(language,voice); } set-voice(speed,volume) => { root.voice-speed = speed; root.voice-volume = volume; root.set-voice-parameters(speed,volume); } continuous-voice: root.continuous-voice; voice-state: root.voice-state; continuous-voice-start => { root.continuous-voice-start(); } wake-voice-start => { root.wake-voice-start(); } continuous-voice-stop => { root.continuous-voice-stop(); } interrupt-speech => { root.interrupt-speech(); } refresh-saarthi => { root.refresh-saarthi(); } saarthi-action(action,id,text,token) => { root.saarthi-action(action,id,text,token); } manage-memory(action,text,token,id) => { root.manage-memory(action,text,token,id); } open-hud => { root.open-hud(); } }
                         if root.page == "Code": CodePage { }
                         if root.page == "Agents": AgentsPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; agents: root.agents; ready: root.ready; refresh => { root.refresh-agents(); } }
                         if root.page == "Tasks": TasksPage { x: 0px; y: 0px; width: parent.width; height: parent.height; horizontal-stretch: 1; vertical-stretch: 1; ready: root.ready; plan-text: root.task-plan-text; refresh => { root.refresh-tasks(); } }

@@ -1,20 +1,48 @@
 import { Palette, HudButton } from "../theme.slint";
 import { Orb } from "../components/orb.slint";
+import { ScrollView, LineEdit } from "std-widgets.slint";
 
 export component HudPage inherits Rectangle {
     in property <string> state;
     in property <bool> phase: false;
     in property <bool> reduced-motion: false;
+    in property <int> hud-opacity: 85;
+    in property <[string]> activity;
+    in-out property <string> prompt;
     callback connect();
     callback hide();
+    callback send(string);
+    callback voice-input();
     background: transparent;
     Rectangle {
         width: parent.width;
         height: parent.height;
-        background: Palette.background.with-alpha(0.85);
+        background: Palette.background.with-alpha(root.hud-opacity / 100.0);
         border-radius: 12px;
         border-width: 1px;
         border-color: Palette.border;
     }
-    VerticalLayout { padding: 18px; spacing: 10px; HorizontalLayout { spacing: 12px; Orb { diameter: 38px; state: root.state; phase: root.phase; reduce-motion: root.reduced-motion; } VerticalLayout { Text { text: "J.A.R.V.I.S."; color: Palette.accent; font-family: Palette.heading-font; font-size: 18px; } Text { text: root.state; color: Palette.text; font-size: 12px; } } Rectangle { horizontal-stretch: 1; } HudButton { text: "Hide"; clicked => { root.hide(); } } } Rectangle { height: 1px; background: Palette.border; } if root.state == "Offline" || root.state == "Error": HudButton { text: "Connect"; clicked => { root.connect(); } } }
+    VerticalLayout { padding: 14px; spacing: 8px;
+        HorizontalLayout { spacing: 12px;
+            Orb { diameter: 32px; state: root.state; phase: root.phase; reduce-motion: root.reduced-motion; }
+            VerticalLayout {
+                Text { text: "J.A.R.V.I.S."; color: Palette.accent; font-family: Palette.heading-font; font-size: 16px; }
+                Text { text: root.state; color: Palette.text; font-size: 11px; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            HudButton { text: "Hide"; clicked => { root.hide(); } }
+        }
+        Rectangle { height: 1px; background: Palette.border; }
+        if root.state == "Offline" || root.state == "Error": HudButton { text: "Connect"; clicked => { root.connect(); } }
+        if root.activity.length > 0: VerticalLayout { spacing: 4px;
+            Text { text: "Activity"; color: Palette.muted; font-size: 10px; font-family: Palette.heading-font; }
+            Text { text: root.activity[root.activity.length - 1]; color: Palette.text; font-size: 11px; wrap: word-wrap; }
+        }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout { spacing: 6px;
+            LineEdit { horizontal-stretch: 1; text <=> root.prompt; placeholder-text: "Ask JARVIS..."; }
+            HudButton { text: "Send"; clicked => { if root.prompt != "" { root.send(root.prompt); root.prompt = ""; } } }
+            HudButton { text: "Mic"; clicked => { root.voice-input(); } }
+        }
+    }
 }
