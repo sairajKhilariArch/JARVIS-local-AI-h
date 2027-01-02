@@ -44,7 +44,7 @@ export component HudWindow inherits Window {
     preferred-width: 320px; preferred-height: 160px;
     min-width: 320px; min-height: 160px;
     max-width: 320px; max-height: 160px;
-    background: Palette.background;
+    background: transparent;
     in property <string> status: "Offline";
     in property <bool> ready: false;
     in property <bool> busy: false;
@@ -53,11 +53,40 @@ export component HudWindow inherits Window {
     in property <bool> reduced-motion: false;
     in property <bool> error: false;
     in property <string> voice-state: "idle";
+    in-out property <bool> dragging: false;
+    in-out property <int> drag-pressed-x: 0;
+    in-out property <int> drag-pressed-y: 0;
+    in-out property <int> drag-delta-x: 0;
+    in-out property <int> drag-delta-y: 0;
+    callback drag-started();
+    callback drag-updated();
+    callback drag-finished();
     callback dismiss();
     callback connect();
     HudPage { state: root.status; phase: root.phase; reduced-motion: root.reduced-motion; connect => { root.connect(); } hide => { root.dismiss(); } }
-}
 
+    touch := TouchArea {
+        width: root.width;
+        height: root.height;
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                root.dragging = true;
+                root.drag-pressed-x = touch.pressed-x / 1px;
+                root.drag-pressed-y = touch.pressed-y / 1px;
+                root.drag-delta-x = 0;
+                root.drag-delta-y = 0;
+                root.drag-started();
+            } else if (root.dragging && event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                root.dragging = false;
+                root.drag-finished();
+            } else if (root.dragging && event.kind == PointerEventKind.move) {
+                root.drag-delta-x = (touch.mouse-x / 1px) - root.drag-pressed-x;
+                root.drag-delta-y = (touch.mouse-y / 1px) - root.drag-pressed-y;
+                root.drag-updated();
+            }
+        }
+    }
+}
 export component MainWindow inherits Window {
     title: "J.A.R.V.I.S. | Local Assistant";
     preferred-width: 1280px; preferred-height: 800px;

@@ -346,6 +346,13 @@ fn voice_rows(
     )
 }
 fn main() -> Result<(), slint::PlatformError> {
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .with_winit_window_attributes_hook(|attrs| {
+            attrs.with_transparent(true).with_decorations(false).with_window_level(slint::winit_030::winit::window::WindowLevel::AlwaysOnTop)
+        })
+        .select()
+        .ok();
     let ui = MainWindow::new()?;
     if let Ok(size) = std::env::var("JARVIS_GUI_WINDOW_SIZE") {
         let mut parts = size.split('x');
@@ -375,6 +382,33 @@ fn main() -> Result<(), slint::PlatformError> {
             let _ = hud.hide();
         }
     });
+    // Drag-to-move support for the HUD window.
+    let drag_start_pos = std::sync::Arc::new(std::sync::Mutex::new((0i32, 0i32)));
+    let dsp = drag_start_pos.clone();
+    let hud_weak2 = hud.as_weak();
+    hud.on_drag_started(move || {
+        if let Some(hud) = hud_weak2.upgrade() {
+            let pos = hud.window().position();
+            *dsp.lock().unwrap() = (pos.x, pos.y);
+        }
+    });
+    let dsp = drag_start_pos.clone();
+    let hud_weak3 = hud.as_weak();
+    hud.on_drag_updated(move || {
+        if let Some(hud) = hud_weak3.upgrade() {
+            let delta_x = hud.get_drag_delta_x();
+            let delta_y = hud.get_drag_delta_y();
+            let (sx, sy) = *dsp.lock().unwrap();
+            hud.window().set_position(slint::PhysicalPosition::new(sx + delta_x, sy + delta_y));
+        }
+    });
+    let hud_weak4 = hud.as_weak();
+    hud.on_drag_finished(move || {
+        if let Some(hud) = hud_weak4.upgrade() {
+            let _ = hud;
+        }
+    });
+
     let workspace = Arc::new(Mutex::new(match workspace::load() {
         Ok(w) => w,
         Err(e) => {
@@ -1116,7 +1150,8 @@ fn main() -> Result<(), slint::PlatformError> {
             refresh_dock(&ui, &layout);
         }
     });
-    let dock_transfer = ui.global::<DockTransferApi>();
+    let dock_transfer = ui.global::<DockTransferApi>();
+
     dock_transfer.on_make_transfer(|view_id| slint::DataTransfer::from(view_id));
     dock_transfer.on_read_transfer(|transfer| transfer.plain_text().unwrap_or_default());
     let weak = ui.as_weak();

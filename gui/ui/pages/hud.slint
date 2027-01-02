@@ -7,6 +7,14 @@ export component HudPage inherits Rectangle {
     in property <bool> reduced-motion: false;
     callback connect();
     callback hide();
-    background: Palette.background;
+    background: transparent;
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Palette.background.with-alpha(0.85);
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Palette.border;
+    }
     VerticalLayout { padding: 18px; spacing: 10px; HorizontalLayout { spacing: 12px; Orb { diameter: 38px; state: root.state; phase: root.phase; reduce-motion: root.reduced-motion; } VerticalLayout { Text { text: "J.A.R.V.I.S."; color: Palette.accent; font-family: Palette.heading-font; font-size: 18px; } Text { text: root.state; color: Palette.text; font-size: 12px; } } Rectangle { horizontal-stretch: 1; } HudButton { text: "Hide"; clicked => { root.hide(); } } } Rectangle { height: 1px; background: Palette.border; } if root.state == "Offline" || root.state == "Error": HudButton { text: "Connect"; clicked => { root.connect(); } } }
 }
