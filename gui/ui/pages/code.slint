@@ -1,14 +1,26 @@
 import { Palette } from "../theme.slint";
 import { Orb } from "../components/orb.slint";
 
+import { Palette, HudButton } from "../theme.slint";
+import { Orb } from "../components/orb.slint";
+import { LineEdit } from "std-widgets.slint";
+
 export component CodePage inherits Rectangle {
+    in-out property <string> workspace-folder: "";
+    callback pick-folder();
+    callback use-folder();
     background: transparent;
     VerticalLayout {
-        alignment: center;
-        cross-axis-alignment: center;
-        spacing: 12px;
-        Orb { diameter: 56px; state: "Offline"; }
-        Text { text: "Code workspace is not available in this build."; color: Palette.text; font-family: Palette.body-font; font-size: 16px; horizontal-alignment: center; wrap: word-wrap; }
-        Text { text: "Open the Python PySide6 app for the full-featured workspace."; color: Palette.muted; font-family: Palette.body-font; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+        padding: 24px; spacing: 16px;
+        Text { text: "Code workspace"; color: Palette.accent; font-family: Palette.heading-font; font-size: 16px; }
+        Text { text: "Pick any folder on your PC. Jarvis can then read, list and open files in that folder."; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
+        HorizontalLayout { spacing: 8px;
+            LineEdit { horizontal-stretch: 1; text <=> root.workspace-folder; placeholder-text: "Folder path"; }
+            HudButton { text: "Browse..."; clicked => { root.pick-folder(); } }
+        }
+        if root.workspace-folder != "": HudButton { text: "Use this folder"; clicked => { root.use-folder(); } }
+        if root.workspace-folder == "": Orb { diameter: 48px; state: "Offline"; }
+        if root.workspace-folder == "": Text { text: "No folder selected."; color: Palette.muted; font-size: 13px; }
+        if root.workspace-folder != "": Text { text: "Selected: " + root.workspace-folder; color: Palette.text; font-size: 13px; wrap: word-wrap; }
     }
 }

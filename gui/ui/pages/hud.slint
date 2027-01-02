@@ -1,6 +1,6 @@
 import { Palette, HudButton } from "../theme.slint";
 import { Orb } from "../components/orb.slint";
-import { ScrollView, LineEdit } from "std-widgets.slint";
+import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 
 export component HudPage inherits Rectangle {
     in property <string> state;
@@ -9,10 +9,22 @@ export component HudPage inherits Rectangle {
     in property <int> hud-opacity: 85;
     in property <[string]> activity;
     in-out property <string> prompt;
+    in property <[string]> model-names;
+    in property <[string]> model-ids;
+    in-out property <int> model-row: 0;
+    in property <[string]> chat-titles;
+    in-out property <int> chat-index: 0;
+    in property <[string]> voice-en-names;
+    in property <[string]> voice-en-ids;
+    in-out property <int> voice-en-row: 0;
     callback connect();
     callback hide();
     callback send(string);
     callback voice-input();
+    callback select-model(string);
+    callback select-chat(int);
+    callback new-chat();
+    callback select-voice(string);
     background: transparent;
     Rectangle {
         width: parent.width;
@@ -34,6 +46,22 @@ export component HudPage inherits Rectangle {
         }
         Rectangle { height: 1px; background: Palette.border; }
         if root.state == "Offline" || root.state == "Error": HudButton { text: "Connect"; clicked => { root.connect(); } }
+        // Model selection
+        if root.model-names.length > 0: HorizontalLayout { spacing: 6px;
+            Text { text: "Model"; color: Palette.muted; font-size: 11px; vertical-alignment: center; }
+            ComboBox { horizontal-stretch: 1; model: root.model-names; current-index <=> root.model-row; selected(value) => { if root.model-row >= 0 && root.model-row < root.model-ids.length { root.select-model(root.model-ids[root.model-row]); } } }
+        }
+        // Chat selection
+        if root.chat-titles.length > 0: HorizontalLayout { spacing: 6px;
+            Text { text: "Chat"; color: Palette.muted; font-size: 11px; vertical-alignment: center; }
+            ComboBox { horizontal-stretch: 1; model: root.chat-titles; current-index <=> root.chat-index; selected(value) => { root.select-chat(root.chat-index); } }
+            HudButton { text: "New"; clicked => { root.new-chat(); } }
+        }
+        // Voice selection
+        if root.voice-en-names.length > 0: HorizontalLayout { spacing: 6px;
+            Text { text: "Voice"; color: Palette.muted; font-size: 11px; vertical-alignment: center; }
+            ComboBox { horizontal-stretch: 1; model: root.voice-en-names; current-index <=> root.voice-en-row; selected(value) => { if root.voice-en-row >= 0 && root.voice-en-row < root.voice-en-ids.length { root.select-voice(root.voice-en-ids[root.voice-en-row]); } } }
+        }
         if root.activity.length > 0: VerticalLayout { spacing: 4px;
             Text { text: "Activity"; color: Palette.muted; font-size: 10px; font-family: Palette.heading-font; }
             Text { text: root.activity[root.activity.length - 1]; color: Palette.text; font-size: 11px; wrap: word-wrap; }

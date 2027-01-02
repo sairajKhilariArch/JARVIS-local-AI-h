@@ -1,4 +1,4 @@
-use crate::config::Config;
+use crate::config::{Config, expand};
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -201,7 +201,17 @@ fn open_app(config: &Config, name: &str) -> ToolResult {
     ToolResult::err(format!("could not open {name}: {last_error}"))
 }
 
+fn looks_like_path(value: &str) -> bool {
+    value.contains('/') || value.contains('\\') || value.starts_with('~') || value.starts_with('$')
+}
+
 fn folder_path(config: &Config, key: &str) -> Result<PathBuf, ToolResult> {
+    // If the value looks like a path, use it directly (after expanding env vars).
+    if looks_like_path(key) {
+        let expanded = expand(key);
+        return Ok(PathBuf::from(expanded));
+    }
+    // Otherwise, look it up in configured folders.
     let folders = config.folder_map();
     let value = folders
         .get(key)

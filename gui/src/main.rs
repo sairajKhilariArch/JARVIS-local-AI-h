@@ -378,6 +378,41 @@ fn main() -> Result<(), slint::PlatformError> {
             let _ = hud.show();
         }
     });
+    let ui_weak = ui.as_weak();
+    ui.on_pick_workspace_folder(move || {
+        // Run PowerShell folder browser dialog on a background thread.
+        let ui_weak = ui_weak.clone();
+        std::thread::spawn(move || {
+            let output = std::process::Command::new("powershell")
+                .args([
+                    "-NoProfile",
+                    "-Command",
+                    "Add-Type -AssemblyName System.Windows.Forms; \
+                     $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+                     $d.Description = 'Select a folder for the workspace'; \
+                     $d.ShowNewFolderButton = $false; \
+                     if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }",
+                ])
+                .output();
+            if let Ok(out) = output {
+                let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !path.is_empty() {
+                    if let Some(ui) = ui_weak.upgrade() {
+                        ui.set_workspace_folder(path.into());
+                    }
+                }
+            }
+        });
+    });
+    let ui_weak2 = ui.as_weak();
+    ui.on_use_workspace_folder(move || {
+        if let Some(ui) = ui_weak2.upgrade() {
+            let folder = ui.get_workspace_folder();
+            if !folder.is_empty() {
+                ui.invoke_send(format!("Use folder: {}", folder).into());
+            }
+        }
+    });
     let main_weak = ui.as_weak();
     let main_weak_for_connect = main_weak.clone();
     hud.on_connect(move || {
@@ -404,6 +439,30 @@ fn main() -> Result<(), slint::PlatformError> {
     hud.on_voice_input(move || {
         if let Some(ui) = main_weak_for_voice.upgrade() {
             ui.invoke_voice_input();
+        }
+    });
+    let main_weak_for_model = main_weak.clone();
+    hud.on_select_model(move |model| {
+        if let Some(ui) = main_weak_for_model.upgrade() {
+            ui.invoke_select_model(model);
+        }
+    });
+    let main_weak_for_chat = main_weak.clone();
+    hud.on_select_chat(move |index| {
+        if let Some(ui) = main_weak_for_chat.upgrade() {
+            ui.invoke_select_chat(index);
+        }
+    });
+    let main_weak_for_newchat = main_weak.clone();
+    hud.on_new_chat(move || {
+        if let Some(ui) = main_weak_for_newchat.upgrade() {
+            ui.invoke_new_chat();
+        }
+    });
+    let main_weak_for_voice_sel = main_weak.clone();
+    hud.on_select_voice(move |id| {
+        if let Some(ui) = main_weak_for_voice_sel.upgrade() {
+            ui.invoke_select_language_voice("en".into(), id);
         }
     });
     
@@ -1712,6 +1771,14 @@ fn main() -> Result<(), slint::PlatformError> {
                     hud.set_error(ui.get_connection_state() == "Error");
                     hud.set_voice_state(ui.get_voice_state());
                     hud.set_activity(ui.get_activity());
+                    hud.set_model_names(ui.get_model_names());
+                    hud.set_model_ids(ui.get_model_ids());
+                    hud.set_model_row(ui.get_model_row());
+                    hud.set_chat_titles(ui.get_chat_titles());
+                    hud.set_chat_index(ui.get_chat_index());
+                    hud.set_voice_en_names(ui.get_voice_en_names());
+                    hud.set_voice_en_ids(ui.get_voice_en_ids());
+                    hud.set_voice_en_row(ui.get_voice_en_row());
                     hud.set_reduced_motion(ui.get_reduce_motion());
                     hud.set_hud_opacity(ui.get_hud_opacity());
                     hud.set_phase(next);
