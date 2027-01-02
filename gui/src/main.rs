@@ -154,7 +154,7 @@ fn refresh_dock(ui: &MainWindow, layout: &dock::DockLayout) {
         let mut views: Vec<&dock::DockViewState> = layout
             .views
             .iter()
-            .filter(|view| view.location == location && view.visible)
+            .filter(|view| view.location == location && view.visible && !view.collapsed)
             .collect();
         views.sort_by_key(|view| view.order);
         ModelRc::new(VecModel::from(
@@ -170,18 +170,17 @@ fn refresh_dock(ui: &MainWindow, layout: &dock::DockLayout) {
         layout
             .views
             .iter()
-            .any(|view| view.id == "conversations" && view.visible),
+            .any(|view| view.id == "conversations" && view.visible && !view.collapsed),
     );
     let bottom: Vec<&dock::DockViewState> = layout
         .views
         .iter()
-        .filter(|view| view.location == dock::DockLocation::Bottom && view.visible)
+        .filter(|view| view.location == dock::DockLocation::Bottom && view.visible && !view.collapsed)
         .collect();
-    let expanded = bottom.iter().filter(|view| !view.collapsed).count() as i32;
     let height = if bottom.is_empty() {
         0
     } else {
-        bottom.len() as i32 * 34 + expanded * 240 + 18
+        layout.sizes.bottom
     };
     ui.set_dock_bottom_height(height);
 }
@@ -1137,6 +1136,13 @@ fn main() -> Result<(), slint::PlatformError> {
             if let Some(location) = location {
                 if layout.set_rail_size(location, new_size) {
                     let _ = dock::save(&layout);
+                    // Update the UI in real-time so the panel resizes as the
+                    // mouse moves, not only after the drag ends.
+                    match location {
+                        dock::DockLocation::Left => ui.set_dock_left_width(layout.sizes.left),
+                        dock::DockLocation::Right => ui.set_dock_right_width(layout.sizes.right),
+                        dock::DockLocation::Bottom => ui.set_dock_bottom_height(layout.sizes.bottom),
+                    }
                 }
             }
         }

@@ -67,7 +67,7 @@ export component DockViewHost inherits Rectangle {
     VerticalLayout {
         spacing: 0px;
 
-        Rectangle {
+        if !root.collapsed: Rectangle {
             height: 34px;
             background: Palette.rail;
 
