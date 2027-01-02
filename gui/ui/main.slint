@@ -53,39 +53,13 @@ export component HudWindow inherits Window {
     in property <bool> reduced-motion: false;
     in property <bool> error: false;
     in property <string> voice-state: "idle";
-    in-out property <bool> dragging: false;
-    in-out property <int> drag-pressed-x: 0;
-    in-out property <int> drag-pressed-y: 0;
-    in-out property <int> drag-delta-x: 0;
-    in-out property <int> drag-delta-y: 0;
-    callback drag-started();
-    callback drag-updated();
-    callback drag-finished();
     callback dismiss();
     callback connect();
-    HudPage { state: root.status; phase: root.phase; reduced-motion: root.reduced-motion; connect => { root.connect(); } hide => { root.dismiss(); } }
-
-    touch := TouchArea {
+    WindowMoveArea {
         width: root.width;
         height: root.height;
-        pointer-event(event) => {
-            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                root.dragging = true;
-                root.drag-pressed-x = touch.pressed-x / 1px;
-                root.drag-pressed-y = touch.pressed-y / 1px;
-                root.drag-delta-x = 0;
-                root.drag-delta-y = 0;
-                root.drag-started();
-            } else if (root.dragging && event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
-                root.dragging = false;
-                root.drag-finished();
-            } else if (root.dragging && event.kind == PointerEventKind.move) {
-                root.drag-delta-x = (touch.mouse-x / 1px) - root.drag-pressed-x;
-                root.drag-delta-y = (touch.mouse-y / 1px) - root.drag-pressed-y;
-                root.drag-updated();
-            }
-        }
     }
+    HudPage { state: root.status; phase: root.phase; reduced-motion: root.reduced-motion; connect => { root.connect(); } hide => { root.dismiss(); } }
 }
 export component MainWindow inherits Window {
     title: "J.A.R.V.I.S. | Local Assistant";
@@ -260,6 +234,7 @@ export component MainWindow inherits Window {
     in-out property <string> dock-splitter-dragging: "";
     in-out property <int> dock-splitter-drag-start-size: 0;
     in-out property <int> dock-splitter-drag-pressed-x: 0;
+    in-out property <int> dock-splitter-frozen-x: 0;
     callback dock-set-visibility(string,bool);
     callback dock-set-collapsed(string,bool);
     callback dock-move-view(string,string);
@@ -384,7 +359,7 @@ export component MainWindow inherits Window {
                     }
                     DockEndDrop { location: "left"; view-dropped(id) => { root.dock-move-view(id, "left"); } }
                 }
-                DockRailSplitter { x: (root.dock-left-width - 6) * 1px; rail: "left"; axis: false; dragging: root.dock-splitter-dragging == "left"; start(pressed) => { root.dock-splitter-drag-start("left", pressed); } delta(delta) => { root.dock-splitter-drag("left", delta); } finish => { root.dock-splitter-drag-finish("left"); } }
+                DockRailSplitter { x: (root.dock-splitter-dragging == "left" ? root.dock-splitter-frozen-x : root.dock-left-width - 6) * 1px; rail: "left"; axis: false; dragging: root.dock-splitter-dragging == "left"; start(pressed) => { root.dock-splitter-drag-start("left", pressed); } delta(delta) => { root.dock-splitter-drag("left", delta); } finish => { root.dock-splitter-drag-finish("left"); } }
             }
             VerticalLayout {
                 horizontal-stretch: 1; vertical-stretch: 1; spacing: 0px;
